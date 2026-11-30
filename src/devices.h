@@ -38,6 +38,9 @@ enum class DeviceProtocol {
     // Arctis 5 (experimental): register writes with report ID 0x04 on interface 3, page 000C. Nothing to read; the
     // dial mixes the Game and Chat devices in the headset and is not read.
     Arctis5Legacy,
+    // Arctis Pro + GameDAC Gen 1 (PID 0x1282): report ID 0x01 on interface 5, page 000C (Consumer Control).
+    // The GameDAC mixes Game and Chat in hardware; its dial position is not exposed over HID.
+    GameDacLegacy,
     // The charging case of the GameBuds (experimental), no headset of its own: unnumbered reports, commands on
     // interface 0, events on interface 2. b7 asks for the batteries.
     ChargingCase,
