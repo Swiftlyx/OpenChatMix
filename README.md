@@ -304,7 +304,6 @@ USB capture of SteelSeries GG or Engine doing them ([how to make one](https://gi
 |---|---|
 | Arctis 9 | Its own equalizer (no source gives the conversion for its chip), and the names and curves of its five presets, which the app can only number |
 | Arctis 9X | Any support at all: it talks to the computer through another SteelSeries channel than plain HID |
-| Arctis Pro + GameDAC (`1280`) | A working connection: the GameDAC has a protocol of its own, described only in part (the units of its equalizer and microphone volume are unknown), so its support here is unverified |
 | Arctis Nova 7 Gen 2 | The filter types other than peaks |
 | Arctis Pro Wireless | The equalizer: what one step of its values is in decibels |
 | Arctis 5 | Noise reduction and compression, as Engine set their levels |
