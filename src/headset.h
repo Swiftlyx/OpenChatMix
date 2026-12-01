@@ -44,6 +44,9 @@ enum class SettingWire : uint8_t {
     // A 16-bit register of the Arctis 5's chip: 40 02 [prefix: address high] [command: address low] [value scaled
     // from 0-max to 0-7FFF, big-endian].
     Register16,
+    ScaledByte,     // [value * prefix]: single byte scaled by prefix (GameDAC Gen 1 OLED brightness * 0x18).
+    Milliseconds32, // [milliseconds, 32 bits little-endian] of a value in minutes (GameDAC Gen 1 screen dim).
+    IlluminationZone, // 12-byte 0xAA zone packet: [prefix=0xAA] [zone=command-0xAA] [RGB] ff 32 c8 c8 00 [zone] 01.
 };
 
 struct SettingSpec {
@@ -91,6 +94,7 @@ enum class FilterGain : uint8_t {
 // How the equalizer curve reaches the headset.
 enum class EqFormat : uint8_t {
     Graphic,     // [bandsCommand] [10 levels]: baseline plus half-decibel steps.
+    Q7Bands,     // Bulk 0x33 transmit and per-band 0x31 receive with signed 16-bit Q7 little-endian gains (GameDAC Gen 1).
     Parametric,  // Ten filters after the bands command, as the spec's parametric fields say (see EqualizerCommands).
     Feature,     // Nova Elite: one feature report with the preset's names and ten filters.
     FeatureGains,  // Nova Elite Bluetooth: the same report with ten gains of fixed bands instead of filters.

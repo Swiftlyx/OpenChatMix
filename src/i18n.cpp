@@ -553,6 +553,9 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"The equalizer works on channels that have a virtual device, and on the processed microphone.",  // EqNeedsDevice
     L"Lighting",  // Lighting
     L"Earcup lights",  // EarcupLights
+    L"Left earcap", //LeftEarcap
+    L"Right earcap", //RightEarcap
+    L"Mic muted", //MicMutedLed
     L"Saved for",  // SoundDeviceLabel
     L"Each headset and pair of speakers keeps its own equalizers and plugins; one used for the first time starts without them.",  // OutputSoundHint
     L"Each microphone keeps its own processing: noise suppression, equalizer, compressor and plugins.",  // MicSoundHint
@@ -1154,6 +1157,9 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Еквалайзер працює на каналах із віртуальним пристроєм, а також на обробленому мікрофоні.",
     L"Підсвітка",
     L"Підсвітка амбушур",
+    L"Left earcap", // Ukranian translation needed.
+    L"Right earcap",
+    L"Mic muted",
     L"Збережено для",
     L"Кожні навушники й колонки мають власні еквалайзери й плагіни; пристрій, підключений уперше, починає без них.",
     L"Кожен мікрофон має власну обробку: шумодав, еквалайзер, компресор і плагіни.",
@@ -1755,6 +1761,9 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Ekolayzer, sanal cihazı olan kanallarda ve işlenen mikrofonda çalışır.",
     L"Aydınlatma",
     L"Kulaklık ışıkları",
+    L"Left earcap", // Turkish translation needed.
+    L"Right earcap",
+    L"Mic muted",
     L"Kaydedildiği cihaz",
     L"Her kulaklık ve hoparlör kendi ekolayzerlerini ve eklentilerini saklar; ilk kez kullanılan bir cihaz bunlar olmadan başlar.",
     L"Her mikrofon kendi işlemesini saklar: gürültü engelleme, ekolayzer, kompresör ve eklentiler.",

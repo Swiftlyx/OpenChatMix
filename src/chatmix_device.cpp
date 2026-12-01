@@ -56,7 +56,7 @@ constexpr ProtocolLayout kProWirelessLayout{0, 0x00, {0, -1}, false, kCommandUsa
 constexpr ProtocolLayout kNova3WiredLayout{4, 0x06, {-1, -1}, false, kCommandUsagePage, false, true};
 constexpr USHORT kConsumerUsagePage = 0x000C;
 constexpr ProtocolLayout kArctis5Layout{3, 0x04, {-1, -1}, false, kConsumerUsagePage};
-constexpr ProtocolLayout kGameDacLegacyLayout{5, 0x01, {-1, -1}, false, kConsumerUsagePage, true};
+constexpr ProtocolLayout kGameDacLegacyLayout{0, 0x00, {2, 0}, false, kConsumerUsagePage, true};
 // Commands on interface 0, as found on a GameBuds X case; events on page FFC1 of interface 2.
 constexpr ProtocolLayout kGameBudsCaseLayout{0, 0x00, {2, 0}, false};
 
@@ -159,8 +159,12 @@ bool ChatMixDevice::Open(HWND notifyWindow, bool chargingCase) {
     const ProtocolLayout& layout = LayoutFor(*model);
     const DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
     const HidInterface* command = nullptr;
+    auto isTargetPid = [&](uint16_t productId) {
+        return productId == model->productId ||
+               (model->protocol == DeviceProtocol::GameDacLegacy && productId == 0x1280);
+    };
     auto takesCommands = [&](const HidInterface& hid) {
-        return hid.productId == model->productId && (layout.featureCommands ? hid.featureLength : hid.outputLength) != 0;
+        return isTargetPid(hid.productId) && (layout.featureCommands ? hid.featureLength : hid.outputLength) != 0;
     };
     for (const auto& hid : interfaces) {
         if (!takesCommands(hid) || hid.interfaceNumber != layout.commandInterface) {
@@ -197,7 +201,7 @@ bool ChatMixDevice::Open(HWND notifyWindow, bool chargingCase) {
     for (const auto& hid : interfaces) {
         const bool listened = std::find(std::begin(layout.listenInterfaces), std::end(layout.listenInterfaces),
                                         hid.interfaceNumber) != std::end(layout.listenInterfaces);
-        if (hid.productId != model->productId || !listened || (!layout.anyPage && hid.usagePage < kVendorUsagePageMin) ||
+        if (!isTargetPid(hid.productId) || !listened || (!layout.anyPage && hid.usagePage < kVendorUsagePageMin) ||
             hid.inputLength == 0) {
             continue;
         }

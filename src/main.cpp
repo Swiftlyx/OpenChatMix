@@ -356,6 +356,7 @@ struct App {
     ULONGLONG equalizerSentTick = 0;
     std::optional<EqFilters> equalizerPending;  // Filters held back by kEqualizerSendGapMs.
     std::optional<EqCurve> chipPending;         // A sound chip's curve held back by kEqualizerSendGapMs.
+    std::vector<std::vector<uint8_t>> pacedEqCommands;  // Q7Bands 0x31 commands paced 20 ms apart.
     // What the dongle's sound chip plays (EqFormat::Chip); none until something was sent to it since it last forgot.
     std::optional<EqCurve> chipCurve;
     int equalizerPendingPreset = -1;            // The built-in preset they are, -1 for custom filters.
@@ -979,9 +980,22 @@ void SendEqualizerCurve(const EqCurve& curve) {
     KillTimer(g_app.window, kTimerSendEqualizer);
     g_app.equalizerPending.reset();
     g_app.chipPending.reset();
+    g_app.pacedEqCommands.clear();
+    g_app.pacedEqCommands.clear();
     g_app.equalizerSentTick = now;
     if (eq.format == EqFormat::Chip) {
         SendChipEqualizer(curve);
+        return;
+    }
+    if (eq.format == EqFormat::Q7Bands) {
+        g_app.pacedEqCommands = EqualizerCommands(eq, curve);
+        if (!g_app.pacedEqCommands.empty()) {
+            SendHeadsetCommand(g_app.pacedEqCommands.front(), eq.SentAsFeature());
+            g_app.pacedEqCommands.erase(g_app.pacedEqCommands.begin());
+            if (!g_app.pacedEqCommands.empty()) {
+                SetTimer(g_app.window, kTimerSendEqualizer, 20, nullptr);
+            }
+        }
         return;
     }
     for (const std::vector<uint8_t>& command : EqualizerCommands(eq, curve)) {
@@ -3116,6 +3130,7 @@ void HandleDeviceLost() {
     KillTimer(g_app.window, kTimerProfileHeadset);
     g_app.chipCurve.reset();
     g_app.chipPending.reset();
+    g_app.pacedEqCommands.clear();
     SaveHeadset();
     StopIdleScreen();
     g_app.device.Close();
@@ -3615,6 +3630,9 @@ void Host::OnEqualizerPreset(int index) {
     if (eq.presetCommand) {
         const uint8_t payload[] = {eq.presetCommand, static_cast<uint8_t>(index)};
         SendHeadsetCommand(payload);
+        if (index == custom && g_app.headset.eqCurveKnown) {
+            SendEqualizerCurve(g_app.headset.eqCurve);
+        }
     } else if (index < custom && eq.Parametric()) {
         // GG's own form of the preset, and on the Nova Elite its name.
         SendEqualizerFilters(BuiltinPresetFilters(eq, index), index);
@@ -5121,6 +5139,16 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 SendEqualizerFilters(*g_app.equalizerPending, g_app.equalizerPendingPreset);
             } else if (g_app.chipPending && g_app.features && g_app.device.IsOpen()) {
                 SendEqualizerCurve(*g_app.chipPending);
+            } else if (!g_app.pacedEqCommands.empty() && g_app.features && g_app.device.IsOpen()) {
+                SendHeadsetCommand(g_app.pacedEqCommands.front(), g_app.features->equalizer.SentAsFeature());
+                g_app.pacedEqCommands.erase(g_app.pacedEqCommands.begin());
+                if (g_app.pacedEqCommands.empty()) {
+                    KillTimer(window, kTimerSendEqualizer);
+                } else {
+                    SetTimer(window, kTimerSendEqualizer, 20, nullptr);
+                }
+            } else {
+                KillTimer(window, kTimerSendEqualizer);
             }
         } else if (wParam == kTimerUpdateCheck) {
             SetTimer(window, kTimerUpdateCheck, kUpdateTimerMs, nullptr);
