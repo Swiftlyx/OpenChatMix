@@ -65,7 +65,8 @@ enum class DeviceFamily {
     NovaElite,
     Arctis7,
     Arctis7Rev2019,  // The Arctis 7 of 2019, whose link reply HeadsetControl confirms; no 0% guess needed.
-    ArctisPro,       // Arctis Pro and Arctis Pro + GameDAC, wired: no battery.
+    ArctisPro,         // Arctis Pro and legacy 0x1280 Arctis Pro + GameDAC, wired: no battery.
+    ArctisProGameDac,  // Arctis Pro + GameDAC (0x1282, audio 0x1280), wired: no battery.
     Arctis1,
     Arctis7XP,       // Arctis 7X and 7P: the Arctis 1 Wireless' commands, without what only its description has.
     Arctis9,

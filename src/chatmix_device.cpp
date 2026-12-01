@@ -101,6 +101,7 @@ bool LogsInFull(const DeviceModel& model) {
     case DeviceProtocol::ProWirelessLegacy:
     case DeviceProtocol::Nova3Wired:
     case DeviceProtocol::Arctis5Legacy:
+    case DeviceProtocol::GameDacLegacy:
     case DeviceProtocol::ChargingCase: return true;
     default: return false;
     }

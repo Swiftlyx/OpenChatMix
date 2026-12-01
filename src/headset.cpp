@@ -1078,6 +1078,10 @@ const HeadsetFeatures kArctisProWireless{
     .experimental = true,
 };
 
+// Arctis Pro + GameDAC (Gen 1, PID 0x1282): native settings are not captured yet; only hardware ChatMix and dual
+// audio endpoints are active.
+const HeadsetFeatures kArctisProGameDac{};
+
 const HeadsetFeatures& FeaturesFor(DeviceFamily family) {
     switch (family) {
     case DeviceFamily::NovaProWired: return kNovaProWired;
@@ -1097,6 +1101,7 @@ const HeadsetFeatures& FeaturesFor(DeviceFamily family) {
     case DeviceFamily::Arctis7: return kArctis7;
     case DeviceFamily::Arctis7Rev2019: return kArctis7Rev2019;
     case DeviceFamily::ArctisPro: return kArctisPro;
+    case DeviceFamily::ArctisProGameDac: return kArctisProGameDac;
     case DeviceFamily::Arctis1: return kArctis1;
     case DeviceFamily::Arctis7XP: return kArctis7XP;
     case DeviceFamily::Arctis9: return kArctis9;

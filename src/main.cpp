@@ -743,7 +743,8 @@ std::wstring ConnectionText() {
     if (g_app.device.IsOpen()) {
         const DeviceFamily family = g_app.device.Model()->family;
         if (family == DeviceFamily::NovaProWired || family == DeviceFamily::ArctisPro ||
-            family == DeviceFamily::Nova3 || family == DeviceFamily::Arctis5) {
+            family == DeviceFamily::ArctisProGameDac || family == DeviceFamily::Nova3 ||
+            family == DeviceFamily::Arctis5) {
             return L"USB";
         }
         if (g_app.headset.headsetOff) {
