@@ -159,12 +159,8 @@ bool ChatMixDevice::Open(HWND notifyWindow, bool chargingCase) {
     const ProtocolLayout& layout = LayoutFor(*model);
     const DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
     const HidInterface* command = nullptr;
-    auto isTargetPid = [&](uint16_t productId) {
-        return productId == model->productId ||
-               (model->protocol == DeviceProtocol::GameDacLegacy && productId == 0x1280);
-    };
     auto takesCommands = [&](const HidInterface& hid) {
-        return isTargetPid(hid.productId) && (layout.featureCommands ? hid.featureLength : hid.outputLength) != 0;
+        return hid.productId == model->productId && (layout.featureCommands ? hid.featureLength : hid.outputLength) != 0;
     };
     for (const auto& hid : interfaces) {
         if (!takesCommands(hid) || hid.interfaceNumber != layout.commandInterface) {
@@ -201,7 +197,7 @@ bool ChatMixDevice::Open(HWND notifyWindow, bool chargingCase) {
     for (const auto& hid : interfaces) {
         const bool listened = std::find(std::begin(layout.listenInterfaces), std::end(layout.listenInterfaces),
                                         hid.interfaceNumber) != std::end(layout.listenInterfaces);
-        if (!isTargetPid(hid.productId) || !listened || (!layout.anyPage && hid.usagePage < kVendorUsagePageMin) ||
+        if (hid.productId != model->productId || !listened || (!layout.anyPage && hid.usagePage < kVendorUsagePageMin) ||
             hid.inputLength == 0) {
             continue;
         }

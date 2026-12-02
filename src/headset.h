@@ -46,7 +46,7 @@ enum class SettingWire : uint8_t {
     Register16,
     ScaledByte,     // [value * prefix]: single byte scaled by prefix (GameDAC Gen 1 OLED brightness * 0x18).
     Milliseconds32, // [milliseconds, 32 bits little-endian] of a value in minutes (GameDAC Gen 1 screen dim).
-    IlluminationZone, // 12-byte 0xAA zone packet: [prefix=0xAA] [zone=command-0xAA] [RGB] ff 32 c8 c8 00 [zone] 01.
+    IlluminationZone, // 12-byte 0xAA feature report: [prefix=0xAA] [zone=command-0xAA] [RGB] ff 32 c8 c8 00 [zone] 01.
 };
 
 struct SettingSpec {
@@ -94,7 +94,7 @@ enum class FilterGain : uint8_t {
 // How the equalizer curve reaches the headset.
 enum class EqFormat : uint8_t {
     Graphic,     // [bandsCommand] [10 levels]: baseline plus half-decibel steps.
-    Q7Bands,     // Bulk 0x33 transmit and per-band 0x31 receive with signed 16-bit Q7 little-endian gains (GameDAC Gen 1).
+    Q7Bands,     // Per-band 0x31 transmit and receive with signed 16-bit Q7 little-endian gains (GameDAC Gen 1).
     Parametric,  // Ten filters after the bands command, as the spec's parametric fields say (see EqualizerCommands).
     Feature,     // Nova Elite: one feature report with the preset's names and ten filters.
     FeatureGains,  // Nova Elite Bluetooth: the same report with ten gains of fixed bands instead of filters.
@@ -216,6 +216,7 @@ struct HeadsetState {
         bool curveKnown = false;
     };
     std::array<ExtraEq, kExtraEqualizers> extraEq{};
+    std::array<uint32_t, 4> lightColors{0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
     int battery = -1;                 // Percent; -1 unknown.
     int spareBattery = -1;            // Percent of the spare battery in the base station; -1 unknown or none.
     bool charging = false;
@@ -231,9 +232,10 @@ struct HeadsetUpdate {
     // ChatMix: the balance the device applied, game in value and chat in chat.
     // Bluetooth: the status reply's Bluetooth mode in value and its link in chat.
     // Link: whether the headset is on, in headsetOff, from a reply that tells nothing about the battery.
-    enum class Kind { Setting, EqPreset, EqCurve, Battery, ChatMix, Bluetooth, Link } kind = Kind::Setting;
+    enum class Kind { Setting, EqPreset, EqCurve, EqBand, Battery, ChatMix, Bluetooth, Link } kind = Kind::Setting;
     uint8_t command = 0;
     int value = 0;
+    uint32_t color = 0;
     int chat = 0;
     EqCurve curve{};
     bool charging = false;

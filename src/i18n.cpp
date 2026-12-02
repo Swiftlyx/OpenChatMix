@@ -553,9 +553,10 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"The equalizer works on channels that have a virtual device, and on the processed microphone.",  // EqNeedsDevice
     L"Lighting",  // Lighting
     L"Earcup lights",  // EarcupLights
-    L"Left earcap", //LeftEarcap
-    L"Right earcap", //RightEarcap
-    L"Mic muted", //MicMutedLed
+    L"Left earcup",  // LeftEarcup
+    L"Right earcup",  // RightEarcup
+    L"Mic unmuted",  // MicUnmutedLed
+    L"Mic muted",  // MicMutedLed
     L"Saved for",  // SoundDeviceLabel
     L"Each headset and pair of speakers keeps its own equalizers and plugins; one used for the first time starts without them.",  // OutputSoundHint
     L"Each microphone keeps its own processing: noise suppression, equalizer, compressor and plugins.",  // MicSoundHint
@@ -1169,8 +1170,9 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Еквалайзер працює на каналах із віртуальним пристроєм, а також на обробленому мікрофоні.",
     L"Підсвітка",
     L"Підсвітка амбушур",
-    L"Left earcap", // Ukranian translation needed.
-    L"Right earcap",
+    L"Left earcup", // Ukranian translation needed.
+    L"Right earcup",
+    L"Mic unmuted",
     L"Mic muted",
     L"Збережено для",
     L"Кожні навушники й колонки мають власні еквалайзери й плагіни; пристрій, підключений уперше, починає без них.",
@@ -1785,8 +1787,9 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Ekolayzer, sanal cihazı olan kanallarda ve işlenen mikrofonda çalışır.",
     L"Aydınlatma",
     L"Kulaklık ışıkları",
-    L"Left earcap", // Turkish translation needed.
-    L"Right earcap",
+    L"Left earcup", // Turkish translation needed.
+    L"Right earcup",
+    L"Mic unmuted",
     L"Mic muted",
     L"Kaydedildiği cihaz",
     L"Her kulaklık ve hoparlör kendi ekolayzerlerini ve eklentilerini saklar; ilk kez kullanılan bir cihaz bunlar olmadan başlar.",
@@ -2401,6 +2404,10 @@ constexpr std::array<const wchar_t*, kCount> kGerman = {
     L"Der Equalizer arbeitet auf Kanälen mit einem virtuellen Gerät und auf dem verarbeiteten Mikrofon.",
     L"Beleuchtung",
     L"Ohrmuschel-Licht",
+    L"Left earcup", // German translation needed.
+    L"Right earcup",
+    L"Mic unmuted",
+    L"Mic muted",
     L"Gespeichert für",
     L"Jedes Headset und jedes Lautsprecherpaar behält eigene Equalizer und Plug-ins; ein erstmals verwendetes beginnt ohne sie.",
     L"Jedes Mikrofon behält seine eigene Verarbeitung: Rauschunterdrückung, Equalizer, Kompressor und Plug-ins.",

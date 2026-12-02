@@ -47,10 +47,21 @@ std::wstring FormatDb(int halfSteps) {
     return text;
 }
 
-float RowHeight(const SettingSpec& spec) {
+constexpr float kLightSwatchRow = 56.0f;
+constexpr float kLightCaptionHeight = 28.0f;
+
+float SettingRowHeight(const SettingSpec& spec, const HeadsetState& headset) {
     switch (spec.kind) {
     case SettingKind::Slider: return kSliderRowHeight;
-    case SettingKind::Choice: return spec.options.size() <= kMaxSegments ? design::kChoiceRowHeight : kRowHeight;
+    case SettingKind::Choice:
+        if (spec.options.size() <= kMaxSegments) {
+            const float base = design::kChoiceRowHeight;
+            if (spec.wire == SettingWire::IlluminationZone && headset.values[spec.command] > 0) {
+                return base + design::kSpace2 + 2.0f * kLightSwatchRow + kLightCaptionHeight;
+            }
+            return base;
+        }
+        return kRowHeight;
     case SettingKind::Toggle: break;
     }
     return kRowHeight;
@@ -169,7 +180,7 @@ void Panel::DrawHeadset() {
             }
             const SettingSpec* spec = &setting;
             const bool toggle = setting.kind == SettingKind::Toggle;
-            rows.push_back({RowHeight(setting), [this, spec](float top) { DrawSettingRow(*spec, top); },
+            rows.push_back({SettingRowHeight(setting, headset_), [this, spec](float top) { DrawSettingRow(*spec, top); },
                             toggle ? HashId(kKindSetting, std::to_wstring(setting.command)) : 0u});
         }
         // What a single press of the headset's button does, carried out by the app.
@@ -660,7 +671,7 @@ void Panel::DrawPresetRow(const UserPreset& preset, const D2D1_RECT_F& row, bool
 
 float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
     const Palette& p = P();
-    const float height = RowHeight(spec);
+    const float height = SettingRowHeight(spec, headset_);
     const uint32_t id = HashId(kKindSetting, std::to_wstring(spec.command));
     const int value = headset_.values[spec.command];
     const SettingSpec* setting = &spec;
@@ -722,6 +733,57 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
                           selected, p.primary, p.onPrimary, [this, setting](int index) {
                               host_.OnHeadsetSetting(setting->command, setting->options[index].value);
                           });
+            if (spec.wire == SettingWire::IlluminationZone && value > 0) {
+                const uint8_t zone = static_cast<uint8_t>(spec.command - spec.prefix);
+                const uint32_t rgb = headset_.lightColors[zone];
+                const bool isPreset =
+                    rgb == 0xFFFFFFu ||
+                    std::find(std::begin(kAccentPresets), std::end(kAccentPresets), rgb) != std::end(kAccentPresets);
+                const float swatchTop = controlBottom + design::kSpace2;
+                const float spacing = (kWidth - 2.0f * kInset) / 5.0f;
+                const uint32_t firstSwatchId = id + 100;
+                for (size_t i = 0; i < 10; ++i) {
+                    const float cx = kInset + spacing * (i % 5 + 0.5f);
+                    const float cy = swatchTop + kLightSwatchRow / 2.0f + kLightSwatchRow * (i / 5);
+                    const uint32_t swatchId = firstSwatchId + static_cast<uint32_t>(i);
+                    const bool isWhite = i == 0;
+                    const bool isCustom = i == 9;
+                    const uint32_t colorRgb = isWhite ? 0xFFFFFFu : isCustom ? rgb : kAccentPresets[i - 1];
+                    const bool swatchSelected = isCustom ? !isPreset : rgb == colorRgb;
+                    const float chosen =
+                        Animate(AnimKey(swatchId, 0), swatchSelected ? 1.0f : 0.0f, design::kSpringFastSpatial);
+                    const float half = kSwatchSize / 2.0f;
+                    const float radius = half + (design::kRadiusMedium - half) * std::clamp(chosen, 0.0f, 1.2f);
+                    const D2D1_RECT_F shape{cx - half, cy - half, cx + half, cy + half};
+                    const D2D1_RECT_F hover = Inset(shape, -4.0f, -4.0f);
+                    StateLayer(swatchId, hover, radius + 4.0f, p.onSurface);
+                    const D2D1_COLOR_F white{1.0f, 1.0f, 1.0f, 0.95f};
+                    const D2D1_COLOR_F darkCheck{0.12f, 0.12f, 0.12f, 0.9f};
+                    if (isCustom) {
+                        canvas_.FillRound(shape, radius,
+                                          swatchSelected ? D2D1::ColorF(rgb) : p.surfaceContainerHighest);
+                        canvas_.Glyph(kGlyphEdit, {cx, cy}, 16.0f, swatchSelected ? white : p.onSurface);
+                        AddHit({hover, swatchId, [this, zone] {
+                            pickerLightZone_ = zone;
+                            GoTo(Page::ColorPicker);
+                        }});
+                    } else {
+                        canvas_.FillRound(shape, radius, D2D1::ColorF(colorRgb));
+                        if (isWhite) {
+                            canvas_.StrokeRound(shape, radius, p.outlineVariant, 1.0f);
+                        }
+                        if (swatchSelected) {
+                            canvas_.Glyph(kGlyphCheck, {cx, cy}, 16.0f, isWhite ? darkCheck : white);
+                        }
+                        AddHit({hover, swatchId, [this, zone, colorRgb] { host_.OnLightColor(zone, colorRgb); }});
+                    }
+                }
+                const float captionTop = swatchTop + 2.0f * kLightSwatchRow;
+                const std::wstring caption =
+                    !isPreset ? std::wstring(T(Text::CustomColor)) + L" · " + HexColor(rgb) : HexColor(rgb);
+                canvas_.Text(caption, {kInset, captionTop, kWidth - kInset, captionTop + kLightCaptionHeight - 4.0f},
+                             TextStyle::BodySmall, p.onSurfaceVariant, TextAlign::Center);
+            }
         } else {
             // More options: a dropdown with the whole list.
             const D2D1_RECT_F field = DrawDropdown(

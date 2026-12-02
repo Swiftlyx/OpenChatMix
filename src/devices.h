@@ -38,7 +38,7 @@ enum class DeviceProtocol {
     // Arctis 5 (experimental): register writes with report ID 0x04 on interface 3, page 000C. Nothing to read; the
     // dial mixes the Game and Chat devices in the headset and is not read.
     Arctis5Legacy,
-    // Arctis Pro + GameDAC Gen 1 (PID 0x1282): report ID 0x01 on interface 5, page 000C (Consumer Control).
+    // Arctis Pro + GameDAC Gen 1 (PID 0x1280): report ID 0x00 on interface 0, events on interface 2, page 000C (Consumer Control).
     // The GameDAC mixes Game and Chat in hardware; its dial position is not exposed over HID.
     GameDacLegacy,
     // The charging case of the GameBuds (experimental), no headset of its own: unnumbered reports, commands on
@@ -65,8 +65,8 @@ enum class DeviceFamily {
     NovaElite,
     Arctis7,
     Arctis7Rev2019,  // The Arctis 7 of 2019, whose link reply HeadsetControl confirms; no 0% guess needed.
-    ArctisPro,         // Arctis Pro and legacy 0x1280 Arctis Pro + GameDAC, wired: no battery.
-    ArctisProGameDac,  // Arctis Pro + GameDAC (0x1282, audio 0x1280), wired: no battery.
+    ArctisPro,         // Arctis Pro, wired: no battery.
+    ArctisProGameDac,  // Arctis Pro + GameDAC (0x1280, audio 0x1282), wired: no battery.
     Arctis1,
     Arctis7XP,       // Arctis 7X and 7P: the Arctis 1 Wireless' commands, without what only its description has.
     Arctis9,

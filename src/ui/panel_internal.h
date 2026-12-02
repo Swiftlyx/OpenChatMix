@@ -305,6 +305,10 @@ inline std::wstring Percent(int value) {
     return std::to_wstring(value) + L"%";
 }
 
+inline constexpr uint32_t kAccentPresets[] = {kDefaultAccent, 0xE5484D, 0xE0559A, 0x8E5CF7,
+                                              0x3B82F6,       0x14B8A6, 0x22C55E, 0xEAB308};
+inline constexpr float kSwatchSize = 40.0f;
+
 inline std::wstring HexColor(uint32_t rgb) {
     wchar_t text[16];
     swprintf_s(text, L"#%06X", rgb & 0xFFFFFF);
