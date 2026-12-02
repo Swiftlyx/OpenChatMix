@@ -10,6 +10,9 @@
 
 namespace ui {
 
+// Which volume the popup shows.
+enum class OsdVolume { Headset, Game, Chat, Media, Aux, Microphone };
+
 // Click-through popup in the top-right corner of the primary monitor that shows the balance
 // after a hotkey changes it. It fades out on its own and frees its resources once hidden.
 class Osd {
@@ -23,8 +26,9 @@ public:
     // A short notice in place of the balance, e.g. "Chat muted". A warning (low battery) uses the
     // error colors and stays longer.
     void ShowMessage(wchar_t glyph, const std::wstring& title, const std::wstring& detail, bool warning = false);
-    // The headset volume in percent, after the knob of a GameDAC or base station turned.
-    void ShowVolume(int percent);
+    // A volume in percent: the headset's after the knob of a GameDAC or base station turned, a group's or the
+    // microphone's after its hotkey.
+    void ShowVolume(int percent, OsdVolume which = OsdVolume::Headset);
     void Hide();
     void SetReduceMotion(bool reduce) { reduceMotion_ = reduce; }
     // Off: only warnings show. A popup on screen hides at once.
@@ -57,6 +61,7 @@ private:
     bool message_ = false;
     bool volume_ = false;  // Shows volumePercent_ instead of the balance.
     int volumePercent_ = 0;
+    OsdVolume volumeOf_ = OsdVolume::Headset;
     wchar_t messageGlyph_ = 0;
     std::wstring messageTitle_;
     std::wstring messageDetail_;

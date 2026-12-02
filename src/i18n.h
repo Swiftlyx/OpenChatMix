@@ -605,6 +605,18 @@ enum class Text {
     NoiseButtonTransparency,
     NoiseButtonNothing,
     NoiseButtonHint,
+    GameLouder,
+    GameQuieter,
+    ChatLouder,
+    ChatQuieter,
+    MediaLouder,
+    MediaQuieter,
+    AuxLouder,
+    AuxQuieter,
+    VolumeHotkeys,
+    VolumeHotkeysHint,
+    MicLouder,
+    MicQuieter,
     Count,
 };
 

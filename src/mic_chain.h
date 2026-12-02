@@ -61,22 +61,31 @@ private:
     std::atomic<int> latencyMs_{0};
 };
 
-// Holds the volume of the given recording and playback devices at 100%: Windows and communication
+// Holds the volume of the given recording and playback devices at their levels: Windows and communication
 // apps lower microphone levels on their own. Mute stays the user's.
 class LevelKeeper {
 public:
+    struct Kept {
+        std::wstring id;
+        float level = 1.0f;  // 0-1.
+    };
+
     LevelKeeper() = default;
     LevelKeeper(const LevelKeeper&) = delete;
     LevelKeeper& operator=(const LevelKeeper&) = delete;
     ~LevelKeeper();
 
     // Posts message to window when a level changes; the owner then calls Enforce().
-    void Start(const std::vector<std::wstring>& endpointIds, HWND window, UINT message);
+    void Start(const std::vector<Kept>& endpoints, HWND window, UINT message);
     void Stop();
     void Enforce();
+    // Holds a watched endpoint at level from now on and sets it there; false when the endpoint is not watched.
+    bool SetLevel(const std::wstring& id, float level);
 
 private:
     struct Watched {
+        std::wstring id;
+        float level = 1.0f;
         Microsoft::WRL::ComPtr<IAudioEndpointVolume> control;
         Microsoft::WRL::ComPtr<IAudioEndpointVolumeCallback> callback;
     };

@@ -63,6 +63,8 @@ namespace {
 
 constexpr UINT kTrayId = 1;
 constexpr int kHotkeyIdBase = 1;
+// The step of the group volume hotkeys in percent; a press lands on a multiple of it.
+constexpr int kVolumeHotkeyStep = 5;
 constexpr UINT_PTR kTimerReconnect = 1;
 constexpr UINT_PTR kTimerRebindAudio = 2;
 constexpr UINT_PTR kTimerGgWatch = 3;
@@ -1958,12 +1960,12 @@ void StartMic() {
         }
     }
     if (settings.keepLevels) {
-        std::vector<std::wstring> ids{g_app.micInputId};
+        std::vector<LevelKeeper::Kept> kept{{g_app.micInputId, settings.level / 100.0f}};
         if (!output.empty()) {
-            ids.push_back(output);
-            ids.push_back(g_app.micCableId);
+            kept.push_back({output});
+            kept.push_back({g_app.micCableId});
         }
-        g_app.micLevels.Start(ids, g_app.window, WM_APP_MIC_LEVEL);
+        g_app.micLevels.Start(kept, g_app.window, WM_APP_MIC_LEVEL);
     }
     PushMic();
 }
@@ -4141,6 +4143,66 @@ void ToggleAuxMute() {
     }
 }
 
+// The next multiple of kVolumeHotkeyStep above (direction 1) or below (-1) volume, within 0-100.
+int NextVolumeStep(int volume, int direction) {
+    const int steps = direction > 0 ? volume / kVolumeHotkeyStep + 1
+                                    : (volume + kVolumeHotkeyStep - 1) / kVolumeHotkeyStep - 1;
+    return std::clamp(steps * kVolumeHotkeyStep, 0, 100);
+}
+
+// A group volume hotkey: the group's volume moves a step, as its slider on the mixer sets it, and the popup shows
+// it. Media and Aux only while their group is in use.
+void StepGroupVolume(AppGroup group, int direction) {
+    Settings& settings = g_app.settings;
+    if ((group == AppGroup::Media && !settings.MediaAvailable()) ||
+        (group == AppGroup::Aux && !settings.AuxAvailable())) {
+        return;
+    }
+    int& volume = group == AppGroup::Aux     ? settings.auxVolume
+                  : group == AppGroup::Media ? settings.mediaVolume
+                  : group == AppGroup::Chat  ? settings.chatVolume
+                                             : settings.gameVolume;
+    const int next = NextVolumeStep(volume, direction);
+    if (next != volume) {
+        volume = next;
+        ApplyLevels();
+        ScheduleSave();
+        g_app.panel->SetSettings(settings);
+    }
+    if (settings.showPopup) {
+        g_app.osd->ShowVolume(volume, group == AppGroup::Aux     ? ui::OsdVolume::Aux
+                                      : group == AppGroup::Media ? ui::OsdVolume::Media
+                                      : group == AppGroup::Chat  ? ui::OsdVolume::Chat
+                                                                 : ui::OsdVolume::Game);
+    }
+}
+
+// A microphone volume hotkey: the microphone in use (the one the processing records, or the Windows default
+// microphone) moves a step from its level, which becomes the level Keep levels holds it at. Virtual cables are
+// left alone.
+void StepMicVolume(int direction) {
+    const std::wstring id = CurrentMic();
+    const std::vector<AudioEndpoint> captures = ListCaptureEndpoints();
+    const auto found = std::find_if(captures.begin(), captures.end(),
+                                    [&](const AudioEndpoint& endpoint) { return endpoint.id == id; });
+    const std::optional<int> volume = EndpointVolume(id);
+    if (found == captures.end() || IsVirtualEndpoint(*found) || !volume) {
+        return;
+    }
+    const int next = NextVolumeStep(*volume, direction);
+    if (!g_app.micLevels.SetLevel(id, next / 100.0f)) {
+        SetEndpointVolume(id, next);
+    }
+    if (g_app.settings.mic.level != next) {
+        g_app.settings.mic.level = next;
+        ScheduleSave();
+        g_app.panel->SetSettings(g_app.settings);
+    }
+    if (g_app.settings.showPopup) {
+        g_app.osd->ShowVolume(next, ui::OsdVolume::Microphone);
+    }
+}
+
 DevicePriority& PriorityOf(ui::DeviceList list) {
     return list == ui::DeviceList::Microphones ? g_app.settings.microphones : g_app.settings.outputs;
 }
@@ -4857,6 +4919,36 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             break;
         case kHotkeyScreensaver:
             ToggleScreensaver();
+            break;
+        case kHotkeyGameLouder:
+            StepGroupVolume(AppGroup::Game, 1);
+            break;
+        case kHotkeyGameQuieter:
+            StepGroupVolume(AppGroup::Game, -1);
+            break;
+        case kHotkeyChatLouder:
+            StepGroupVolume(AppGroup::Chat, 1);
+            break;
+        case kHotkeyChatQuieter:
+            StepGroupVolume(AppGroup::Chat, -1);
+            break;
+        case kHotkeyMediaLouder:
+            StepGroupVolume(AppGroup::Media, 1);
+            break;
+        case kHotkeyMediaQuieter:
+            StepGroupVolume(AppGroup::Media, -1);
+            break;
+        case kHotkeyAuxLouder:
+            StepGroupVolume(AppGroup::Aux, 1);
+            break;
+        case kHotkeyAuxQuieter:
+            StepGroupVolume(AppGroup::Aux, -1);
+            break;
+        case kHotkeyMicLouder:
+            StepMicVolume(1);
+            break;
+        case kHotkeyMicQuieter:
+            StepMicVolume(-1);
             break;
         }
         return 0;

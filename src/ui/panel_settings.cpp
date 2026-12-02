@@ -646,69 +646,90 @@ void Panel::DrawHotkeys() {
     const Palette& p = P();
     DrawHeader(T(Text::Hotkeys));
     float y = BeginScroll(Page::Hotkeys, kHeaderHeight);
-    const Text labels[kHotkeyCount] = {Text::MoreGame, Text::MoreChat,   Text::Balanced,   Text::MuteGame,
-                                       Text::MuteChat, Text::MuteMedia,  Text::MuteAux,    Text::NextOutput,
-                                       Text::NextMicrophone, Text::StartScreensaver};
-    bool anyFailed = false;
-    std::vector<CardRow> keys;
-    for (int action = 0; action < kHotkeyCount; ++action) {
-        // Muting Media or Aux only means something while its group is in use.
-        if ((action == kHotkeyMuteMedia && !settings_.MediaAvailable()) ||
-            (action == kHotkeyMuteAux && !settings_.AuxAvailable())) {
-            continue;
+    static_assert(kIdHotkeyRow + static_cast<uint32_t>(kHotkeyCount) <= kIdAddGroup,
+                  "The hotkey rows run into the next IDs");
+    const Text labels[kHotkeyCount] = {
+        Text::MoreGame,   Text::MoreChat,    Text::Balanced,   Text::MuteGame,    Text::MuteChat,
+        Text::MuteMedia,  Text::MuteAux,     Text::NextOutput, Text::NextMicrophone, Text::StartScreensaver,
+        Text::GameLouder, Text::GameQuieter, Text::ChatLouder, Text::ChatQuieter, Text::MediaLouder,
+        Text::MediaQuieter, Text::AuxLouder, Text::AuxQuieter, Text::MicLouder,  Text::MicQuieter};
+    // Media and Aux only mean something while their group is in use, the next microphone while the microphone
+    // is processed.
+    auto shown = [this](int action) {
+        switch (action) {
+        case kHotkeyMuteMedia:
+        case kHotkeyMediaLouder:
+        case kHotkeyMediaQuieter: return settings_.MediaAvailable();
+        case kHotkeyMuteAux:
+        case kHotkeyAuxLouder:
+        case kHotkeyAuxQuieter: return settings_.AuxAvailable();
+        case kHotkeyNextMicrophone: return settings_.mic.enabled;
         }
-        // Nor the next microphone while the microphone is not processed.
-        if (action == kHotkeyNextMicrophone && !settings_.mic.enabled) {
-            continue;
+        return true;
+    };
+    // A card of shortcuts and the hint below it: how to record while one of them records, a warning while one is
+    // taken, idleHint otherwise.
+    auto drawKeys = [&](std::initializer_list<int> actions, Text idleHint) {
+        bool anyFailed = false;
+        bool anyRecording = false;
+        std::vector<CardRow> keys;
+        for (const int action : actions) {
+            if (!shown(action)) {
+                continue;
+            }
+            const uint32_t id = kIdHotkeyRow + action;
+            const bool recording = recording_ == action;
+            const bool failed = !recording && hotkeyFailed_[action];
+            anyFailed = anyFailed || failed;
+            anyRecording = anyRecording || recording;
+            keys.push_back({kRowHeight,
+                            [this, &p, action, recording, failed, id, label = labels[action]](float top) {
+                                std::wstring text;
+                                if (recording) {
+                                    text = heldModifiers_ ? ModifiersText(heldModifiers_) + L"…" : T(Text::PressKeys);
+                                } else {
+                                    text = hotkeys_[action].IsEmpty() ? T(Text::NotAssigned)
+                                                                      : HotkeyText(hotkeys_[action]);
+                                }
+                                // The shortcut sits in a chip; while recording the chip fills.
+                                const float chipWidth =
+                                    canvas_.Measure(text, TextStyle::LabelLarge) + 2.0f * design::kSpace3;
+                                const float chipTop = top + (kRowHeight - design::kControlHeight) / 2.0f;
+                                const D2D1_RECT_F chip{kWidth - kInset - chipWidth, chipTop, kWidth - kInset,
+                                                       chipTop + design::kControlHeight};
+                                DrawRowLabel(T(label), {kInset, top, chip.left - design::kSpace3, top + kRowHeight},
+                                             p.onSurface);
+                                if (recording) {
+                                    canvas_.FillRound(chip, design::kRadiusSmall, p.primaryContainer);
+                                    canvas_.Text(text, chip, TextStyle::LabelLarge, p.onPrimaryContainer,
+                                                 TextAlign::Center);
+                                } else {
+                                    canvas_.StrokeRound(Inset(chip, 0.5f, 0.5f), design::kRadiusSmall,
+                                                        failed ? p.error : p.outlineVariant, 1.0f);
+                                    const D2D1_COLOR_F color = failed                         ? p.error
+                                                               : hotkeys_[action].IsEmpty() ? p.onSurfaceVariant
+                                                                                            : p.onSurface;
+                                    canvas_.Text(text, chip, TextStyle::LabelLarge, color, TextAlign::Center);
+                                }
+                                AddHit({TileRect(top, kRowHeight), id, [this, action] {
+                                            if (recording_ == action) {
+                                                StopRecording();
+                                            } else {
+                                                StartRecording(action);
+                                            }
+                                            Invalidate();
+                                        }});
+                            },
+                            id});
         }
-        const uint32_t id = kIdHotkeyRow + action;
-        const bool recording = recording_ == action;
-        const bool failed = !recording && hotkeyFailed_[action];
-        anyFailed = anyFailed || failed;
-        keys.push_back({kRowHeight,
-                        [this, &p, action, recording, failed, id, label = labels[action]](float top) {
-                            std::wstring text;
-                            if (recording) {
-                                text = heldModifiers_ ? ModifiersText(heldModifiers_) + L"…" : T(Text::PressKeys);
-                            } else {
-                                text = hotkeys_[action].IsEmpty() ? T(Text::NotAssigned) : HotkeyText(hotkeys_[action]);
-                            }
-                            // The shortcut sits in a chip; while recording the chip fills.
-                            const float chipWidth =
-                                canvas_.Measure(text, TextStyle::LabelLarge) + 2.0f * design::kSpace3;
-                            const float chipTop = top + (kRowHeight - design::kControlHeight) / 2.0f;
-                            const D2D1_RECT_F chip{kWidth - kInset - chipWidth, chipTop, kWidth - kInset,
-                                                   chipTop + design::kControlHeight};
-                            DrawRowLabel(T(label), {kInset, top, chip.left - design::kSpace3, top + kRowHeight},
-                                         p.onSurface);
-                            if (recording) {
-                                canvas_.FillRound(chip, design::kRadiusSmall, p.primaryContainer);
-                                canvas_.Text(text, chip, TextStyle::LabelLarge, p.onPrimaryContainer,
-                                             TextAlign::Center);
-                            } else {
-                                canvas_.StrokeRound(Inset(chip, 0.5f, 0.5f), design::kRadiusSmall,
-                                                    failed ? p.error : p.outlineVariant, 1.0f);
-                                const D2D1_COLOR_F color = failed                         ? p.error
-                                                           : hotkeys_[action].IsEmpty() ? p.onSurfaceVariant
-                                                                                        : p.onSurface;
-                                canvas_.Text(text, chip, TextStyle::LabelLarge, color, TextAlign::Center);
-                            }
-                            AddHit({TileRect(top, kRowHeight), id, [this, action] {
-                                        if (recording_ == action) {
-                                            StopRecording();
-                                        } else {
-                                            StartRecording(action);
-                                        }
-                                        Invalidate();
-                                    }});
-                        },
-                        id});
-    }
-    y = DrawCard(y, keys) + design::kSpace2;
-    const Text hint = recording_ >= 0 ? Text::HotkeyHintRecording
-                      : anyFailed     ? Text::HotkeyTaken
-                                      : Text::HotkeyHintIdle;
-    y = PageHint(T(hint), y, recording_ < 0 && anyFailed ? std::optional(p.error) : std::nullopt) + design::kSpace1;
+        y = DrawCard(y, keys) + design::kSpace2;
+        const Text hint = anyRecording ? Text::HotkeyHintRecording : anyFailed ? Text::HotkeyTaken : idleHint;
+        y = PageHint(T(hint), y, !anyRecording && anyFailed ? std::optional(p.error) : std::nullopt) +
+            design::kSpace1;
+    };
+    drawKeys({kHotkeyTowardGame, kHotkeyTowardChat, kHotkeyCenter, kHotkeyMuteGame, kHotkeyMuteChat, kHotkeyMuteMedia,
+              kHotkeyMuteAux, kHotkeyNextOutput, kHotkeyNextMicrophone, kHotkeyScreensaver},
+             Text::HotkeyHintIdle);
 
     // The balance on the mouse wheel while a modifier combination is held.
     const int choices = static_cast<int>(std::size(kWheelModifierChoices));
@@ -726,6 +747,13 @@ void Panel::DrawHotkeys() {
             [this](int index) { Edit([index](Settings& s) { s.wheelModifiers = kWheelModifierChoices[index]; }); },
             T(Text::WheelControlHint)),
     });
+
+    // The volume of each group in use and of the microphone a step at a time, e.g. from the dials of a
+    // Stream Deck + (issue #22).
+    y = SectionTitle(T(Text::VolumeHotkeys), y + design::kSectionGap);
+    drawKeys({kHotkeyGameLouder, kHotkeyGameQuieter, kHotkeyChatLouder, kHotkeyChatQuieter, kHotkeyMediaLouder,
+              kHotkeyMediaQuieter, kHotkeyAuxLouder, kHotkeyAuxQuieter, kHotkeyMicLouder, kHotkeyMicQuieter},
+             Text::VolumeHotkeysHint);
     EndScroll(Page::Hotkeys, kHeaderHeight, y);
 }
 

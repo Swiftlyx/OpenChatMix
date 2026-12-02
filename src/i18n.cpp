@@ -255,8 +255,8 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"Windows default",  // MicDefaultInput
     L"Automatic (CABLE Input)",  // MicAutomaticCable
     L"No virtual cable for the microphone. Install VB-Audio Virtual Cable or choose a cable.",  // MicNoCable
-    L"Keep levels at 100%",  // MicKeepLevels
-    L"Windows and call apps lower microphone levels on their own. This keeps the microphone and both ends of the cable at 100%.",  // MicKeepLevelsHint
+    L"Keep levels",  // MicKeepLevels
+    L"Windows and call apps lower microphone levels on their own. This keeps both ends of the cable at 100% and the microphone at 100%, or at the level its volume hotkeys set.",  // MicKeepLevelsHint
     L"Noise suppression",  // NoiseSuppressionLabel
     L"Standard",  // NoiseStandard
     L"Strong",  // NoiseStrong
@@ -607,6 +607,18 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"Transparency on/off",  // NoiseButtonTransparency
     L"Nothing",  // NoiseButtonNothing
     L"Experimental, and only while OpenChatMix runs: when a press turns ANC on, it switches the mode right after, so ANC still turns on for a moment. A press while ANC is on still turns it off, as the headset reports that just like the base station's menu. A double press and the menu work as before.",  // NoiseButtonHint
+    L"Game louder",  // GameLouder
+    L"Game quieter",  // GameQuieter
+    L"Chat louder",  // ChatLouder
+    L"Chat quieter",  // ChatQuieter
+    L"Media louder",  // MediaLouder
+    L"Media quieter",  // MediaQuieter
+    L"Aux louder",  // AuxLouder
+    L"Aux quieter",  // AuxQuieter
+    L"Volume",  // VolumeHotkeys
+    L"Each press moves the volume by 5%. Media and Aux show up while their group is on.",  // VolumeHotkeysHint
+    L"Microphone louder",  // MicLouder
+    L"Microphone quieter",  // MicQuieter
 };
 
 constexpr std::array<const wchar_t*, kCount> kUkrainian = {
@@ -856,8 +868,8 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Типовий у Windows",
     L"Автоматично (CABLE Input)",
     L"Немає віртуального кабелю для мікрофона. Встановіть VB-Audio Virtual Cable або оберіть кабель.",
-    L"Тримати рівні на 100%",
-    L"Windows і програми для дзвінків самі знижують рівень мікрофона. Цей параметр утримує рівні мікрофона й обох кінців кабелю на 100%.",
+    L"Тримати рівні",
+    L"Windows і програми для дзвінків самі знижують рівень мікрофона. Цей параметр утримує обидва кінці кабелю на 100%, а мікрофон — на 100% або на рівні, який задали його гарячі клавіші гучності.",
     L"Шумодав",
     L"Звичайний",
     L"Сильний",
@@ -1208,6 +1220,18 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Прозорість увімк./вимк.",
     L"Нічого",
     L"Експериментально і лише поки OpenChatMix працює: коли натискання кнопки гарнітури вмикає ANC, він одразу перемикає режим, тож ANC на мить таки вмикається. Натискання, коли ANC увімкнено, все одно його вимикає: гарнітура повідомляє про це так само, як меню базової станції. Подвійне натискання й меню працюють як і раніше.",
+    L"Гра: гучніше",
+    L"Гра: тихіше",
+    L"Чат: гучніше",
+    L"Чат: тихіше",
+    L"Медіа: гучніше",
+    L"Медіа: тихіше",
+    L"Aux: гучніше",
+    L"Aux: тихіше",
+    L"Гучність",
+    L"Кожне натискання змінює гучність на 5%. Медіа й Aux з'являються, поки їхню групу ввімкнено.",
+    L"Мікрофон: гучніше",
+    L"Мікрофон: тихіше",
 };
 
 constexpr std::array<const wchar_t*, kCount> kTurkish = {
@@ -1457,8 +1481,8 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Windows varsayılanı",
     L"Otomatik (CABLE Input)",
     L"Mikrofon için sanal kablo yok. VB-Audio Virtual Cable'ı yükleyin veya bir kablo seçin.",
-    L"Düzeyleri %100'de tut",
-    L"Windows ve arama uygulamaları mikrofon düzeylerini kendiliğinden düşürür. Bu, mikrofonu ve kablonun iki ucunu %100'de tutar.",
+    L"Düzeyleri sabit tut",
+    L"Windows ve arama uygulamaları mikrofon düzeylerini kendiliğinden düşürür. Bu, kablonun iki ucunu %100'de, mikrofonu da %100'de ya da ses kısayollarının ayarladığı düzeyde tutar.",
     L"Gürültü engelleme",
     L"Standart",
     L"Güçlü",
@@ -1809,6 +1833,18 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Şeffaflık aç/kapat",
     L"Hiçbir şey",
     L"Deneysel ve yalnızca OpenChatMix çalışırken: kulaklığın düğmesine basmak ANC'yi açtığında mod hemen ardından değiştirilir, bu yüzden ANC yine de bir an açılır. ANC açıkken basmak onu yine kapatır: kulaklık bunu baz istasyonunun menüsüyle aynı şekilde bildirir. Çift basış ve menü eskisi gibi çalışır.",
+    L"Oyun sesini artır",
+    L"Oyun sesini azalt",
+    L"Sohbet sesini artır",
+    L"Sohbet sesini azalt",
+    L"Medya sesini artır",
+    L"Medya sesini azalt",
+    L"Aux sesini artır",
+    L"Aux sesini azalt",
+    L"Ses düzeyi",
+    L"Her basış ses düzeyini %5 değiştirir. Medya ve Aux, grupları açıkken görünür.",
+    L"Mikrofon sesini artır",
+    L"Mikrofon sesini azalt",
 };
 
 constexpr bool IsComplete(const std::array<const wchar_t*, kCount>& table) {
