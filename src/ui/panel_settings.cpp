@@ -525,10 +525,16 @@ void Panel::DrawColorPicker() {
     y = card.bottom + design::kGroupGap;
 
     // Hue and saturation sliders over OKLCH; the palette uses only these two. Tracks show each color as
-    // the theme will use it, so for Chat the hues kept away from Game show as a flat stretch.
-    auto shown = [this, accent, dark](float hueDegrees, float chroma) -> D2D1_COLOR_F {
-        if (pickerLightZone_) {
-            return D2D1::ColorF(SeedFromHueChroma(hueDegrees, chroma));
+    // the theme will use it, so for Chat the hues kept away from Game show as a flat stretch. A headset light uses
+    // HSV at full brightness instead, so its sliders reach the pure colors and white that LEDs show best.
+    const bool light = pickerLightZone_.has_value();
+    const float maxChroma = light ? 1.0f : kMaxSeedChroma;
+    auto colorOf = [light](float hueDegrees, float chroma) {
+        return light ? LedColor(hueDegrees, chroma) : SeedFromHueChroma(hueDegrees, chroma);
+    };
+    auto shown = [this, accent, dark, light](float hueDegrees, float chroma) -> D2D1_COLOR_F {
+        if (light) {
+            return D2D1::ColorF(LedColor(hueDegrees, chroma));
         }
         return pickerChat_ ? ChatSwatch(accent, SeedFromHueChroma(hueDegrees, chroma), dark)
                            : HueChromaColor(hueDegrees, chroma, dark);
@@ -567,25 +573,25 @@ void Panel::DrawColorPicker() {
         };
         AddHit(std::move(hit));
     };
-    auto apply = [this]() {
-        const uint32_t rgb = SeedFromHueChroma(pickerHue_, pickerChroma_);
+    auto apply = [this, colorOf]() {
+        const uint32_t rgb = colorOf(pickerHue_, pickerChroma_);
         hexInput_ = HexColor(rgb);
         SetPickedColor(rgb);
     };
     wchar_t hueText[16];
     swprintf_s(hueText, L"%.0f°", pickerHue_);
     slider(card.top + 8.0f, T(Text::Hue), hueText, kIdHueSlider, pickerHue_ / 360.0f,
-           [shown](float t) { return shown(t * 360.0f, kMaxSeedChroma); },
+           [shown, maxChroma](float t) { return shown(t * 360.0f, maxChroma); },
            [this, apply](float t) {
                pickerHue_ = t * 360.0f;
                apply();
            });
     slider(
         card.top + 88.0f, T(Text::Saturation),
-        Percent(static_cast<int>(std::lround(pickerChroma_ / kMaxSeedChroma * 100.0f))), kIdChromaSlider,
-        pickerChroma_ / kMaxSeedChroma, [this, shown](float t) { return shown(pickerHue_, t * kMaxSeedChroma); },
-        [this, apply](float t) {
-            pickerChroma_ = t * kMaxSeedChroma;
+        Percent(static_cast<int>(std::lround(pickerChroma_ / maxChroma * 100.0f))), kIdChromaSlider,
+        pickerChroma_ / maxChroma, [this, shown, maxChroma](float t) { return shown(pickerHue_, t * maxChroma); },
+        [this, apply, maxChroma](float t) {
+            pickerChroma_ = t * maxChroma;
             apply();
         });
     y = card.bottom + design::kGroupGap;
@@ -604,6 +610,14 @@ void Panel::DrawColorPicker() {
         y = PageHint(T(Text::ColorsHint), y);
     }
     EndScroll(Page::ColorPicker, kHeaderHeight, y);
+}
+
+void Panel::SetPickerSliders(uint32_t rgb) {
+    if (pickerLightZone_) {
+        LedHueSaturationOf(rgb, pickerHue_, pickerChroma_);
+    } else {
+        HueChromaOf(rgb, pickerHue_, pickerChroma_);
+    }
 }
 
 void Panel::SetPickedColor(uint32_t rgb) {

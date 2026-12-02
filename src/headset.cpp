@@ -1130,6 +1130,7 @@ const HeadsetFeatures kArctisProGameDac{
                   .presets = kGameDacPresets,
                   .format = EqFormat::Q7Bands},
     .save = kGameDacSave,
+    .commandGapMs = 55,  // GG's gap between GameDAC packets is about 54 ms.
 };
 
 const HeadsetFeatures& FeaturesFor(DeviceFamily family) {
@@ -1261,7 +1262,9 @@ std::vector<HeadsetUpdate> ParseHeadsetReport(const DeviceModel& model, const ui
                                    .color = rgb,
                                    .fromEvent = true});
             }
-        } else if (features.FindSetting(command)) {
+        } else if (const SettingSpec* spec = features.FindSetting(command);
+                   spec && spec->wire != SettingWire::IlluminationZone) {
+            // The light zones' keys AB-AD are not their report bytes (all come as AA), and AC is a save command.
             updates.push_back({.kind = Kind::Setting, .command = command, .value = data[1], .fromEvent = true});
         }
         return updates;
@@ -1495,16 +1498,19 @@ std::vector<std::vector<uint8_t>> EqualizerCommands(const EqualizerSpec& spec, c
         std::vector<std::vector<uint8_t>> commands;
         commands.reserve(kEqBands);
         for (int band = 0; band < kEqBands; ++band) {
-            const int clamped = std::clamp<int>(curve[band], -spec.range, spec.range);
-            const int16_t q7 = static_cast<int16_t>(clamped * 64);
-            commands.push_back({spec.bandsCommand, static_cast<uint8_t>(band), 0x00, 0x00,
-                                static_cast<uint8_t>(q7 & 0xFF),
-                                static_cast<uint8_t>((static_cast<uint16_t>(q7) >> 8) & 0xFF)});
+            commands.push_back(Q7BandCommand(spec, band, curve[band]));
         }
         return commands;
     }
     const bool builtin = preset >= 0 && preset < spec.CustomIndex();
     return EqualizerCommands(spec, builtin ? BuiltinPresetFilters(spec, preset) : CurveFilters(curve, spec.range), preset);
+}
+
+std::vector<uint8_t> Q7BandCommand(const EqualizerSpec& spec, int band, int level) {
+    // Q7: 128 per decibel, so 64 per half-decibel step.
+    const int16_t q7 = static_cast<int16_t>(std::clamp<int>(level, -spec.range, spec.range) * 64);
+    return {spec.bandsCommand, static_cast<uint8_t>(band), 0x00, 0x00, static_cast<uint8_t>(q7 & 0xFF),
+            static_cast<uint8_t>((static_cast<uint16_t>(q7) >> 8) & 0xFF)};
 }
 
 // On the AV6X02 a band without gain gets only its closing write, which turns the band off, as SteelSeries' own code

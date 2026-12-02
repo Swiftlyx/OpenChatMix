@@ -614,7 +614,7 @@ void Panel::GoTo(Page page) {
         const uint32_t seed = pickerLightZone_
                                   ? headset_.lightColors[*pickerLightZone_]
                                   : (pickerChat_ ? EffectiveChatSeed(accent, appearance.chatAccent) : accent);
-        HueChromaOf(seed, pickerHue_, pickerChroma_);
+        SetPickerSliders(seed);
         hexInput_ = HexColor(seed);
         break;
     }
@@ -1940,7 +1940,7 @@ void Panel::OnChar(wchar_t ch) {
         }
         if (digits.size() == 6) {
             const uint32_t rgb = static_cast<uint32_t>(wcstoul(digits.c_str(), nullptr, 16)) & 0xFFFFFF;
-            HueChromaOf(rgb, pickerHue_, pickerChroma_);
+            SetPickerSliders(rgb);
             SetPickedColor(rgb);
         }
     }

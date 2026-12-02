@@ -170,6 +170,9 @@ struct HeadsetFeatures {
     EqualizerSpec microphoneEqualizer;   // Of the microphone, in the headset itself (Nova Elite).
     std::span<const SaveCommand> save;  // Sent after changes so the headset keeps them.
     unsigned saveDelayMs = 0;            // Quiet time after the last change before the save; 0 for the default.
+    // Non-zero: the save and light commands go out one at a time this far apart, as GG paces them (GameDAC);
+    // 0 sends the save commands at once.
+    unsigned commandGapMs = 0;
     uint8_t stateQuery = 0;              // Answered with the current settings (Nova Pro Wired).
     uint8_t batteryQuery = 0;            // Answered with the battery status (Nova Pro Wireless, dongles' b0).
     uint8_t linkQuery = 0;               // Answered with whether the headset is on, asked with the battery (Arctis 7).
@@ -262,6 +265,8 @@ inline constexpr uint8_t kNoiseCancellingLevel = 0xB8;
 // report (without its report ID) for the Nova Elite, those of every band for a sound chip. preset: the index of the
 // built-in preset the curve is, which the Nova Elite takes along by name; -1 for the custom curve.
 std::vector<std::vector<uint8_t>> EqualizerCommands(const EqualizerSpec& spec, const EqCurve& curve, int preset = -1);
+// The command that sets one band of an EqFormat::Q7Bands equalizer to a level in half-decibel steps.
+std::vector<uint8_t> Q7BandCommand(const EqualizerSpec& spec, int band, int level);
 // The commands that set one band of a sound chip (EqFormat::Chip) to a gain in dB.
 std::vector<std::vector<uint8_t>> ChipBandCommands(const EqualizerSpec& spec, int band, float gainDb);
 // The command that makes the chip take the bands written, where it needs one; empty otherwise.

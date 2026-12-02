@@ -73,6 +73,10 @@ uint32_t SeedFromHueChroma(float hueDegrees, float chroma);
 void HueChromaOf(uint32_t seed, float& hueDegrees, float& chroma);
 // A color of the hue at a fixed lightness, for drawing hue and saturation tracks.
 D2D1_COLOR_F HueChromaColor(float hueDegrees, float chroma, bool dark);
+// A light's color (0xRRGGBB) from HSV hue (degrees) and saturation (0..1) at full brightness, as RGB LEDs show
+// it best, and back; the way back ignores how bright the color is.
+uint32_t LedColor(float hueDegrees, float saturation);
+void LedHueSaturationOf(uint32_t rgb, float& hueDegrees, float& saturation);
 // Battery color for a charge of 0..1: red when empty, through yellow, to green when full, smoothly
 // and at one tone, light enough for a dark background or dark enough for a light one.
 D2D1_COLOR_F BatteryColor(float charge, bool darkBackground);
