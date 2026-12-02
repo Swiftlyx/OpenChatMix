@@ -20,13 +20,10 @@ using namespace detail;
 
 namespace {
 
-constexpr uint32_t kAccentPresets[] = {kDefaultAccent, 0xE5484D, 0xE0559A, 0x8E5CF7,
-                                       0x3B82F6,       0x14B8A6, 0x22C55E, 0xEAB308};
 constexpr int kDuckingMin = 10;  // Ducking amount in percent, in steps of 10.
 constexpr int kDuckingMax = 90;
 constexpr int kBatteryMin = 5;  // Battery warning threshold in percent, in steps of 5.
 constexpr int kBatteryMax = 50;
-constexpr float kSwatchSize = 40.0f;
 constexpr SliderStyle kPickerSlider{12.0f, 5.0f, 32.0f};
 
 std::wstring BalanceText(int balance) {
@@ -355,6 +352,7 @@ void Panel::DrawAppearance() {
                         }});
     }
     game.push_back({SeedSwatch(appearance.accent, dark), gameCustom, Mark::Edit, [this] {
+                        pickerLightZone_.reset();
                         pickerChat_ = false;
                         GoTo(Page::ColorPicker);
                     }});
@@ -375,6 +373,7 @@ void Panel::DrawAppearance() {
                         [this, seed] { Edit([seed](Settings& s) { s.appearance.chatAccent = seed; }); }});
     }
     chat.push_back({ChatSwatch(accent, chatAccent, dark), chatCustom, Mark::Edit, [this] {
+                        pickerLightZone_.reset();
                         pickerChat_ = true;
                         GoTo(Page::ColorPicker);
                     }});
@@ -495,28 +494,48 @@ Panel::CardRow Panel::BatteryTintItem(uint32_t id, BatteryTint tint, std::functi
 
 void Panel::DrawColorPicker() {
     const Palette& p = P();
-    DrawHeader(T(pickerChat_ ? Text::ChatColor : Text::GameColor));
+    const SettingSpec* lightSpec =
+        (pickerLightZone_ && features_)
+            ? features_->FindSetting(static_cast<uint8_t>(0xAA + *pickerLightZone_))
+            : nullptr;
+    DrawHeader(T(lightSpec ? lightSpec->label : (pickerChat_ ? Text::ChatColor : Text::GameColor)));
     float y = BeginScroll(Page::ColorPicker, kHeaderHeight);
     const bool dark = palette_->dark;
     const AppearanceSettings& appearance = settings_.appearance;
     const uint32_t accent = appearance.windowsAccent ? WindowsAccentColor() : appearance.accent;
 
-    // Preview of the scheme the colors produce.
+    // Preview of the scheme the colors produce, or the LED RGB color and hex when editing a headset light zone.
     D2D1_RECT_F card = Card(y, 96.0f);
     const Palette preview = MakePalette(accent, dark, appearance.chatAccent, appearance.contrast);
-    canvas_.FillCircle({60.0f, card.top + 48.0f}, 28.0f,
-                       pickerChat_ ? ChatSwatch(accent, appearance.chatAccent, dark) : SeedSwatch(accent, dark));
-    const D2D1_COLOR_F chips[] = {preview.primary, preview.primaryContainer, preview.secondaryContainer,
-                                  preview.tertiary, preview.tertiaryContainer};
-    for (int i = 0; i < 5; ++i) {
-        const float left = 108.0f + i * 50.0f;
-        canvas_.FillRound({left, card.top + 28.0f, left + 42.0f, card.top + 68.0f}, 12.0f, chips[i]);
+    if (pickerLightZone_) {
+        const uint32_t rgb = headset_.lightColors[*pickerLightZone_];
+        canvas_.FillCircle({60.0f, card.top + 48.0f}, 28.0f, D2D1::ColorF(rgb));
+        canvas_.StrokeCircle({60.0f, card.top + 48.0f}, 28.0f, p.outlineVariant, 1.0f);
+        canvas_.Text(HexColor(rgb), {108.0f, card.top, kWidth - kInset, card.bottom}, TextStyle::BodyLarge, p.onSurface);
+    } else {
+        canvas_.FillCircle({60.0f, card.top + 48.0f}, 28.0f,
+                           pickerChat_ ? ChatSwatch(accent, appearance.chatAccent, dark) : SeedSwatch(accent, dark));
+        const D2D1_COLOR_F chips[] = {preview.primary, preview.primaryContainer, preview.secondaryContainer,
+                                      preview.tertiary, preview.tertiaryContainer};
+        for (int i = 0; i < 5; ++i) {
+            const float left = 108.0f + i * 50.0f;
+            canvas_.FillRound({left, card.top + 28.0f, left + 42.0f, card.top + 68.0f}, 12.0f, chips[i]);
+        }
     }
     y = card.bottom + design::kGroupGap;
 
     // Hue and saturation sliders over OKLCH; the palette uses only these two. Tracks show each color as
-    // the theme will use it, so for Chat the hues kept away from Game show as a flat stretch.
-    auto shown = [this, accent, dark](float hueDegrees, float chroma) {
+    // the theme will use it, so for Chat the hues kept away from Game show as a flat stretch. A headset light uses
+    // HSV at full brightness instead, so its sliders reach the pure colors and white that LEDs show best.
+    const bool light = pickerLightZone_.has_value();
+    const float maxChroma = light ? 1.0f : kMaxSeedChroma;
+    auto colorOf = [light](float hueDegrees, float chroma) {
+        return light ? LedColor(hueDegrees, chroma) : SeedFromHueChroma(hueDegrees, chroma);
+    };
+    auto shown = [this, accent, dark, light](float hueDegrees, float chroma) -> D2D1_COLOR_F {
+        if (light) {
+            return D2D1::ColorF(LedColor(hueDegrees, chroma));
+        }
         return pickerChat_ ? ChatSwatch(accent, SeedFromHueChroma(hueDegrees, chroma), dark)
                            : HueChromaColor(hueDegrees, chroma, dark);
     };
@@ -554,25 +573,25 @@ void Panel::DrawColorPicker() {
         };
         AddHit(std::move(hit));
     };
-    auto apply = [this]() {
-        const uint32_t rgb = SeedFromHueChroma(pickerHue_, pickerChroma_);
+    auto apply = [this, colorOf]() {
+        const uint32_t rgb = colorOf(pickerHue_, pickerChroma_);
         hexInput_ = HexColor(rgb);
         SetPickedColor(rgb);
     };
     wchar_t hueText[16];
     swprintf_s(hueText, L"%.0f°", pickerHue_);
     slider(card.top + 8.0f, T(Text::Hue), hueText, kIdHueSlider, pickerHue_ / 360.0f,
-           [shown](float t) { return shown(t * 360.0f, kMaxSeedChroma); },
+           [shown, maxChroma](float t) { return shown(t * 360.0f, maxChroma); },
            [this, apply](float t) {
                pickerHue_ = t * 360.0f;
                apply();
            });
     slider(
         card.top + 88.0f, T(Text::Saturation),
-        Percent(static_cast<int>(std::lround(pickerChroma_ / kMaxSeedChroma * 100.0f))), kIdChromaSlider,
-        pickerChroma_ / kMaxSeedChroma, [this, shown](float t) { return shown(pickerHue_, t * kMaxSeedChroma); },
-        [this, apply](float t) {
-            pickerChroma_ = t * kMaxSeedChroma;
+        Percent(static_cast<int>(std::lround(pickerChroma_ / maxChroma * 100.0f))), kIdChromaSlider,
+        pickerChroma_ / maxChroma, [this, shown, maxChroma](float t) { return shown(pickerHue_, t * maxChroma); },
+        [this, apply, maxChroma](float t) {
+            pickerChroma_ = t * maxChroma;
             apply();
         });
     y = card.bottom + design::kGroupGap;
@@ -587,11 +606,25 @@ void Panel::DrawColorPicker() {
     const float caret = kInset + 52.0f + canvas_.Measure(hexInput_, TextStyle::BodyLarge) + 1.0f;
     canvas_.FillRect({caret, field.top + 14.0f, caret + 1.5f, field.bottom - 14.0f}, p.primary);
     y = PageHint(T(Text::HexHint), field.bottom + design::kSpace2);
-    y = PageHint(T(Text::ColorsHint), y);
+    if (!pickerLightZone_) {
+        y = PageHint(T(Text::ColorsHint), y);
+    }
     EndScroll(Page::ColorPicker, kHeaderHeight, y);
 }
 
+void Panel::SetPickerSliders(uint32_t rgb) {
+    if (pickerLightZone_) {
+        LedHueSaturationOf(rgb, pickerHue_, pickerChroma_);
+    } else {
+        HueChromaOf(rgb, pickerHue_, pickerChroma_);
+    }
+}
+
 void Panel::SetPickedColor(uint32_t rgb) {
+    if (pickerLightZone_) {
+        host_.OnLightColor(*pickerLightZone_, rgb);
+        return;
+    }
     const bool chat = pickerChat_;
     Edit([rgb, chat](Settings& s) {
         if (chat) {

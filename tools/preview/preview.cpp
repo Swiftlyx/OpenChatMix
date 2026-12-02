@@ -77,7 +77,7 @@ const Choice kChoices[] = {
     {DeviceFamily::Nova5X, Other::None, true, L"Arctis Nova 5X"},
     {DeviceFamily::NovaElite, Other::None, true, L"Arctis Nova Elite"},
     {DeviceFamily::Arctis7, Other::None, true, L"Arctis 7"},
-    {DeviceFamily::ArctisPro, Other::None, true, L"Arctis Pro + GameDAC"},
+    {DeviceFamily::ArctisProGameDac, Other::None, true, L"Arctis Pro + GameDAC"},
     {DeviceFamily::Arctis1, Other::None, true, L"Arctis 1 Wireless"},
     {DeviceFamily::Arctis9, Other::None, true, L"Arctis 9"},
     {DeviceFamily::ArctisProWireless, Other::None, true, L"Arctis Pro Wireless"},
@@ -722,6 +722,12 @@ public:
     void OnHeadsetSetting(uint8_t command, int value) override {
         g.headset.values[command] = static_cast<int16_t>(value);
         PushHeadset();
+    }
+    void OnLightColor(uint8_t zone, uint32_t rgb) override {
+        if (zone < g.headset.lightColors.size()) {
+            g.headset.lightColors[zone] = rgb;
+            PushHeadset();
+        }
     }
     void OnEqualizerPreset(int index) override {
         g.headset.eqPreset = index;

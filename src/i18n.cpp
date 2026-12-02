@@ -553,6 +553,10 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"The equalizer works on channels that have a virtual device, and on the processed microphone.",  // EqNeedsDevice
     L"Lighting",  // Lighting
     L"Earcup lights",  // EarcupLights
+    L"Left earcup",  // LeftEarcup
+    L"Right earcup",  // RightEarcup
+    L"Mic unmuted",  // MicUnmutedLed
+    L"Mic muted",  // MicMutedLed
     L"Saved for",  // SoundDeviceLabel
     L"Each headset and pair of speakers keeps its own equalizers and plugins; one used for the first time starts without them.",  // OutputSoundHint
     L"Each microphone keeps its own processing: noise suppression, equalizer, compressor and plugins.",  // MicSoundHint
@@ -1166,6 +1170,10 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Еквалайзер працює на каналах із віртуальним пристроєм, а також на обробленому мікрофоні.",
     L"Підсвітка",
     L"Підсвітка амбушур",
+    L"Ліва амбушура",
+    L"Права амбушура",
+    L"Мікрофон увімкнено",
+    L"Мікрофон вимкнено",
     L"Збережено для",
     L"Кожні навушники й колонки мають власні еквалайзери й плагіни; пристрій, підключений уперше, починає без них.",
     L"Кожен мікрофон має власну обробку: шумодав, еквалайзер, компресор і плагіни.",
@@ -1779,6 +1787,10 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Ekolayzer, sanal cihazı olan kanallarda ve işlenen mikrofonda çalışır.",
     L"Aydınlatma",
     L"Kulaklık ışıkları",
+    L"Sol kulaklık",
+    L"Sağ kulaklık",
+    L"Mikrofon açık",
+    L"Mikrofon kapalı",
     L"Kaydedildiği cihaz",
     L"Her kulaklık ve hoparlör kendi ekolayzerlerini ve eklentilerini saklar; ilk kez kullanılan bir cihaz bunlar olmadan başlar.",
     L"Her mikrofon kendi işlemesini saklar: gürültü engelleme, ekolayzer, kompresör ve eklentiler.",
@@ -2392,6 +2404,10 @@ constexpr std::array<const wchar_t*, kCount> kGerman = {
     L"Der Equalizer arbeitet auf Kanälen mit einem virtuellen Gerät und auf dem verarbeiteten Mikrofon.",
     L"Beleuchtung",
     L"Ohrmuschel-Licht",
+    L"Linke Ohrmuschel",
+    L"Rechte Ohrmuschel",
+    L"Mikro aktiv",
+    L"Mikro stumm",
     L"Gespeichert für",
     L"Jedes Headset und jedes Lautsprecherpaar behält eigene Equalizer und Plugins; ein erstmals verwendetes beginnt ohne sie.",
     L"Jedes Mikrofon behält seine eigene Verarbeitung: Rauschunterdrückung, Equalizer, Kompressor und Plugins.",

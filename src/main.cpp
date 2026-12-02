@@ -87,6 +87,8 @@ constexpr UINT_PTR kTimerSendEqualizer = 19;
 constexpr UINT_PTR kTimerOutputSound = 20;
 constexpr UINT_PTR kTimerAudioUse = 21;
 constexpr UINT_PTR kTimerProfileHeadset = 22;
+constexpr UINT_PTR kTimerHeadsetQueue = 23;
+constexpr UINT kStartupLightDelayMs = 150;  // Settle time after device.Start() before pushing saved light zones.
 constexpr UINT kTrayFrameMs = 15;  // About one frame of a 60 Hz display; the tray needs no more.
 constexpr UINT kMicRetryMs = 3000;
 constexpr UINT kSavePluginsMs = 60 * 1000;  // Plugin settings are kept safe while their windows are used.
@@ -189,6 +191,7 @@ public:
     void OnLanguageChanged(Language language) override;
     void OnWarningDismissed() override;
     void OnHeadsetSetting(uint8_t command, int value) override;
+    void OnLightColor(uint8_t zone, uint32_t rgb) override;
     void OnEqualizerPreset(int index) override;
     void OnEqualizerCurve(const EqCurve& curve) override;
     void OnEqualizerFilters(const EqFilters& filters) override;
@@ -358,6 +361,12 @@ struct App {
     ULONGLONG equalizerSentTick = 0;
     std::optional<EqFilters> equalizerPending;  // Filters held back by kEqualizerSendGapMs.
     std::optional<EqCurve> chipPending;         // A sound chip's curve held back by kEqualizerSendGapMs.
+    std::vector<std::vector<uint8_t>> pacedEqCommands;  // Q7Bands 0x31 commands paced 20 ms apart.
+    struct QueuedHeadsetCommand {
+        std::vector<uint8_t> bytes;
+        bool feature = false;
+    };
+    std::vector<QueuedHeadsetCommand> pacedHeadsetCommands;
     // What the dongle's sound chip plays (EqFormat::Chip); none until something was sent to it since it last forgot.
     std::optional<EqCurve> chipCurve;
     int equalizerPendingPreset = -1;            // The built-in preset they are, -1 for custom filters.
@@ -745,7 +754,8 @@ std::wstring ConnectionText() {
     if (g_app.device.IsOpen()) {
         const DeviceFamily family = g_app.device.Model()->family;
         if (family == DeviceFamily::NovaProWired || family == DeviceFamily::ArctisPro ||
-            family == DeviceFamily::Nova3 || family == DeviceFamily::Arctis5) {
+            family == DeviceFamily::ArctisProGameDac || family == DeviceFamily::Nova3 ||
+            family == DeviceFamily::Arctis5) {
             return L"USB";
         }
         if (g_app.headset.headsetOff) {
@@ -925,6 +935,17 @@ void VerifyDeviceLevels(int game, int chat) {
     g_app.device.SetLevels(g_app.levels);
 }
 
+// Queues a command for a headset that takes them only HeadsetFeatures::commandGapMs apart. initialDelayMs: the wait
+// before the first one when the queue is empty; 0 for that gap.
+void QueueHeadsetCommand(std::vector<uint8_t> bytes, bool feature = false, UINT initialDelayMs = 0) {
+    const bool wasEmpty = g_app.pacedHeadsetCommands.empty();
+    g_app.pacedHeadsetCommands.push_back({std::move(bytes), feature});
+    if (wasEmpty) {
+        SetTimer(g_app.window, kTimerHeadsetQueue, initialDelayMs ? initialDelayMs : g_app.features->commandGapMs,
+                 nullptr);
+    }
+}
+
 void CommitHeadset() {
     KillTimer(g_app.window, kTimerCommitHeadset);
     g_app.commitPending = false;
@@ -932,7 +953,11 @@ void CommitHeadset() {
         return;
     }
     for (const auto& command : g_app.features->save) {
-        g_app.device.SendCommand(std::span<const uint8_t>(command.bytes, command.length));
+        if (g_app.features->commandGapMs) {
+            QueueHeadsetCommand(std::vector<uint8_t>(command.bytes, command.bytes + command.length));
+        } else {
+            g_app.device.SendCommand(std::span<const uint8_t>(command.bytes, command.length));
+        }
     }
     if (g_app.features->saveDelayMs && g_app.panel) {
         g_app.panel->SetHeadsetSaved();
@@ -980,9 +1005,21 @@ void SendEqualizerCurve(const EqCurve& curve) {
     KillTimer(g_app.window, kTimerSendEqualizer);
     g_app.equalizerPending.reset();
     g_app.chipPending.reset();
+    g_app.pacedEqCommands.clear();
     g_app.equalizerSentTick = now;
     if (eq.format == EqFormat::Chip) {
         SendChipEqualizer(curve);
+        return;
+    }
+    if (eq.format == EqFormat::Q7Bands) {
+        g_app.pacedEqCommands = EqualizerCommands(eq, curve);
+        if (!g_app.pacedEqCommands.empty()) {
+            SendHeadsetCommand(g_app.pacedEqCommands.front(), eq.SentAsFeature());
+            g_app.pacedEqCommands.erase(g_app.pacedEqCommands.begin());
+            if (!g_app.pacedEqCommands.empty()) {
+                SetTimer(g_app.window, kTimerSendEqualizer, 20, nullptr);
+            }
+        }
         return;
     }
     for (const std::vector<uint8_t>& command : EqualizerCommands(eq, curve)) {
@@ -3043,6 +3080,22 @@ void ConnectChargingCase() {
     }
 }
 
+// GG sends every GameDAC 0xAA packet as a 1025-byte feature report and follows it ~55 ms later with an output report
+// a5 [LED mask] 0a. The earcups share bits 0-1, the mic is bit 2, the muted mic bit 3.
+constexpr uint8_t kLightZoneMasks[] = {0x03, 0x03, 0x04, 0x08};
+
+// Queues the a5 that makes the GameDAC show a zone just sent; one already queued for the same LEDs is dropped.
+void CommitLightZone(uint8_t zone) {
+    if (zone >= std::size(kLightZoneMasks)) {
+        return;
+    }
+    const uint8_t mask = kLightZoneMasks[zone];
+    std::erase_if(g_app.pacedHeadsetCommands, [mask](const auto& cmd) {
+        return !cmd.feature && cmd.bytes.size() >= 2 && cmd.bytes[0] == 0xA5 && cmd.bytes[1] == mask;
+    });
+    QueueHeadsetCommand({0xA5, mask, 0x0A, 0x00, 0x00, 0x00});
+}
+
 void ConnectDevice() {
     if (g_app.device.IsOpen()) {
         ConnectChargingCase();
@@ -3062,6 +3115,22 @@ void ConnectDevice() {
         g_app.panel->SetLevels(g_app.levels);
         g_app.device.Start(g_app.levels);
         RestoreChipEqualizer();
+        // The saved light zones go to the GameDAC again on every connection, once Start() settles.
+        bool queuedLights = false;
+        for (const auto& group : g_app.features->sections) {
+            for (const auto& setting : group.settings) {
+                const int val = g_app.headset.values[setting.command];
+                if (setting.wire == SettingWire::IlluminationZone && val >= 0) {
+                    QueueHeadsetCommand(SettingCommand(*g_app.features, g_app.headset, setting.command, val),
+                                        true, kStartupLightDelayMs);
+                    CommitLightZone(static_cast<uint8_t>(setting.command - setting.prefix));
+                    queuedLights = true;
+                }
+            }
+        }
+        if (queuedLights) {
+            QueueHeadsetCommand({0xA3, 0x00});
+        }
         ConnectChargingCase();
         StartIdleScreen(false);
         UpdateAddOns();
@@ -3115,8 +3184,11 @@ void HandleDeviceLost() {
     Log("headset lost");
     g_app.chargingCase.Close();
     KillTimer(g_app.window, kTimerProfileHeadset);
+    KillTimer(g_app.window, kTimerHeadsetQueue);
     g_app.chipCurve.reset();
     g_app.chipPending.reset();
+    g_app.pacedEqCommands.clear();
+    g_app.pacedHeadsetCommands.clear();
     SaveHeadset();
     StopIdleScreen();
     g_app.device.Close();
@@ -3595,11 +3667,30 @@ void Host::OnWarningDismissed() {
 }
 
 void Host::OnHeadsetSetting(uint8_t command, int value) {
-    if (!g_app.features || !g_app.device.IsOpen() || !g_app.features->FindSetting(command)) {
+    const SettingSpec* spec = g_app.features ? g_app.features->FindSetting(command) : nullptr;
+    if (!spec || !g_app.device.IsOpen()) {
         return;
     }
-    SendHeadsetCommand(SettingCommand(*g_app.features, g_app.headset, command, value));
+    const bool isLightZone = spec->wire == SettingWire::IlluminationZone;
+    SendHeadsetCommand(SettingCommand(*g_app.features, g_app.headset, command, value), isLightZone);
+    if (isLightZone) {
+        CommitLightZone(static_cast<uint8_t>(command - spec->prefix));
+    }
     g_app.headset.values[command] = static_cast<int16_t>(value);
+    PushHeadset();
+    ScheduleHeadsetSave();
+}
+
+void Host::OnLightColor(uint8_t zone, uint32_t rgb) {
+    if (!g_app.features || !g_app.device.IsOpen() || zone >= g_app.headset.lightColors.size()) {
+        return;
+    }
+    g_app.headset.lightColors[zone] = rgb;
+    const uint8_t command = static_cast<uint8_t>(0xAA + zone);
+    if (g_app.features->FindSetting(command) && g_app.headset.values[command] != 0) {
+        SendHeadsetCommand(SettingCommand(*g_app.features, g_app.headset, command, 1), true);
+        CommitLightZone(zone);
+    }
     PushHeadset();
     ScheduleHeadsetSave();
 }
@@ -3616,6 +3707,9 @@ void Host::OnEqualizerPreset(int index) {
     if (eq.presetCommand) {
         const uint8_t payload[] = {eq.presetCommand, static_cast<uint8_t>(index)};
         SendHeadsetCommand(payload);
+        if (eq.format == EqFormat::Q7Bands && index == custom && g_app.headset.eqCurveKnown) {
+            SendEqualizerCurve(g_app.headset.eqCurve);
+        }
     } else if (index < custom && eq.Parametric()) {
         // GG's own form of the preset, and on the Nova Elite its name.
         SendEqualizerFilters(BuiltinPresetFilters(eq, index), index);
@@ -3647,6 +3741,32 @@ void Host::OnEqualizerCurve(const EqCurve& curve) {
     if (eq.presetCommand && g_app.headset.eqPreset != custom) {
         const uint8_t payload[] = {eq.presetCommand, static_cast<uint8_t>(custom)};
         SendHeadsetCommand(payload);
+    }
+    if (eq.format == EqFormat::Q7Bands && g_app.headset.eqCurveKnown) {
+        int changedBand = -1;
+        int diffCount = 0;
+        for (int b = 0; b < kEqBands; ++b) {
+            if (curve[b] != g_app.headset.eqCurve[b]) {
+                changedBand = b;
+                ++diffCount;
+            }
+        }
+        if (diffCount == 1) {
+            // A whole curve still being sent would set this band back to its older level after it.
+            std::erase_if(g_app.pacedEqCommands, [changedBand](const std::vector<uint8_t>& command) {
+                return command.size() > 1 && command[1] == changedBand;
+            });
+            if (g_app.pacedEqCommands.empty()) {
+                KillTimer(g_app.window, kTimerSendEqualizer);
+            }
+            SendHeadsetCommand(Q7BandCommand(eq, changedBand, curve[changedBand]), eq.SentAsFeature());
+            g_app.headset.eqCurve = curve;
+            g_app.headset.eqCurveKnown = true;
+            g_app.headset.eqPreset = custom;
+            PushHeadset();
+            ScheduleHeadsetSave();
+            return;
+        }
     }
     SendEqualizerCurve(curve);
     g_app.headset.eqCurve = curve;
@@ -5212,6 +5332,16 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 SendEqualizerFilters(*g_app.equalizerPending, g_app.equalizerPendingPreset);
             } else if (g_app.chipPending && g_app.features && g_app.device.IsOpen()) {
                 SendEqualizerCurve(*g_app.chipPending);
+            } else if (!g_app.pacedEqCommands.empty() && g_app.features && g_app.device.IsOpen()) {
+                SendHeadsetCommand(g_app.pacedEqCommands.front(), g_app.features->equalizer.SentAsFeature());
+                g_app.pacedEqCommands.erase(g_app.pacedEqCommands.begin());
+                if (g_app.pacedEqCommands.empty()) {
+                    KillTimer(window, kTimerSendEqualizer);
+                } else {
+                    SetTimer(window, kTimerSendEqualizer, 20, nullptr);
+                }
+            } else {
+                KillTimer(window, kTimerSendEqualizer);
             }
         } else if (wParam == kTimerUpdateCheck) {
             SetTimer(window, kTimerUpdateCheck, kUpdateTimerMs, nullptr);
@@ -5226,6 +5356,24 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         } else if (wParam == kTimerRoutingRetry) {
             if (g_app.settings.routing.enabled && !g_app.router.IsRunning()) {
                 StartRouting();
+            }
+        } else if (wParam == kTimerHeadsetQueue) {
+            if (!g_app.pacedHeadsetCommands.empty() && g_app.device.IsOpen() && g_app.features) {
+                auto cmd = std::move(g_app.pacedHeadsetCommands.front());
+                g_app.pacedHeadsetCommands.erase(g_app.pacedHeadsetCommands.begin());
+                if (cmd.feature) {
+                    g_app.device.SendFeature(cmd.bytes);
+                } else {
+                    g_app.device.SendCommand(cmd.bytes);
+                }
+                if (g_app.pacedHeadsetCommands.empty()) {
+                    KillTimer(window, kTimerHeadsetQueue);
+                } else {
+                    SetTimer(window, kTimerHeadsetQueue, g_app.features->commandGapMs, nullptr);
+                }
+            } else {
+                g_app.pacedHeadsetCommands.clear();
+                KillTimer(window, kTimerHeadsetQueue);
             }
         }
         return 0;

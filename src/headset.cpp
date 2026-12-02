@@ -1078,6 +1078,61 @@ const HeadsetFeatures kArctisProWireless{
     .experimental = true,
 };
 
+constexpr SettingOption kGameDacTimeouts[] = {
+    {0, OptNever},     {1, OptNever, 1},   {5, OptNever, 5},   {10, OptNever, 10},
+    {15, OptNever, 15}, {30, OptNever, 30}, {60, OptNever, 60},
+};
+constexpr SettingSpec kGameDacMicrophone[] = {
+    {0x39, Sidetone, SettingKind::Choice, 0, 3, kFourLevels},
+};
+constexpr SettingSpec kGameDacSound[] = {
+    {0x27, Gain, SettingKind::Choice, 1, 2, kGain},
+    {0x2A, SurroundSound, SettingKind::Toggle, 0, 1},
+};
+constexpr SettingSpec kGameDacLineOut[] = {
+    {kLineOutCommand, LineOutMode, SettingKind::Choice, 1, 2, kLineOutModes},
+};
+constexpr SettingSpec kGameDacDisplay[] = {
+    {0x85, Brightness, SettingKind::Slider, 1, 10, {}, 0, 0, SettingWire::ScaledByte, 0x18},
+    {0x83, ScreenDim, SettingKind::Choice, 0, 60, kGameDacTimeouts, 0, 0, SettingWire::Milliseconds32},
+};
+
+constexpr SettingOption kIlluminationModes[] = {
+    {0, OptOff},
+    {1, OptSteady},
+};
+constexpr SettingSpec kGameDacIllumination[] = {
+    {0xAA, LeftEarcup, SettingKind::Choice, 0, 1, kIlluminationModes, 0, 0, SettingWire::IlluminationZone, 0xAA},
+    {0xAB, RightEarcup, SettingKind::Choice, 0, 1, kIlluminationModes, 0, 0, SettingWire::IlluminationZone, 0xAA},
+    {0xAC, MicUnmutedLed, SettingKind::Choice, 0, 1, kIlluminationModes, 0, 0, SettingWire::IlluminationZone, 0xAA},
+    {0xAD, MicMutedLed, SettingKind::Choice, 0, 1, kIlluminationModes, 0, 0, SettingWire::IlluminationZone, 0xAA},
+};
+
+constexpr SettingSection kGameDacSections[] = {
+    {Microphone, kGameDacMicrophone},
+    {Sound, kGameDacSound},
+    {LineOut, kGameDacLineOut},
+    {Display, kGameDacDisplay},
+    {Lighting, kGameDacIllumination},
+};
+constexpr EqPreset kGameDacPresets[] = {
+    {L"Flat", {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+    {L"Bass Boost", {8, 10, 4, 0, 0, 0, 0, 0, 0, 0}},
+    {L"Reference", {-6, -5, -6, -4, 0, 4, 0, -4, -5, 0}},
+    {L"Smiley", {8, 7, 5, 4, 0, 0, 0, 3, 5, 8}},
+};
+constexpr SaveCommand kGameDacSave[] = {{{0xA3, 0x00}, 2}, {{0xAC, 0x00}, 2}, {{0x09, 0x00}, 2}};
+const HeadsetFeatures kArctisProGameDac{
+    .sections = kGameDacSections,
+    .equalizer = {.bandsCommand = 0x31,
+                  .range = 20,
+                  .presetCommand = 0x2E,
+                  .presets = kGameDacPresets,
+                  .format = EqFormat::Q7Bands},
+    .save = kGameDacSave,
+    .commandGapMs = 55,  // GG's gap between GameDAC packets is about 54 ms.
+};
+
 const HeadsetFeatures& FeaturesFor(DeviceFamily family) {
     switch (family) {
     case DeviceFamily::NovaProWired: return kNovaProWired;
@@ -1097,6 +1152,7 @@ const HeadsetFeatures& FeaturesFor(DeviceFamily family) {
     case DeviceFamily::Arctis7: return kArctis7;
     case DeviceFamily::Arctis7Rev2019: return kArctis7Rev2019;
     case DeviceFamily::ArctisPro: return kArctisPro;
+    case DeviceFamily::ArctisProGameDac: return kArctisProGameDac;
     case DeviceFamily::Arctis1: return kArctis1;
     case DeviceFamily::Arctis7XP: return kArctis7XP;
     case DeviceFamily::Arctis9: return kArctis9;
@@ -1165,6 +1221,54 @@ std::vector<HeadsetUpdate> ParseHeadsetReport(const DeviceModel& model, const ui
             updates.push_back({.kind = Kind::Battery, .value = data[0] * 100 / kProWirelessBatterySteps});
         }
         return updates;
+    case DeviceProtocol::GameDacLegacy: {
+        if (size < 2) {
+            return updates;
+        }
+        const HeadsetFeatures& features = FeaturesFor(model.family);
+        const EqualizerSpec& eq = features.equalizer;
+        const uint8_t command = data[0];
+        if (command == eq.presetCommand) {
+            updates.push_back({.kind = Kind::EqPreset, .value = data[1]});
+        } else if (command == eq.bandsCommand && size >= 6) {
+            const uint8_t band = data[1];
+            if (band < kEqBands) {
+                const int16_t q7 = static_cast<int16_t>(static_cast<uint16_t>(data[4]) |
+                                                        (static_cast<uint16_t>(data[5]) << 8));
+                const int8_t gain = static_cast<int8_t>(
+                    std::clamp(q7 / 64, -static_cast<int>(eq.range), static_cast<int>(eq.range)));
+                updates.push_back({.kind = Kind::EqBand, .command = band, .value = gain});
+            }
+        } else if (command == 0x85) {
+            // OLED brightness arrives scaled by 0x18 (0x18..0xF0 -> 1..10).
+            updates.push_back({.kind = Kind::Setting, .command = 0x85, .value = data[1] / 0x18, .fromEvent = true});
+        } else if (command == 0x83 && size >= 5) {
+            // Screen dim timeout arrives as 32-bit little-endian milliseconds -> minutes.
+            const uint32_t ms = static_cast<uint32_t>(data[1]) | (static_cast<uint32_t>(data[2]) << 8) |
+                                (static_cast<uint32_t>(data[3]) << 16) | (static_cast<uint32_t>(data[4]) << 24);
+            updates.push_back({.kind = Kind::Setting,
+                               .command = 0x83,
+                               .value = static_cast<int>(ms / 60000u),
+                               .fromEvent = true});
+        } else if (command == 0xAA && size >= 5) {
+            const uint8_t zone = data[1];
+            if (zone < 4) {
+                const int on = (data[2] != 0 || data[3] != 0 || data[4] != 0) ? 1 : 0;
+                const uint32_t rgb = (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 8) |
+                                     static_cast<uint32_t>(data[4]);
+                updates.push_back({.kind = Kind::Setting,
+                                   .command = static_cast<uint8_t>(0xAA + zone),
+                                   .value = on,
+                                   .color = rgb,
+                                   .fromEvent = true});
+            }
+        } else if (const SettingSpec* spec = features.FindSetting(command);
+                   spec && spec->wire != SettingWire::IlluminationZone) {
+            // The light zones' keys AB-AD are not their report bytes (all come as AA), and AC is a save command.
+            updates.push_back({.kind = Kind::Setting, .command = command, .value = data[1], .fromEvent = true});
+        }
+        return updates;
+    }
     case DeviceProtocol::NovaPro:
         break;
     }
@@ -1243,6 +1347,9 @@ void ApplyUpdate(const HeadsetFeatures& features, HeadsetState& state, const Hea
         // Out-of-range values mean the byte layout differs on this model; keep the last known value.
         if (const SettingSpec* spec = features.FindSetting(update.command); spec && IsValidValue(*spec, update.value)) {
             state.values[update.command] = static_cast<int16_t>(update.value);
+            if (spec->wire == SettingWire::IlluminationZone && update.value != 0 && update.color != 0) {
+                state.lightColors[update.command - spec->prefix] = update.color;
+            }
         }
         break;
     case Kind::EqPreset:
@@ -1253,6 +1360,12 @@ void ApplyUpdate(const HeadsetFeatures& features, HeadsetState& state, const Hea
     case Kind::EqCurve:
         state.eqCurve = update.curve;
         state.eqCurveKnown = true;
+        break;
+    case Kind::EqBand:
+        if (update.command < kEqBands) {
+            state.eqCurve[update.command] = static_cast<int8_t>(update.value);
+            state.eqCurveKnown = true;
+        }
         break;
     case Kind::ChatMix:
         // Handled by the balance logic, not part of the settings.
@@ -1317,6 +1430,24 @@ std::vector<uint8_t> SettingCommand(const HeadsetFeatures& features, const Heads
             return {kRegisterWrite, 0x02, spec->prefix, command, static_cast<uint8_t>(scaled >> 8),
                     static_cast<uint8_t>(scaled & 0xFF)};
         }
+        case SettingWire::ScaledByte:
+            return {command, static_cast<uint8_t>(value * spec->prefix)};
+        case SettingWire::Milliseconds32: {
+            const uint32_t ms = static_cast<uint32_t>(std::max(value, 0)) * 60000u;
+            return {command,
+                    static_cast<uint8_t>(ms & 0xFF),
+                    static_cast<uint8_t>((ms >> 8) & 0xFF),
+                    static_cast<uint8_t>((ms >> 16) & 0xFF),
+                    static_cast<uint8_t>((ms >> 24) & 0xFF)};
+        }
+        case SettingWire::IlluminationZone: {
+            const uint8_t zone = static_cast<uint8_t>(command - spec->prefix);
+            const uint32_t color = zone < state.lightColors.size() ? state.lightColors[zone] : 0xFFFFFFu;
+            const uint8_t r = value ? static_cast<uint8_t>((color >> 16) & 0xFF) : 0x00;
+            const uint8_t g = value ? static_cast<uint8_t>((color >> 8) & 0xFF) : 0x00;
+            const uint8_t b = value ? static_cast<uint8_t>(color & 0xFF) : 0x00;
+            return {spec->prefix, zone, r, g, b, 0xFF, 0x32, 0xC8, 0xC8, 0x00, zone, 0x01};
+        }
         case SettingWire::Byte:
             break;
         }
@@ -1363,8 +1494,23 @@ std::vector<std::vector<uint8_t>> EqualizerCommands(const EqualizerSpec& spec, c
         }
         return {report};
     }
+    if (spec.format == EqFormat::Q7Bands) {
+        std::vector<std::vector<uint8_t>> commands;
+        commands.reserve(kEqBands);
+        for (int band = 0; band < kEqBands; ++band) {
+            commands.push_back(Q7BandCommand(spec, band, curve[band]));
+        }
+        return commands;
+    }
     const bool builtin = preset >= 0 && preset < spec.CustomIndex();
     return EqualizerCommands(spec, builtin ? BuiltinPresetFilters(spec, preset) : CurveFilters(curve, spec.range), preset);
+}
+
+std::vector<uint8_t> Q7BandCommand(const EqualizerSpec& spec, int band, int level) {
+    // Q7: 128 per decibel, so 64 per half-decibel step.
+    const int16_t q7 = static_cast<int16_t>(std::clamp<int>(level, -spec.range, spec.range) * 64);
+    return {spec.bandsCommand, static_cast<uint8_t>(band), 0x00, 0x00, static_cast<uint8_t>(q7 & 0xFF),
+            static_cast<uint8_t>((static_cast<uint16_t>(q7) >> 8) & 0xFF)};
 }
 
 // On the AV6X02 a band without gain gets only its closing write, which turns the band off, as SteelSeries' own code

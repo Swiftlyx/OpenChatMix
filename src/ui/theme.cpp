@@ -307,6 +307,35 @@ void HueChromaOf(uint32_t seed, float& hueDegrees, float& chroma) {
     chroma = static_cast<float>(std::min(lch.chroma, static_cast<double>(kMaxSeedChroma)));
 }
 
+uint32_t LedColor(float hueDegrees, float saturation) {
+    const float h = std::fmod(std::max(hueDegrees, 0.0f), 360.0f) / 60.0f;
+    const float s = std::clamp(saturation, 0.0f, 1.0f);
+    // The usual per-channel form of HSV to RGB, with V = 1: R, G and B take n = 5, 3 and 1.
+    auto channel = [h, s](float n) {
+        const float k = std::fmod(n + h, 6.0f);
+        const float v = 1.0f - s * std::clamp(std::min(k, 4.0f - k), 0.0f, 1.0f);
+        return static_cast<uint32_t>(std::lround(v * 255.0f));
+    };
+    return (channel(5.0f) << 16) | (channel(3.0f) << 8) | channel(1.0f);
+}
+
+void LedHueSaturationOf(uint32_t rgb, float& hueDegrees, float& saturation) {
+    const float r = static_cast<float>((rgb >> 16) & 0xFF) / 255.0f;
+    const float g = static_cast<float>((rgb >> 8) & 0xFF) / 255.0f;
+    const float b = static_cast<float>(rgb & 0xFF) / 255.0f;
+    const float high = std::max({r, g, b});
+    const float range = high - std::min({r, g, b});
+    saturation = high > 0.0f ? range / high : 0.0f;
+    if (range <= 0.0f) {
+        return;  // Grey has no hue; the slider keeps the last one.
+    }
+    float h = high == r ? std::fmod((g - b) / range, 6.0f) : high == g ? (b - r) / range + 2.0f : (r - g) / range + 4.0f;
+    if (h < 0.0f) {
+        h += 6.0f;
+    }
+    hueDegrees = h * 60.0f;
+}
+
 D2D1_COLOR_F HueChromaColor(float hueDegrees, float chroma, bool dark) {
     return ToneColor(hueDegrees * kPi / 180.0, chroma, dark ? 70.0 : 55.0);
 }

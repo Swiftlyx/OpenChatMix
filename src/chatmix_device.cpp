@@ -56,6 +56,7 @@ constexpr ProtocolLayout kProWirelessLayout{0, 0x00, {0, -1}, false, kCommandUsa
 constexpr ProtocolLayout kNova3WiredLayout{4, 0x06, {-1, -1}, false, kCommandUsagePage, false, true};
 constexpr USHORT kConsumerUsagePage = 0x000C;
 constexpr ProtocolLayout kArctis5Layout{3, 0x04, {-1, -1}, false, kConsumerUsagePage};
+constexpr ProtocolLayout kGameDacLegacyLayout{0, 0x00, {2, 0}, false, kConsumerUsagePage, true};
 // Commands on interface 0, as found on a GameBuds X case; events on page FFC1 of interface 2.
 constexpr ProtocolLayout kGameBudsCaseLayout{0, 0x00, {2, 0}, false};
 
@@ -70,6 +71,7 @@ const ProtocolLayout& LayoutFor(const DeviceModel& model) {
     case DeviceProtocol::Arctis1Legacy: return kArctis1Layout;
     case DeviceProtocol::Arctis9Legacy: return kArctis9Layout;
     case DeviceProtocol::ProWirelessLegacy: return kProWirelessLayout;
+    case DeviceProtocol::GameDacLegacy: return kGameDacLegacyLayout;
     case DeviceProtocol::NovaStatus: break;
     }
     return kNovaStatusLayout;
@@ -99,6 +101,7 @@ bool LogsInFull(const DeviceModel& model) {
     case DeviceProtocol::ProWirelessLegacy:
     case DeviceProtocol::Nova3Wired:
     case DeviceProtocol::Arctis5Legacy:
+    case DeviceProtocol::GameDacLegacy:
     case DeviceProtocol::ChargingCase: return true;
     default: return false;
     }

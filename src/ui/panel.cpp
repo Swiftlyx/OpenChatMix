@@ -551,6 +551,9 @@ Page Panel::TabOf(Page page) const {
     if (page == Page::AddApp) {
         return addTarget_ == AddTarget::Profile ? Page::Settings : Page::Mixer;
     }
+    if (page == Page::ColorPicker && pickerLightZone_) {
+        return Page::Headset;
+    }
     while (ParentOf(page) != page) {
         page = ParentOf(page);
     }
@@ -576,7 +579,8 @@ void Panel::GoTo(Page page) {
         focusId_ = 0;
         transferNote_.clear();
     }
-    const bool deeper = ParentOf(page) == page_ || ParentOf(page) == page;
+    const bool returningFromLightPicker = page_ == Page::ColorPicker && pickerLightZone_ && page == Page::Headset;
+    const bool deeper = !returningFromLightPicker && (ParentOf(page) == page_ || ParentOf(page) == page);
     if (deeper && page != page_) {
         scroll_[page] = 0.0f;
         animations_.erase(AnimKey(kIdSettingsPage, static_cast<uint32_t>(page)));
@@ -607,8 +611,10 @@ void Panel::GoTo(Page page) {
         // The picker starts from the color in use.
         const AppearanceSettings& appearance = settings_.appearance;
         const uint32_t accent = appearance.windowsAccent ? WindowsAccentColor() : appearance.accent;
-        const uint32_t seed = pickerChat_ ? EffectiveChatSeed(accent, appearance.chatAccent) : accent;
-        HueChromaOf(seed, pickerHue_, pickerChroma_);
+        const uint32_t seed = pickerLightZone_
+                                  ? headset_.lightColors[*pickerLightZone_]
+                                  : (pickerChat_ ? EffectiveChatSeed(accent, appearance.chatAccent) : accent);
+        SetPickerSliders(seed);
         hexInput_ = HexColor(seed);
         break;
     }
@@ -641,7 +647,7 @@ void Panel::GoBack() {
         GoTo(pickFrom_);
         return;
     }
-    GoTo(ParentOf(page_));
+    GoTo((page_ == Page::ColorPicker && pickerLightZone_) ? Page::Headset : ParentOf(page_));
 }
 
 void Panel::DrawNavigationBar() {
@@ -1934,7 +1940,7 @@ void Panel::OnChar(wchar_t ch) {
         }
         if (digits.size() == 6) {
             const uint32_t rgb = static_cast<uint32_t>(wcstoul(digits.c_str(), nullptr, 16)) & 0xFFFFFF;
-            HueChromaOf(rgb, pickerHue_, pickerChroma_);
+            SetPickerSliders(rgb);
             SetPickedColor(rgb);
         }
     }

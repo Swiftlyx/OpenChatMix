@@ -1287,6 +1287,17 @@ constexpr ExtraEqKeys kExtraEqKeys[kExtraEqualizers] = {{L"BtEqPreset", L"BtEqCu
 constexpr wchar_t kLegacyMicPresetKey[] = L"MicEqPreset";
 constexpr int kLegacyMicSlots[] = {0, 1, 2, 5, 6};
 
+bool HasIlluminationZones(const HeadsetFeatures& features) {
+    for (const auto& group : features.sections) {
+        for (const auto& setting : group.settings) {
+            if (setting.wire == SettingWire::IlluminationZone) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void LoadHeadsetState(const std::wstring& path, uint16_t productId, const HeadsetFeatures& features,
                       HeadsetState& state) {
     const std::wstring section = HeadsetSection(productId);
@@ -1297,6 +1308,16 @@ void LoadHeadsetState(const std::wstring& path, uint16_t productId, const Headse
             const int value = static_cast<int>(GetPrivateProfileIntW(section.c_str(), key, -1, path.c_str()));
             if (value >= 0) {
                 state.values[setting.command] = static_cast<int16_t>(value);
+            }
+        }
+    }
+    if (HasIlluminationZones(features)) {
+        for (size_t zone = 0; zone < state.lightColors.size(); ++zone) {
+            wchar_t key[16];
+            swprintf_s(key, L"LightColor%zu", zone);
+            const int rgb = static_cast<int>(GetPrivateProfileIntW(section.c_str(), key, -1, path.c_str()));
+            if (rgb >= 0) {
+                state.lightColors[zone] = static_cast<uint32_t>(rgb) & 0xFFFFFFu;
             }
         }
     }
@@ -1389,6 +1410,14 @@ void SaveHeadsetState(const std::wstring& path, uint16_t productId, const Headse
             wchar_t key[16];
             swprintf_s(key, L"Setting%02X", static_cast<unsigned>(command));
             WritePrivateProfileStringW(section.c_str(), key, std::to_wstring(state.values[command]).c_str(),
+                                       path.c_str());
+        }
+    }
+    if (HasIlluminationZones(features)) {
+        for (size_t zone = 0; zone < state.lightColors.size(); ++zone) {
+            wchar_t key[16];
+            swprintf_s(key, L"LightColor%zu", zone);
+            WritePrivateProfileStringW(section.c_str(), key, std::to_wstring(state.lightColors[zone]).c_str(),
                                        path.c_str());
         }
     }

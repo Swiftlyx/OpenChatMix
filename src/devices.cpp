@@ -67,7 +67,7 @@ constexpr DeviceModel kModels[] = {
     {0x1260, L"Arctis 7", ArctisLegacy, Arctis7, 0, 0},
     {0x12AD, L"Arctis 7 (2019)", ArctisLegacy, Arctis7Rev2019, 0, 0},
     {0x1252, L"Arctis Pro", ArctisLegacy, ArctisPro, 0, 0},
-    {0x1280, L"Arctis Pro + GameDAC", ArctisLegacy, ArctisPro, 0, 0},
+    {0x1280, L"Arctis Pro + GameDAC", GameDacLegacy, ArctisProGameDac, 0, 0, 100, 0x1282},
     {0x12B3, L"Arctis 1 Wireless", Arctis1Legacy, Arctis1, 0, 0},
     {0x12B6, L"Arctis 1 Wireless Xbox", Arctis1Legacy, Arctis1, 0, 0},
     {0x12D0, L"Arctis 1 Wireless Cyberpunk 2077", Arctis1Legacy, Arctis1, 0, 0},
@@ -205,6 +205,7 @@ std::optional<Levels> ParseChatMixReport(const DeviceModel& model, const uint8_t
     case ProWirelessLegacy:
     case Nova3Wired:
     case Arctis5Legacy:
+    case GameDacLegacy:
     case ChargingCase:
         break;
     }
@@ -217,12 +218,12 @@ bool IsChargingCase(const DeviceModel& model) {
 
 bool MixesInHeadset(const DeviceModel& model) {
     return model.protocol == ArctisLegacy || model.protocol == Arctis9Legacy || model.protocol == ProWirelessLegacy ||
-           model.protocol == Arctis5Legacy;
+           model.protocol == Arctis5Legacy || model.protocol == GameDacLegacy;
 }
 
 bool ReportsDial(const DeviceModel& model) {
     return model.protocol != Arctis1Legacy && model.protocol != ProWirelessLegacy &&
-           model.protocol != Arctis5Legacy && HasDial(model);
+           model.protocol != Arctis5Legacy && model.protocol != GameDacLegacy && HasDial(model);
 }
 
 bool HasDial(const DeviceModel& model) {

@@ -44,6 +44,9 @@ enum class SettingWire : uint8_t {
     // A 16-bit register of the Arctis 5's chip: 40 02 [prefix: address high] [command: address low] [value scaled
     // from 0-max to 0-7FFF, big-endian].
     Register16,
+    ScaledByte,     // [value * prefix]: single byte scaled by prefix (GameDAC Gen 1 OLED brightness * 0x18).
+    Milliseconds32, // [milliseconds, 32 bits little-endian] of a value in minutes (GameDAC Gen 1 screen dim).
+    IlluminationZone, // 12-byte 0xAA feature report: [prefix=0xAA] [zone=command-0xAA] [RGB] ff 32 c8 c8 00 [zone] 01.
 };
 
 struct SettingSpec {
@@ -91,6 +94,7 @@ enum class FilterGain : uint8_t {
 // How the equalizer curve reaches the headset.
 enum class EqFormat : uint8_t {
     Graphic,     // [bandsCommand] [10 levels]: baseline plus half-decibel steps.
+    Q7Bands,     // Per-band 0x31 transmit and receive with signed 16-bit Q7 little-endian gains (GameDAC Gen 1).
     Parametric,  // Ten filters after the bands command, as the spec's parametric fields say (see EqualizerCommands).
     Feature,     // Nova Elite: one feature report with the preset's names and ten filters.
     FeatureGains,  // Nova Elite Bluetooth: the same report with ten gains of fixed bands instead of filters.
@@ -166,6 +170,9 @@ struct HeadsetFeatures {
     EqualizerSpec microphoneEqualizer;   // Of the microphone, in the headset itself (Nova Elite).
     std::span<const SaveCommand> save;  // Sent after changes so the headset keeps them.
     unsigned saveDelayMs = 0;            // Quiet time after the last change before the save; 0 for the default.
+    // Non-zero: the save and light commands go out one at a time this far apart, as GG paces them (GameDAC);
+    // 0 sends the save commands at once.
+    unsigned commandGapMs = 0;
     uint8_t stateQuery = 0;              // Answered with the current settings (Nova Pro Wired).
     uint8_t batteryQuery = 0;            // Answered with the battery status (Nova Pro Wireless, dongles' b0).
     uint8_t linkQuery = 0;               // Answered with whether the headset is on, asked with the battery (Arctis 7).
@@ -212,6 +219,7 @@ struct HeadsetState {
         bool curveKnown = false;
     };
     std::array<ExtraEq, kExtraEqualizers> extraEq{};
+    std::array<uint32_t, 4> lightColors{0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
     int battery = -1;                 // Percent; -1 unknown.
     int spareBattery = -1;            // Percent of the spare battery in the base station; -1 unknown or none.
     bool charging = false;
@@ -227,9 +235,10 @@ struct HeadsetUpdate {
     // ChatMix: the balance the device applied, game in value and chat in chat.
     // Bluetooth: the status reply's Bluetooth mode in value and its link in chat.
     // Link: whether the headset is on, in headsetOff, from a reply that tells nothing about the battery.
-    enum class Kind { Setting, EqPreset, EqCurve, Battery, ChatMix, Bluetooth, Link } kind = Kind::Setting;
+    enum class Kind { Setting, EqPreset, EqCurve, EqBand, Battery, ChatMix, Bluetooth, Link } kind = Kind::Setting;
     uint8_t command = 0;
     int value = 0;
+    uint32_t color = 0;
     int chat = 0;
     EqCurve curve{};
     bool charging = false;
@@ -256,6 +265,8 @@ inline constexpr uint8_t kNoiseCancellingLevel = 0xB8;
 // report (without its report ID) for the Nova Elite, those of every band for a sound chip. preset: the index of the
 // built-in preset the curve is, which the Nova Elite takes along by name; -1 for the custom curve.
 std::vector<std::vector<uint8_t>> EqualizerCommands(const EqualizerSpec& spec, const EqCurve& curve, int preset = -1);
+// The command that sets one band of an EqFormat::Q7Bands equalizer to a level in half-decibel steps.
+std::vector<uint8_t> Q7BandCommand(const EqualizerSpec& spec, int band, int level);
 // The commands that set one band of a sound chip (EqFormat::Chip) to a gain in dB.
 std::vector<std::vector<uint8_t>> ChipBandCommands(const EqualizerSpec& spec, int band, float gainDb);
 // The command that makes the chip take the bands written, where it needs one; empty otherwise.

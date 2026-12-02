@@ -170,6 +170,7 @@ public:
     virtual void OnLanguageChanged(Language language) = 0;
     virtual void OnWarningDismissed() = 0;
     virtual void OnHeadsetSetting(uint8_t command, int value) = 0;
+    virtual void OnLightColor(uint8_t zone, uint32_t rgb) = 0;
     virtual void OnEqualizerPreset(int index) = 0;
     virtual void OnEqualizerCurve(const EqCurve& curve) = 0;
     // The custom filters of a parametric headset equalizer (Nova 7 Gen 2, Nova Elite).
@@ -636,8 +637,10 @@ private:
     // A choice between the theme's color and the charge for a battery; edit sets it.
     CardRow BatteryTintItem(uint32_t id, BatteryTint tint, std::function<void(Settings&, BatteryTint)> edit);
     void DrawColorPicker();
-    // Applies a color from the picker to the accent or, while it edits Chat, to the Chat color.
+    // Applies a color from the picker to the accent, the Chat color or the headset light zone it edits.
     void SetPickedColor(uint32_t rgb);
+    // Puts the picker's sliders at a color: HSV for a headset light, OKLCH for the theme colors.
+    void SetPickerSliders(uint32_t rgb);
     void DrawAudio();
     void DrawHotkeys();
     void DrawNotifications();
@@ -796,9 +799,10 @@ private:
     std::wstring addOnEvent_;               // Its event whose screen is being edited.
     size_t addOnDisplay_ = 0;               // The display of that screen being edited.
     std::wstring hexInput_;                 // Typed custom color.
-    float pickerHue_ = 0.0f;                // Custom color being edited, OKLCH hue in degrees.
-    float pickerChroma_ = 0.12f;
+    float pickerHue_ = 0.0f;                // Custom color being edited, hue in degrees (HSV for a headset light).
+    float pickerChroma_ = 0.12f;            // Its OKLCH chroma, or HSV saturation 0..1 for a headset light.
     bool pickerChat_ = false;               // The color picker edits the Chat color, not the accent.
+    std::optional<uint8_t> pickerLightZone_; // When set, the color picker edits a headset light zone.
 
     struct DragState {
         uint32_t list = 0;  // The list being dragged in; 0 when none.
