@@ -79,6 +79,11 @@ std::optional<AudioEndpoint> FindMicCable(const std::vector<AudioEndpoint>& endp
 // name (Virtual Audio Cable). Empty if there is none.
 std::wstring PairedCaptureEndpoint(const AudioEndpoint& render, const std::vector<AudioEndpoint>& captures);
 
+// The master volume of an endpoint in percent, and setting it; nothing or false while the endpoint is gone.
+// Require COM on the calling thread.
+std::optional<int> EndpointVolume(const std::wstring& id);
+bool SetEndpointVolume(const std::wstring& id, int percent);
+
 // Posts message to window whenever the volume or mute of an endpoint changes; for
 // IAudioEndpointVolume::RegisterControlChangeNotify. The caller owns the one reference.
 IAudioEndpointVolumeCallback* CreateVolumeNotifier(HWND window, UINT message);

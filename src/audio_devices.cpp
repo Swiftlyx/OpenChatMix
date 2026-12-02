@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cwctype>
 #include <string_view>
 
@@ -436,6 +437,38 @@ std::vector<AudioEndpoint> ListCaptureEndpoints() {
 
 std::wstring DefaultCaptureEndpoint(ERole role) {
     return DefaultEndpoint(eCapture, role);
+}
+
+namespace {
+
+ComPtr<IAudioEndpointVolume> EndpointVolumeControl(const std::wstring& id) {
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    ComPtr<IMMDevice> device;
+    ComPtr<IAudioEndpointVolume> control;
+    if (id.empty() ||
+        FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator))) ||
+        FAILED(enumerator->GetDevice(id.c_str(), &device)) ||
+        FAILED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, &control))) {
+        return nullptr;
+    }
+    return control;
+}
+
+}  // namespace
+
+std::optional<int> EndpointVolume(const std::wstring& id) {
+    const ComPtr<IAudioEndpointVolume> control = EndpointVolumeControl(id);
+    float level = 0.0f;
+    if (!control || FAILED(control->GetMasterVolumeLevelScalar(&level))) {
+        return std::nullopt;
+    }
+    return static_cast<int>(std::lround(level * 100.0f));
+}
+
+bool SetEndpointVolume(const std::wstring& id, int percent) {
+    const ComPtr<IAudioEndpointVolume> control = EndpointVolumeControl(id);
+    return control &&
+           SUCCEEDED(control->SetMasterVolumeLevelScalar(std::clamp(percent, 0, 100) / 100.0f, nullptr));
 }
 
 IAudioEndpointVolumeCallback* CreateVolumeNotifier(HWND window, UINT message) {

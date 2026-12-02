@@ -24,6 +24,16 @@ enum HotkeyAction : int {
     kHotkeyNextOutput,  // Sends the sound to the next playback device, virtual cables left out.
     kHotkeyNextMicrophone,  // Feeds the microphone chain from the next microphone, virtual cables left out.
     kHotkeyScreensaver,  // Shows the headset display's screensaver now, or hides it.
+    kHotkeyGameLouder,   // Raises the Game group's volume a step, as its slider on the mixer sets it.
+    kHotkeyGameQuieter,  // Lowers it a step.
+    kHotkeyChatLouder,   // The same for the Chat group,
+    kHotkeyChatQuieter,
+    kHotkeyMediaLouder,  // ...for the Media group,
+    kHotkeyMediaQuieter,
+    kHotkeyAuxLouder,    // ...and for the Aux group.
+    kHotkeyAuxQuieter,
+    kHotkeyMicLouder,    // Raises the microphone in use a step; Keep levels then holds it there.
+    kHotkeyMicQuieter,
     kHotkeyCount,
 };
 

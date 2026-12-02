@@ -175,8 +175,8 @@ native settings, so GG and Sonar can stay closed:
   defaults only while the mode runs.
 - **Microphone chain (optional).** Noise suppression, a compressor, a 10-band equalizer and your own
   VST 2 and VST 3 plugins on the microphone, played into a virtual cable that Discord, OBS or a game
-  use as their microphone — like [LightHost](https://github.com/opencma/LightHost), with the effects built in. Microphone and cable levels can
-  be held at 100%. See [Microphone](#microphone).
+  use as their microphone — like [LightHost](https://github.com/opencma/LightHost), with the effects built in. The cable can be
+  held at 100% and the microphone at 100% or at the level its hotkeys set. See [Microphone](#microphone).
 - **Equalizer for any headset** (virtual device mode, optional). A 10-band parametric EQ for Game
   and for Chat with a response graph like Sonar's, Bass Boost, Voice Clarity, Treble Boost and Smart
   Volume, built-in presets, your own preset files and the presets of a local SteelSeries GG
@@ -189,6 +189,11 @@ native settings, so GG and Sonar can stay closed:
   and off. A single key works as well, so a keyboard's volume knob can become a ChatMix wheel. Hotkeys
   also work without a SteelSeries headset: the balance is then applied to the default output device. With
   one, the sound that plays on another output meanwhile, such as Bluetooth headphones, gets the balance too.
+- **Volume hotkeys (optional).** Game, Chat, Media, Aux or the microphone louder or quieter by 5%, with the
+  volume in the popup; Media and Aux show up while their group is on, and *Keep levels* holds the microphone at
+  the level they set. A Stream Deck + dial sends them with its
+  [Hotkey action](https://help.elgato.com/hc/en-us/articles/10870947641741-Elgato-Stream-Deck-Hotkeys)
+  ([#22](https://github.com/Swiftlyx/OpenChatMix/issues/22) by [@brendonscript](https://github.com/brendonscript)).
 - **Device priority.** Put the connected output devices in your order of preference; optionally the sound
   moves to the next one when the output disconnects and back when the preferred device reconnects.
   When Windows switches to a device as it connects while one placed above it plays, the sound goes back
@@ -229,7 +234,8 @@ native settings, so GG and Sonar can stay closed:
   (USB, 2.4 GHz, Bluetooth, 3.5 mm, HDMI or S/PDIF).
 - **Export and import of all settings** in one ZIP file, to move them to another PC or keep a copy.
   An import keeps the previous settings as a backup first.
-- **English, Ukrainian and Turkish** interface.
+- **English, Ukrainian, Turkish and German** interface (German asked for by
+  [@chlctt](https://github.com/chlctt) in [#19](https://github.com/Swiftlyx/OpenChatMix/issues/19)).
 - **A short tour** on the first start shows what is where; *Settings → General → Show the tour*
   opens it again.
 - Starts with Windows, reconnects after sleep, unplugging or SteelSeries GG releasing the headset.
@@ -367,7 +373,7 @@ positives to your antivirus vendor; for Microsoft Defender use the
 | | *Mixer* tab: drag the slider, scroll over it, or use ← / →. Double-click centers it. |
 | | Hotkeys: `Ctrl + Alt + ←` more game, `Ctrl + Alt + →` more chat, `Ctrl + Alt + ↓` balanced. |
 | | Mouse wheel with the key combination held, once turned on in *Settings* → *Hotkeys* → *Mouse wheel*. |
-| Volume of Game, Chat, Media or Aux | *Mixer* → the slider under *Game*, *Chat*, *Media* or *Aux*. Its darker fill shows what plays; Windows volumes stay at 100%. |
+| Volume of Game, Chat, Media or Aux | *Mixer* → the slider under *Game*, *Chat*, *Media* or *Aux*. Its darker fill shows what plays; Windows volumes stay at 100%. Hotkeys for it: *Settings* → *Hotkeys* → *Volume*. |
 | Move an app between groups | *Mixer* → *Groups* → open a group → *Game / Chat / Media / Aux* next to the app. |
 | Add an app manually | Open a group → *Add* → pick a running app or *Browse .exe*. |
 | Remove an app from a group | Open the group → the trash icon next to the app. From Chat, Media or Aux it follows Game again; from Game it is left out of ChatMix (its own volume, no group) until *Add* brings it back. A closed app leaves the list. |
@@ -623,9 +629,9 @@ under *Processing order* to change it, for example to run a plugin before the no
 Each microphone keeps its own noise suppression, equalizer, compressor, order and plugins: another microphone
 brings back what was set for it, or starts with the defaults.
 
-The chain adds about 30–50 ms of latency, depending on the devices. With *Keep levels at 100%* on,
-OpenChatMix sets the microphone and both ends of the cable back to 100% whenever Windows or a call
-app lowers them; mute stays yours. Windows' own "reduce other sounds during calls" leaves the
+The chain adds about 30–50 ms of latency, depending on the devices. With *Keep levels* on,
+OpenChatMix sets both ends of the cable back to 100% and the microphone back to its level (100%, or what
+its volume hotkeys set) whenever Windows or a call app changes them; mute stays yours. Windows' own "reduce other sounds during calls" leaves the
 processed microphone alone, and ducking only ever lowers the Game side of ChatMix.
 
 *Listen to the microphone* also plays the processed microphone on the current output device, to

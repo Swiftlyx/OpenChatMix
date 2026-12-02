@@ -29,6 +29,9 @@ constexpr double kWarningHoldMs = 5000.0;
 
 constexpr wchar_t kGlyphGame = 0xE7FC;
 constexpr wchar_t kGlyphChat = 0xE8BD;
+constexpr wchar_t kGlyphMedia = 0xE767;  // Volume, as the Media group.
+constexpr wchar_t kGlyphAux = 0xF0E2;    // GridView, as the Aux group.
+constexpr wchar_t kGlyphMicrophone = 0xE720;
 constexpr wchar_t kGlyphVolume0 = 0xE992;  // Volume0..Volume3: a speaker with zero to three waves.
 
 std::wstring Percent(int value) {
@@ -102,16 +105,17 @@ void Osd::ShowMessage(wchar_t glyph, const std::wstring& title, const std::wstri
     Begin();
 }
 
-void Osd::ShowVolume(int percent) {
+void Osd::ShowVolume(int percent, OsdVolume which) {
     if (!enabled_) {
         return;
     }
-    // The bar starts where the volume is, not where a balance shown before left it.
-    if (!volume_ && window_) {
+    // The bar starts where the volume is, not where a balance or another volume shown before left it.
+    if ((!volume_ || volumeOf_ != which) && window_) {
         position_ = static_cast<float>(percent);
     }
     message_ = false;
     volume_ = true;
+    volumeOf_ = which;
     warning_ = false;
     volumePercent_ = std::clamp(percent, 0, 100);
     Begin();
@@ -283,13 +287,43 @@ void Osd::Render() {
     const SliderStyle sliderStyle{12.0f, 5.0f, 32.0f};
 
     if (volume_) {
-        const wchar_t glyph = static_cast<wchar_t>(kGlyphVolume0 + (volumePercent_ == 0 ? 0 : 1 + volumePercent_ / 34));
-        canvas_.Glyph(glyph, {left + 9.0f, rowCenter}, 17.0f, p.primary);
-        canvas_.Text(T(Text::HeadsetVolume), {left + 26.0f, rowTop, right - 64.0f, rowBottom}, TextStyle::LabelLarge,
+        // A group's volume takes the group's icon, name and color, as on the mixer.
+        wchar_t glyph = static_cast<wchar_t>(kGlyphVolume0 + (volumePercent_ == 0 ? 0 : 1 + volumePercent_ / 34));
+        const wchar_t* label = T(Text::HeadsetVolume);
+        D2D1_COLOR_F color = p.primary;
+        switch (volumeOf_) {
+        case OsdVolume::Headset: break;
+        case OsdVolume::Game:
+            glyph = kGlyphGame;
+            label = T(Text::Game);
+            break;
+        case OsdVolume::Chat:
+            glyph = kGlyphChat;
+            label = T(Text::Chat);
+            color = p.tertiary;
+            break;
+        case OsdVolume::Media:
+            glyph = kGlyphMedia;
+            label = T(Text::Media);
+            color = p.onSurfaceVariant;
+            break;
+        case OsdVolume::Aux:
+            glyph = kGlyphAux;
+            label = T(Text::Aux);
+            color = p.secondary;
+            break;
+        case OsdVolume::Microphone:
+            glyph = kGlyphMicrophone;
+            label = T(Text::Microphone);
+            break;
+        }
+        canvas_.Glyph(glyph, {left + 9.0f, rowCenter}, 17.0f, color);
+        canvas_.Text(label, {left + 26.0f, rowTop, right - 64.0f, rowBottom}, TextStyle::LabelLarge,
                      p.onSurfaceVariant);
         canvas_.Text(Percent(volumePercent_), {right - 64.0f, rowTop, right, rowBottom}, TextStyle::TitleMedium,
-                     p.primary, TextAlign::Trailing);
-        DrawValueSlider(canvas_, p, left, right, card.top + 64.0f, position_ / 100.0f, 4.0f, sliderStyle, true);
+                     color, TextAlign::Trailing);
+        DrawValueSlider(canvas_, p, left, right, card.top + 64.0f, position_ / 100.0f, 4.0f, sliderStyle, true,
+                        color);
         canvas_.End();
         Present();
         return;

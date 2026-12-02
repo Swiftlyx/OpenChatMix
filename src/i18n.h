@@ -4,6 +4,7 @@ enum class Language {
     English,
     Ukrainian,
     Turkish,
+    German,
 };
 
 enum class Text {
@@ -608,6 +609,18 @@ enum class Text {
     NoiseButtonTransparency,
     NoiseButtonNothing,
     NoiseButtonHint,
+    GameLouder,
+    GameQuieter,
+    ChatLouder,
+    ChatQuieter,
+    MediaLouder,
+    MediaQuieter,
+    AuxLouder,
+    AuxQuieter,
+    VolumeHotkeys,
+    VolumeHotkeysHint,
+    MicLouder,
+    MicQuieter,
     Count,
 };
 

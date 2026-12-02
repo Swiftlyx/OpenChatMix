@@ -55,7 +55,10 @@ constexpr wchar_t kPathSeparator = L'|';
 constexpr const wchar_t* kHotkeyKeys[kHotkeyCount] = {L"HotkeyTowardGame", L"HotkeyTowardChat", L"HotkeyCenter",
                                                        L"HotkeyMuteGame", L"HotkeyMuteChat", L"HotkeyMuteMedia",
                                                        L"HotkeyMuteAux", L"HotkeyNextOutput", L"HotkeyNextMicrophone",
-                                                       L"HotkeyScreensaver"};
+                                                       L"HotkeyScreensaver", L"HotkeyGameLouder", L"HotkeyGameQuieter",
+                                                       L"HotkeyChatLouder", L"HotkeyChatQuieter", L"HotkeyMediaLouder",
+                                                       L"HotkeyMediaQuieter", L"HotkeyAuxLouder", L"HotkeyAuxQuieter",
+                                                       L"HotkeyMicLouder", L"HotkeyMicQuieter"};
 constexpr const wchar_t* kThemeNames[] = {L"system", L"light", L"dark"};
 constexpr const wchar_t* kNoiseButtonNames[] = {L"headset", L"transparency", L"nothing"};
 constexpr const wchar_t* kBackdropNames[] = {L"acrylic", L"mica", L"solid"};
@@ -334,6 +337,7 @@ void LoadMic(const std::wstring& path, MicSettings& mic) {
     mic.input = ReadString(path, kMicSection, L"Input", L"");
     mic.output = ReadString(path, kMicSection, L"Output", L"");
     mic.keepLevels = ReadSectionInt(path, kMicSection, L"KeepLevels", 1) != 0;
+    mic.level = std::clamp(ReadSectionInt(path, kMicSection, L"Level", 100), 0, 100);
     mic.noise = ParseName(ReadString(path, kMicSection, L"NoiseSuppression", L"standard"), kNoiseNames,
                           NoiseSuppression::Standard);
     mic.compressor = ParseName(ReadString(path, kMicSection, L"Compressor", L"off"), kCompressorNames, MicCompressor::Off);
@@ -353,6 +357,7 @@ void SaveMic(const std::wstring& path, const MicSettings& mic) {
     add(L"Input", mic.input);
     add(L"Output", mic.output);
     add(L"KeepLevels", mic.keepLevels ? L"1" : L"0");
+    add(L"Level", std::to_wstring(mic.level));
     add(L"NoiseSuppression", kNoiseNames[static_cast<int>(mic.noise)]);
     add(L"Compressor", kCompressorNames[static_cast<int>(mic.compressor)]);
     add(L"Monitor", mic.monitor ? L"1" : L"0");
@@ -562,13 +567,14 @@ const wchar_t* LanguageCode(Language language) {
     switch (language) {
     case Language::Ukrainian: return L"uk";
     case Language::Turkish: return L"tr";
+    case Language::German: return L"de";
     case Language::English: break;
     }
     return L"en";
 }
 
 Language ParseLanguage(const std::wstring& code) {
-    for (const Language language : {Language::Ukrainian, Language::Turkish}) {
+    for (const Language language : {Language::Ukrainian, Language::Turkish, Language::German}) {
         if (_wcsicmp(code.c_str(), LanguageCode(language)) == 0) {
             return language;
         }

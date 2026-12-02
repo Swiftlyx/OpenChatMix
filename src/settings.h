@@ -130,7 +130,8 @@ struct MicSettings {
     bool enabled = false;
     std::wstring input;   // Recording device ID; empty: the Windows default communications microphone.
     std::wstring output;  // Playback side of a virtual cable; empty: the VB-Audio "CABLE Input".
-    bool keepLevels = true;  // Holds microphone and cable levels at 100%.
+    bool keepLevels = true;  // Holds the microphone at level and both ends of the cable at 100%.
+    int level = 100;         // The microphone's level in percent while keepLevels holds it; its hotkeys set it.
     NoiseSuppression noise = NoiseSuppression::Standard;
     MicCompressor compressor = MicCompressor::Off;
     MicStageOrder order = kDefaultMicOrder;

@@ -394,15 +394,18 @@ LevelKeeper::~LevelKeeper() {
     Stop();
 }
 
-void LevelKeeper::Start(const std::vector<std::wstring>& endpointIds, HWND window, UINT message) {
+void LevelKeeper::Start(const std::vector<Kept>& endpoints, HWND window, UINT message) {
     Stop();
     ComPtr<IMMDeviceEnumerator> enumerator;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
         return;
     }
-    for (const std::wstring& id : endpointIds) {
+    for (const Kept& kept : endpoints) {
+        const std::wstring& id = kept.id;
         ComPtr<IMMDevice> device;
         Watched watched;
+        watched.id = id;
+        watched.level = std::clamp(kept.level, 0.0f, 1.0f);
         if (id.empty() || FAILED(enumerator->GetDevice(id.c_str(), &device)) ||
             FAILED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, &watched.control))) {
             continue;
@@ -427,10 +430,23 @@ void LevelKeeper::Stop() {
 
 void LevelKeeper::Enforce() {
     for (Watched& watched : watched_) {
-        float level = 1.0f;
-        if (SUCCEEDED(watched.control->GetMasterVolumeLevelScalar(&level)) && level < 0.999f) {
-            watched.control->SetMasterVolumeLevelScalar(1.0f, nullptr);
-            Log("mic: level raised from %d%% to 100%%", static_cast<int>(std::lround(level * 100.0f)));
+        float level = watched.level;
+        if (SUCCEEDED(watched.control->GetMasterVolumeLevelScalar(&level)) &&
+            std::fabs(level - watched.level) > 0.005f) {
+            watched.control->SetMasterVolumeLevelScalar(watched.level, nullptr);
+            Log("mic: level set from %d%% to %d%%", static_cast<int>(std::lround(level * 100.0f)),
+                static_cast<int>(std::lround(watched.level * 100.0f)));
         }
     }
+}
+
+bool LevelKeeper::SetLevel(const std::wstring& id, float level) {
+    for (Watched& watched : watched_) {
+        if (watched.id == id) {
+            watched.level = std::clamp(level, 0.0f, 1.0f);
+            watched.control->SetMasterVolumeLevelScalar(watched.level, nullptr);
+            return true;
+        }
+    }
+    return false;
 }

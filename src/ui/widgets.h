@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "canvas.h"
 #include "theme.h"
 
@@ -20,9 +22,11 @@ void DrawBalanceSlider(Canvas& canvas, const Palette& palette, float left, float
 void DrawBalancedChip(Canvas& canvas, const Palette& palette, D2D1_POINT_2F center, const wchar_t* text, float alpha);
 
 // Standard Material 3 slider; the active track grows from the left edge. t is in [0, 1].
-// Unknown values draw a muted track without an active part.
+// Unknown values draw a muted track without an active part. accent colors the active track and the handle,
+// primary without it.
 void DrawValueSlider(Canvas& canvas, const Palette& palette, float left, float right, float centerY, float t,
-                     float handleWidth, const SliderStyle& style, bool known);
+                     float handleWidth, const SliderStyle& style, bool known,
+                     std::optional<D2D1_COLOR_F> accent = std::nullopt);
 
 // The headset battery as the tray icon draws it: a body on its side with the terminal on the right,
 // the charge (0..1) from the left in color and the rest faded, a bolt while charging. height is the

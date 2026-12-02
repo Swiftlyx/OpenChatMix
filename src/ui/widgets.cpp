@@ -76,7 +76,7 @@ void DrawBalanceSlider(Canvas& canvas, const Palette& p, float left, float right
 }
 
 void DrawValueSlider(Canvas& canvas, const Palette& p, float left, float right, float centerY, float t,
-                     float handleWidth, const SliderStyle& style, bool known) {
+                     float handleWidth, const SliderStyle& style, bool known, std::optional<D2D1_COLOR_F> accent) {
     t = std::clamp(t, 0.0f, 1.0f);
     const float handleX = left + t * (right - left);
     const float top = centerY - style.track / 2.0f;
@@ -84,7 +84,7 @@ void DrawValueSlider(Canvas& canvas, const Palette& p, float left, float right, 
     const float round = style.track / 2.0f;
     const float gapLeft = handleX - handleWidth / 2.0f - style.gap;
     const float gapRight = handleX + handleWidth / 2.0f + style.gap;
-    const D2D1_COLOR_F active = known ? p.primary : p.outline;
+    const D2D1_COLOR_F active = known ? accent.value_or(p.primary) : p.outline;
 
     if (known && gapLeft > left) {
         canvas.FillRound({left, top, std::min(gapLeft, left + style.track), bottom}, round, active);
