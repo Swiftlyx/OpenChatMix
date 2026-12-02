@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.9 — 2026-12-02
+
+- **German interface**: *Settings → General → Language → Deutsch*, also for the settings of the Info Screen add-on.
+  The translation is machine-assisted and waits for a German speaker's review. Asked for by
+  [@chlctt](https://github.com/chlctt) in [#19](https://github.com/Swiftlyx/OpenChatMix/issues/19).
+
 ## 3.0.8 — 2026-12-02
 
 - **Volume hotkeys** (optional): *Settings → Hotkeys → Volume* has Game, Chat, Media, Aux and the microphone louder
