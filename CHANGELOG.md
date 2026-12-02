@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.1.1 — 2026-12-02
+
+- **Arctis Pro + GameDAC** (the first-generation GameDAC, `1280`, sound `1282`): commands of its own instead of the
+  Arctis 7's, which it does not take. Sidetone, gain, surround sound, the line out, the screen's brightness and
+  dimming, the ten-band equalizer with its presets and a color for each light (earcups, microphone, muted
+  microphone) work both ways, so a change made on the GameDAC shows in OpenChatMix too. The dial mixes Game and Chat
+  in the GameDAC, and OpenChatMix gives them its two devices. Contributed by [@Omjihn](https://github.com/Omjihn) in
+  [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21).
+- German: clearer wording and the same terms throughout, such as "Hotkeys" and "Display" for the headset's screen,
+  also in the Info Screen add-on's settings. Reviewed by [@chlctt](https://github.com/chlctt) in
+  [#23](https://github.com/Swiftlyx/OpenChatMix/pull/23).
+
 ## 3.1.0 — 2026-12-02
 
 - German: the interface addresses you with "du" instead of "Sie", and most hints are worded neutrally, as is usual
