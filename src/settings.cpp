@@ -567,13 +567,14 @@ const wchar_t* LanguageCode(Language language) {
     switch (language) {
     case Language::Ukrainian: return L"uk";
     case Language::Turkish: return L"tr";
+    case Language::German: return L"de";
     case Language::English: break;
     }
     return L"en";
 }
 
 Language ParseLanguage(const std::wstring& code) {
-    for (const Language language : {Language::Ukrainian, Language::Turkish}) {
+    for (const Language language : {Language::Ukrainian, Language::Turkish, Language::German}) {
         if (_wcsicmp(code.c_str(), LanguageCode(language)) == 0) {
             return language;
         }

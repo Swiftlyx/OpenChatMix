@@ -4,6 +4,7 @@ enum class Language {
     English,
     Ukrainian,
     Turkish,
+    German,
 };
 
 enum class Text {

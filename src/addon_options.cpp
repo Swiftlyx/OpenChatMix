@@ -25,6 +25,7 @@ const wchar_t* LanguageCode(Language language) {
     switch (language) {
     case Language::Ukrainian: return L"uk";
     case Language::Turkish: return L"tr";
+    case Language::German: return L"de";
     default: return L"en";
     }
 }

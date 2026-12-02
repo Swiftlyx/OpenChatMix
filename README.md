@@ -234,7 +234,8 @@ native settings, so GG and Sonar can stay closed:
   (USB, 2.4 GHz, Bluetooth, 3.5 mm, HDMI or S/PDIF).
 - **Export and import of all settings** in one ZIP file, to move them to another PC or keep a copy.
   An import keeps the previous settings as a backup first.
-- **English, Ukrainian and Turkish** interface.
+- **English, Ukrainian, Turkish and German** interface (German asked for by
+  [@chlctt](https://github.com/chlctt) in [#19](https://github.com/Swiftlyx/OpenChatMix/issues/19)).
 - **A short tour** on the first start shows what is where; *Settings → General → Show the tour*
   opens it again.
 - Starts with Windows, reconnects after sleep, unplugging or SteelSeries GG releasing the headset.
