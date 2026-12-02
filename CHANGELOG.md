@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.8 — 2026-12-02
+
+- **Volume hotkeys** (optional): *Settings → Hotkeys → Volume* has Game, Chat, Media, Aux and the microphone louder
+  and quieter, 5% a press, with the volume in the popup. The group ones move the group's slider on the mixer; Media
+  and Aux show up while their group is in use. The microphone ones change the microphone in use, the one the
+  microphone processing records or the Windows default microphone, never a virtual cable. A Stream Deck + dial sends
+  them with its Hotkey action. Asked for by [@brendonscript](https://github.com/brendonscript) in
+  [#22](https://github.com/Swiftlyx/OpenChatMix/issues/22).
+- **Keep levels** in the microphone processing (before: *Keep levels at 100%*) holds the microphone at the level its
+  volume hotkeys set, 100% until they set another, and both ends of the cable at 100% as before.
+
 ## 3.0.7 — 2026-11-24
 
 - **Updates in a protected folder**: when OpenChatMix sits in a folder only administrators may write to, such as
