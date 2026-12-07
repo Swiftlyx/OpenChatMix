@@ -52,7 +52,7 @@ such as a voice cleaner, can take hundreds of megabytes.
 
 - [Works with any headset](#works-with-any-headset) · [SteelSeries Arctis](#steelseries-arctis-one-app-instead-of-steelseries-gg) · [Features](#features) · [Supported headsets](#supported-headsets) · [Help wanted](#help-wanted-data-from-your-headset)
 - [Getting started](#getting-started) · [Quick guide](#quick-guide) · [Usage](#usage)
-- Guides: [Virtual device mode](#virtual-device-mode) · [Equalizer](#equalizer) · [Microphone](#microphone) · [Screensaver and visualizer](#screensaver-and-visualizer-arctis-nova-pro) · [Info Screen add-on](#info-screen-add-on-arctis-nova-pro)
+- Guides: [Virtual device mode](#virtual-device-mode) · [Equalizer](#equalizer) · [Microphone](#microphone) · [Screensaver and visualizer](#screensaver-and-visualizer-arctis-nova-pro) · [Info Screen add-on](#info-screen-add-on-arctis-nova-pro) · [MQTT add-on](#mqtt-add-on-home-assistant)
 - [How it works](#how-it-works) · [Building from source](#building-from-source) · [Troubleshooting](#troubleshooting) · [Acknowledgements](#acknowledgements) · [Disclaimer](#disclaimer) · [License](#license)
 
 ## Works with any headset
@@ -169,6 +169,13 @@ native settings, so GG and Sonar can stay closed:
   <img src="docs/screenshots/info-screen.png" width="600" alt="The Info Screen on the GameDAC: track, CPU, GPU, memory, fans and weather">
 </p>
 
+- **MQTT add-on** (optional). A separate download,
+  [`OpenChatMix-MQTT.exe`](https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/OpenChatMix-MQTT.exe),
+  that sends the headset's battery, the spare battery, charging, the connection, noise control and Bluetooth to an
+  [MQTT](https://mqtt.org/) broker, where [Home Assistant](https://www.home-assistant.io/) finds them as sensors of
+  their own. It only sends, and works with any headset, also without a display. Asked for by
+  [@Levtos-Acc](https://github.com/Levtos-Acc) in [#25](https://github.com/Swiftlyx/OpenChatMix/issues/25). See
+  [MQTT add-on](#mqtt-add-on-home-assistant).
 - **Virtual device mode (optional).** Instead of changing app volumes, mix Game and Chat from two
   virtual audio cables into the headset, like Sonar does. Chat apps are sent to the Chat cable and
   all other apps to the Game cable on their own. The cables are switched on and made the Windows
@@ -407,6 +414,7 @@ positives to your antivirus vendor; for Microsoft Defender use the
 | Visualizer on the GameDAC screen | *Headset* → *Visualizer* → *Show while something plays*. |
 | 3rd party add-ons for the GameDAC screen | Close SteelSeries GG, then *Settings* → *3rd party add-ons* → *Add* and pick the program, e.g. `C:\Program Files\SteelSeries\GG\apps\engine\engineApps\discord\gamesense-discord-x64.exe`. |
 | Track, weather and PC figures on the GameDAC | Download [`OpenChatMix-InfoScreen.exe`](https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/OpenChatMix-InfoScreen.exe), add it under *Settings* → *3rd party add-ons* → *Add*, and choose what it shows on its page ([Info Screen](#info-screen-add-on-arctis-nova-pro)). |
+| Headset status in Home Assistant | Download [`OpenChatMix-MQTT.exe`](https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/OpenChatMix-MQTT.exe), add it under *Settings* → *3rd party add-ons* → *Add*, and enter your MQTT broker on its page ([MQTT add-on](#mqtt-add-on-home-assistant)). |
 
 When OpenChatMix exits, every app it lowered plays at its own volume again and the GameDAC dial
 returns to plain volume control. An app that exits while ChatMix lowers it also starts at its own
@@ -788,6 +796,51 @@ Weather data by [Open-Meteo.com](https://open-meteo.com/), under [CC BY 4.0](htt
 
 </details>
 
+### MQTT add-on (Home Assistant)
+
+<details>
+<summary>Show what it sends and how to set it up with Home Assistant</summary>
+
+The MQTT add-on is an optional add-on: a small program of its own, not part of `OpenChatMix.exe`, that sends the
+headset's status to an [MQTT](https://mqtt.org/) broker. [Home Assistant](https://www.home-assistant.io/) finds it
+there through [MQTT discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) and shows the
+headset as a device with sensors of its own, for dashboards and automations. Asked for by
+[@Levtos-Acc](https://github.com/Levtos-Acc) in [#25](https://github.com/Swiftlyx/OpenChatMix/issues/25).
+
+1. In Home Assistant, set up a broker, such as the [Mosquitto broker add-on](https://github.com/home-assistant/addons/blob/master/mosquitto/DOCS.md), and the
+   [MQTT integration](https://www.home-assistant.io/integrations/mqtt/). A Home Assistant user can serve as the login.
+2. Download [`OpenChatMix-MQTT.exe`](https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/OpenChatMix-MQTT.exe) from the latest
+   release and keep it in a folder of your choice, for example next to `OpenChatMix.exe`.
+3. Open *Settings* → *3rd party add-ons* → *Add* and pick the file.
+4. On its page, enter the broker's address, the port (1883 unless yours differs), the user name and the password.
+   The line under its name in the list of add-ons says whether it is connected, or what went wrong. A change
+   starts the add-on again with the new settings.
+
+Home Assistant then shows a device named *OpenChatMix* (its name can be changed on the page) with the sensors the
+headset has:
+
+| Sensor | Values |
+|---|---|
+| Connected | On while the headset is connected and, if wireless, switched on |
+| Battery, Spare battery | Percent; the spare one only on base stations that hold one |
+| Charging | On while the headset charges |
+| Noise control | `off`, `transparency` or `anc` (Nova Pro Wireless, Nova Elite) |
+| Bluetooth | `off`, `pairing`, `on` or `connected` (Nova Pro Wireless) |
+
+A sensor shows as unknown until the headset first tells its value. The status also goes to `<topic>/state` as one
+retained JSON message (`openchatmix/state` unless you change the topic), for other MQTT tools, and
+`<topic>/availability` holds `online` while the add-on runs and `offline` once its connection ends, which the
+broker sets on its own. Give each PC a topic of its own.
+
+**What it does not do.** It only sends: nothing from MQTT reaches the headset or OpenChatMix. It speaks plain MQTT
+3.1.1 without TLS, meant for a broker in your home network. Like the other add-ons it runs while SteelSeries GG is
+closed, but it needs no headset display. The password is kept in OpenChatMix's settings encrypted for your
+Windows account (DPAPI) and shows as dots; the add-on gets it when it starts. It takes about 2 MB of memory of
+its own and waits for OpenChatMix to tell it about a change, so between changes it only pings the broker every
+30 seconds.
+
+</details>
+
 ## How it works
 
 <details>
@@ -887,7 +940,13 @@ without running the program, keeps the values in its own settings and starts the
 `--openchatmix-options "key=value;key=value"`, with `%`, `;`, `=`, `"`, `\` and control characters written as `%XX`.
 For a list the program fills itself and for a search, OpenChatMix runs it with `--openchatmix-query <key>`
 (`--openchatmix-text` with what was typed, `--openchatmix-language` with the panel's language) and reads
-`{"choices": [{"value", "label"}]}` from its standard output.
+`{"choices": [{"value", "label"}]}` from its standard output. OpenChatMix's own add-ons read the headset's status
+too: `POST /openchatmix_status` with `{"version": n}` answers as soon as the status is newer than version `n`, or
+after 20 seconds, with `version`, `connected`, `model` and, where the headset has them, `battery`, `charging`,
+`spareBattery`, `noiseControl` and `bluetooth` (null while unknown). `POST /openchatmix_note` with
+`{"path": the program's file, "note": a text, or texts by language}` sets the line under its name in the list.
+`"screen": false` beside `"options"` marks a program that draws nothing, which then runs without a headset
+display, and an option of type `secret` keeps its value encrypted for the Windows user and shows it as dots.
 
 **Settings** live in `%APPDATA%\OpenChatMix\OpenChatMix.ini`. In portable mode (*Settings → General → Keep
 settings next to the app*) they live next to the executable instead, with the presets and plugin states; an
@@ -906,10 +965,11 @@ under `third_party/` (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 
 ```bat
 build.bat                      :: builds build\OpenChatMix.exe
-powershell -File package.ps1   :: builds and packages dist\OpenChatMix.exe, the Info Screen and the release zip
+powershell -File package.ps1   :: builds and packages dist\OpenChatMix.exe, the add-ons and the release zip
 tools\icongen\build.bat        :: regenerates assets\OpenChatMix.ico from code
 tools\preview\build.bat        :: builds build\preview\OpenChatMixPreview.exe (after build.bat)
 tools\infoscreen\build.bat     :: builds build\infoscreen\OpenChatMix-InfoScreen.exe, the Info Screen add-on
+tools\mqtt\build.bat           :: builds build\mqtt\OpenChatMix-MQTT.exe, the MQTT add-on
 ```
 
 `OpenChatMixPreview.exe` shows the real panel with a simulated headset, to look at every page without
@@ -927,6 +987,7 @@ assets/         app icon
 tools/icongen/  icon generator
 tools/preview/  the panel with a simulated headset
 tools/infoscreen/  the Info Screen add-on for the GameDAC screen
+tools/mqtt/        the MQTT add-on: the headset's status for Home Assistant
 tools/drift_sim.cpp  simulation of the audio queue between two device clocks
 docs/           screenshots and the design system (docs/design-system.md)
 ```
@@ -990,9 +1051,12 @@ writes `OpenChatMix-hang-<time>.dmp` there; please attach that as well.
 - **The visualizer shows, but its bars stay still.** With *Music and video* the bars follow the apps
   that say they play in the Windows media flyout. When the sound comes from another program than the
   one shown there, choose *Any sound*.
-- **An add-on shows nothing.** Add-ons run only while SteelSeries GG is closed and a GameDAC with its
-  display is connected; the *3rd party add-ons* page says what is missing. Some add-ons read GG's address
+- **An add-on shows nothing.** Add-ons run only while SteelSeries GG is closed, and those that draw only while a
+  GameDAC with its display is connected; the *3rd party add-ons* page says what is missing. Some add-ons read GG's address
   only when they start: turn *Start with OpenChatMix* off and on again on the add-on's page.
+- **Home Assistant shows no OpenChatMix device.** The line under *OpenChatMix MQTT* in *3rd party add-ons* says
+  whether it reached the broker. Check that discovery is on in the MQTT integration with the same prefix
+  (`homeassistant`), and that the broker takes connections without TLS on its port.
 - **The Info Screen has no CPU temperature or case fans, or no weather.** The CPU temperature and the case fans
   need HWiNFO or LibreHardwareMonitor running, or PawnIO with both programs run as administrator
   ([where the figures come from](#info-screen-add-on-arctis-nova-pro)),

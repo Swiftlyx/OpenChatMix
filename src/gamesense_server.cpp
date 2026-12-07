@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
@@ -17,6 +18,7 @@ constexpr size_t kMaxHeaderBytes = 16 * 1024;
 constexpr size_t kMaxBodyBytes = 1024 * 1024;  // Image data for a whole screen is far smaller.
 constexpr size_t kMaxQueued = 256;             // Older requests are dropped if the UI thread falls behind.
 constexpr size_t kMaxClients = 32;
+constexpr auto kStatusWait = std::chrono::seconds(20);  // Under WinHTTP's default 30 s receive timeout.
 
 // Value of a header in the head of a request, matched without regard to case; empty when it is missing.
 std::string HeaderValue(const std::string& head, const char* name) {
@@ -63,6 +65,10 @@ int GameSenseServer::Start(HWND notify, UINT message) {
     Stop();
     notify_ = notify;
     message_ = message;
+    {
+        std::lock_guard<std::mutex> lock(statusMutex_);
+        stopping_ = false;
+    }
     WSADATA data{};
     if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
         Log("GameSense: Winsock failed");
@@ -95,7 +101,13 @@ int GameSenseServer::Start(HWND notify, UINT message) {
 
 void GameSenseServer::Stop() {
     if (port_) {
-        // Closing the listener ends accept(); shutting the connections down ends their recv().
+        // Closing the listener ends accept(); shutting the connections down ends their recv(), and stopping_ the
+        // status requests that wait.
+        {
+            std::lock_guard<std::mutex> lock(statusMutex_);
+            stopping_ = true;
+        }
+        statusChanged_.notify_all();
         closesocket(static_cast<SOCKET>(listener_));
         if (acceptor_.joinable()) {
             acceptor_.join();
@@ -127,6 +139,29 @@ void GameSenseServer::Stop() {
 std::vector<GameSenseRequest> GameSenseServer::TakeRequests() {
     std::lock_guard<std::mutex> lock(mutex_);
     return std::exchange(requests_, {});
+}
+
+void GameSenseServer::SetStatus(const std::string& json) {
+    {
+        std::lock_guard<std::mutex> lock(statusMutex_);
+        if (json == status_) {
+            return;
+        }
+        status_ = json;
+        ++statusVersion_;
+    }
+    statusChanged_.notify_all();
+}
+
+std::string GameSenseServer::StatusReply(const JsonValue& body) {
+    uint64_t known = 0;
+    if (const JsonValue* version = body.Find(L"version")) {
+        known = static_cast<uint64_t>(version->NumberOr(0.0));
+    }
+    std::unique_lock<std::mutex> lock(statusMutex_);
+    statusChanged_.wait_for(lock, kStatusWait, [&] { return stopping_ || statusVersion_ != known; });
+    const std::string version = "{\"version\":" + std::to_string(statusVersion_);
+    return status_.size() > 2 ? version + "," + status_.substr(1) : version + "}";
 }
 
 void GameSenseServer::AcceptLoop() {
@@ -218,6 +253,12 @@ void GameSenseServer::Serve(uintptr_t handle, const std::shared_ptr<std::atomic<
             SendAll(client, Response(400, "Bad Request", R"({"error":"invalid JSON"})"));
             continue;
         }
+        const std::string connection = HeaderValue(head, "Connection");
+        if (target == "/openchatmix_status") {
+            // Answered here, as it may wait for a change; the UI thread never sees it.
+            open = SendAll(client, Response(200, "OK", StatusReply(*json))) && _stricmp(connection.c_str(), "close") != 0;
+            continue;
+        }
         GameSenseRequest request;
         request.endpoint.assign(target.begin() + (target.starts_with("/") ? 1 : 0), target.end());
         request.body = std::move(*json);
@@ -229,7 +270,6 @@ void GameSenseServer::Serve(uintptr_t handle, const std::shared_ptr<std::atomic<
             requests_.push_back(std::move(request));
         }
         PostMessageW(notify_, message_, 0, 0);
-        const std::string connection = HeaderValue(head, "Connection");
         // GameSense clients ignore the body; OpenChatMix's own add-ons read whether their idle screen shows.
         const char* reply = idleShown_ ? R"({"openchatmix-shown":true})" : "{}";
         open = SendAll(client, Response(200, "OK", reply)) && _stricmp(connection.c_str(), "close") != 0;

@@ -45,6 +45,7 @@
 #include "media_sessions.h"
 #include "visualizer.h"
 #include "addon_icons.h"
+#include "addon_options.h"
 #include "addon_screens.h"
 #include "addons.h"
 #include "gg_screen.h"
@@ -339,6 +340,8 @@ struct App {
     ULONGLONG mediaPlayingTick = 0;  // Last check that found media playing.
     ULONGLONG mediaCheckTick = 0;
     AddOnHost addOns;
+    // The status line each add-on's program last sent (openchatmix_note), by its path in lower case.
+    std::map<std::wstring, JsonValue> addOnNotes;
     AddOnScreens addOnScreens;
     std::optional<AddOnCard> addOnCard;  // On the display now.
     std::shared_ptr<AddOnIdleScreen> addOnIdleScreen = std::make_shared<AddOnIdleScreen>();
@@ -788,7 +791,10 @@ std::wstring ConnectionText() {
     return {};
 }
 
+void PublishAddOnStatus();
+
 void UpdateStatus() {
+    PublishAddOnStatus();
     std::wstring detail;
     if (g_app.device.IsOpen()) {
         switch (g_app.device.CurrentDialMode()) {
@@ -847,6 +853,7 @@ void NotifyGg() {
 }
 
 void PushHeadset() {
+    PublishAddOnStatus();
     if (!g_app.device.IsOpen()) {
         // Without a SteelSeries headset only a Bluetooth output's battery shows.
         HeadsetState output;
@@ -2944,7 +2951,7 @@ int NoiseButtonMode(int before, int after, ULONGLONG now) {
 // The display is open for the screensaver, for the visualizer, for add-on screens while the add-ons run and for
 // the app's own notices; its regular check runs while it is open.
 void UpdateDisplayUse() {
-    const bool wanted = g_app.idleAnimation || g_app.addOns.IsServing() || g_app.settings.visualizer.enabled ||
+    const bool wanted = g_app.idleAnimation || g_app.addOns.ServesScreens() || g_app.settings.visualizer.enabled ||
                         g_app.noticeUntil > GetTickCount64();
     if (!g_app.display.IsOpen() && wanted) {
         const std::optional<DisplayCollection> collection =
@@ -2967,26 +2974,39 @@ void UpdateDisplayUse() {
     }
 }
 
+std::wstring AddOnNoteKey(const std::wstring& path) {
+    std::wstring key = path;
+    CharLowerBuffW(key.data(), static_cast<DWORD>(key.size()));
+    return key;
+}
+
 void PushAddOns() {
     ui::AddOnsView view;
-    const bool display = g_app.device.IsOpen() && g_app.device.Display().has_value();
+    view.display = g_app.device.IsOpen() && g_app.device.Display().has_value();
     view.state = g_app.addOns.IsServing() ? ui::AddOnsView::State::Running
                  : g_app.ggRunning        ? ui::AddOnsView::State::GgRunning
-                 : !display               ? ui::AddOnsView::State::NoDisplay
+                 : !view.display          ? ui::AddOnsView::State::NoDisplay
                                           : ui::AddOnsView::State::Off;
     for (const AddOnSettings& addOn : g_app.settings.addOns) {
-        view.running.push_back(g_app.addOns.IsRunning(addOn.path));
+        const bool running = g_app.addOns.IsRunning(addOn.path);
+        view.running.push_back(running);
+        // A program that stopped takes its status line with it.
+        const auto note = g_app.addOnNotes.find(AddOnNoteKey(addOn.path));
+        if (note != g_app.addOnNotes.end() && !running) {
+            g_app.addOnNotes.erase(note);
+        }
+        view.notes.push_back(running && note != g_app.addOnNotes.end() ? AddOnText(&note->second) : std::wstring{});
     }
     g_app.panel->SetAddOns(view);
 }
 
-// Third-party add-ons run while SteelSeries GG is closed and the headset has a display for them.
+// Third-party add-ons run while SteelSeries GG is closed; those that draw also need a headset display.
 void UpdateAddOns() {
-    const bool run = !g_app.ggRunning && g_app.device.IsOpen() && g_app.device.Display().has_value();
-    const bool serving = g_app.addOns.IsServing();
-    g_app.addOns.Update(run, g_app.settings.addOns, g_app.window, WM_APP_GAMESENSE);
-    if (serving != g_app.addOns.IsServing()) {
-        if (!g_app.addOns.IsServing()) {
+    const bool display = g_app.device.IsOpen() && g_app.device.Display().has_value();
+    const bool screens = g_app.addOns.ServesScreens();
+    g_app.addOns.Update(!g_app.ggRunning, display, g_app.settings.addOns, g_app.window, WM_APP_GAMESENSE);
+    if (screens != g_app.addOns.ServesScreens()) {
+        if (!g_app.addOns.ServesScreens()) {
             g_app.addOnScreens.Clear();
             UpdateAddOnIdle();
         }
@@ -2994,6 +3014,61 @@ void UpdateAddOns() {
     }
     UpdateAddOnScreen();
     PushAddOns();
+}
+
+// The headset's status for the add-ons that read it (the MQTT add-on): a JSON object in which a field is null while
+// unknown and missing where the headset has no such thing.
+void PublishAddOnStatus() {
+    std::string json;
+    auto field = [&json](const char* name, const std::string& value) {
+        json += (json.empty() ? "{\"" : ",\"") + std::string(name) + "\":" + value;
+    };
+    auto quoted = [](std::wstring_view text) {
+        std::string out = "\"";
+        for (const char c : Utf8(text)) {
+            if (c == '"' || c == '\\') {
+                out += '\\';
+                out += c;
+            } else if (static_cast<unsigned char>(c) >= 0x20) {
+                out += c;
+            }
+        }
+        return out + "\"";
+    };
+    const bool open = g_app.device.IsOpen() && g_app.features;
+    const HeadsetState& state = g_app.headset;
+    field("connected", open && !state.headsetOff ? "true" : "false");
+    field("model", open ? quoted(g_app.device.Model()->name) : "null");
+    if (open) {
+        const HeadsetFeatures& features = *g_app.features;
+        if (features.batteryQuery || state.battery >= 0) {
+            field("battery", state.battery >= 0 ? std::to_string(state.battery) : "null");
+            field("charging", state.battery < 0 ? "null" : state.charging ? "true" : "false");
+        }
+        if (state.spareBattery >= 0) {
+            field("spareBattery", std::to_string(state.spareBattery));
+        }
+        if (features.FindSetting(kNoiseControlCommand)) {
+            const int mode = state.values[kNoiseControlCommand];
+            field("noiseControl", mode == kNoiseCancelling    ? "\"anc\""
+                                  : mode == kNoiseTransparent ? "\"transparency\""
+                                  : mode == 0                 ? "\"off\""
+                                                              : "null");
+        }
+        if (features.bluetooth) {
+            const char* bluetooth = "null";
+            switch (state.bluetooth) {
+            case BluetoothState::Off: bluetooth = "\"off\""; break;
+            case BluetoothState::Pairing: bluetooth = "\"pairing\""; break;
+            case BluetoothState::On: bluetooth = "\"on\""; break;
+            case BluetoothState::Connected: bluetooth = "\"connected\""; break;
+            case BluetoothState::Unknown: break;
+            }
+            field("bluetooth", bluetooth);
+        }
+    }
+    json += "}";
+    g_app.addOns.SetStatus(json);
 }
 
 // (Re)starts the screensaver with the current settings; preview shows it right away.
@@ -3658,6 +3733,7 @@ void Host::OnLanguageChanged(Language language) {
     SetLanguage(language);
     Save();
     UpdateStatus();
+    PushAddOns();
     g_app.panel->Refresh();
 }
 
@@ -5233,8 +5309,22 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 
     case WM_APP_GAMESENSE: {
         const ULONGLONG now = GetTickCount64();
+        bool notes = false;
         for (const GameSenseRequest& request : g_app.addOns.TakeRequests()) {
+            // OpenChatMix's own add-ons say how they are doing: {"path": their file, "note": a text by language}.
+            if (request.endpoint == L"openchatmix_note") {
+                const JsonValue* path = request.body.Find(L"path");
+                const JsonValue* note = request.body.Find(L"note");
+                if (path && path->type == JsonValue::Type::String && note) {
+                    g_app.addOnNotes[AddOnNoteKey(path->string)] = *note;
+                    notes = true;
+                }
+                continue;
+            }
             g_app.addOnScreens.Handle(request, g_app.settings.addOns, now);
+        }
+        if (notes) {
+            PushAddOns();
         }
         UpdateAddOnScreen();
         UpdateAddOnIdle();
@@ -5591,6 +5681,8 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
     SetTimer(g_app.window, kTimerGgWatch, kGgWatchMs, nullptr);
     g_app.mixer.Init(g_app.window);
     ConnectDevice();
+    // Add-ons that draw nothing run without a headset too.
+    UpdateAddOns();
     // After ConnectDevice, which finds the headset that becomes the default output again.
     DropSonarDevices();
     if (g_app.settings.routing.enabled && !g_app.router.IsRunning()) {

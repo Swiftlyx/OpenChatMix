@@ -1,0 +1,37 @@
+{
+  "screen": false,
+  "options": [
+    {"type": "hint", "label": {
+      "en": "Sends the headset's battery, charging, connection, noise control and Bluetooth to an MQTT broker, such as the Mosquitto add-on of Home Assistant, which then finds them on its own. It only sends; nothing from MQTT reaches the headset.",
+      "uk": "Надсилає батарею гарнітури, заряджання, підключення, керування шумом і Bluetooth на MQTT-брокер, наприклад доповнення Mosquitto в Home Assistant, і той сам їх знаходить. Доповнення лише надсилає: з MQTT до гарнітури нічого не надходить.",
+      "tr": "Kulaklığın pilini, şarj durumunu, bağlantısını, gürültü kontrolünü ve Bluetooth'unu bir MQTT broker'ına, örneğin Home Assistant'ın Mosquitto eklentisine gönderir; Home Assistant bunları kendisi bulur. Yalnızca gönderir; MQTT'den kulaklığa hiçbir şey ulaşmaz.",
+      "de": "Sendet Akku, Ladestatus, Verbindung, Geräuschsteuerung und Bluetooth des Headsets an einen MQTT-Broker, etwa das Mosquitto-Add-on von Home Assistant, das sie dann von selbst findet. Es wird nur gesendet; von MQTT erreicht nichts das Headset."}},
+    {"type": "section", "label": {"en": "Broker", "uk": "Брокер", "tr": "Broker", "de": "Broker"}},
+    {"type": "text", "key": "host", "default": "",
+      "label": {"en": "Address", "uk": "Адреса", "tr": "Adres", "de": "Adresse"},
+      "hint": {"en": "For example homeassistant.local or 192.168.1.10.", "uk": "Наприклад, homeassistant.local чи 192.168.1.10.", "tr": "Örneğin homeassistant.local veya 192.168.1.10.", "de": "Zum Beispiel homeassistant.local oder 192.168.1.10."}},
+    {"type": "text", "key": "port", "default": "1883",
+      "label": {"en": "Port", "uk": "Порт", "tr": "Port", "de": "Port"},
+      "hint": {"en": "Plain MQTT, without TLS.", "uk": "Звичайний MQTT, без TLS.", "tr": "TLS'siz düz MQTT.", "de": "Einfaches MQTT, ohne TLS."}},
+    {"type": "text", "key": "user", "default": "",
+      "label": {"en": "User name", "uk": "Ім'я користувача", "tr": "Kullanıcı adı", "de": "Benutzername"}},
+    {"type": "secret", "key": "password", "default": "",
+      "label": {"en": "Password", "uk": "Пароль", "tr": "Parola", "de": "Passwort"},
+      "hint": {"en": "Kept encrypted for your Windows account.", "uk": "Зберігається зашифрованим для вашого облікового запису Windows.", "tr": "Windows hesabınız için şifrelenmiş olarak saklanır.", "de": "Wird verschlüsselt für das Windows-Konto gespeichert."}},
+    {"type": "section", "label": {"en": "Home Assistant", "uk": "Home Assistant", "tr": "Home Assistant", "de": "Home Assistant"}},
+    {"type": "switch", "key": "discovery", "default": "1",
+      "label": {"en": "Add the sensors to Home Assistant", "uk": "Додати сенсори в Home Assistant", "tr": "Sensörleri Home Assistant'a ekle", "de": "Sensoren zu Home Assistant hinzufügen"},
+      "hint": {"en": "Through MQTT discovery; they show up as one device.", "uk": "Через MQTT discovery; вони з'являються як один пристрій.", "tr": "MQTT discovery ile; tek bir cihaz olarak görünürler.", "de": "Per MQTT Discovery; sie erscheinen als ein Gerät."}},
+    {"type": "text", "key": "name", "default": "OpenChatMix", "showIf": "discovery",
+      "label": {"en": "Device name", "uk": "Назва пристрою", "tr": "Cihaz adı", "de": "Gerätename"}},
+    {"type": "text", "key": "discoveryPrefix", "default": "homeassistant", "showIf": "discovery",
+      "label": {"en": "Discovery prefix", "uk": "Префікс discovery", "tr": "Discovery öneki", "de": "Discovery-Präfix"}},
+    {"type": "text", "key": "topic", "default": "openchatmix",
+      "label": {"en": "Topic", "uk": "Топік", "tr": "Konu", "de": "Topic"},
+      "hint": {
+        "en": "The status goes to <topic>/state as JSON, and <topic>/availability says online while OpenChatMix runs. Give each PC a topic of its own.",
+        "uk": "Стан іде в <топік>/state як JSON, а <топік>/availability каже online, поки працює OpenChatMix. Кожному комп'ютеру потрібен власний топік.",
+        "tr": "Durum JSON olarak <konu>/state'e gider; <konu>/availability, OpenChatMix çalışırken online der. Her bilgisayara ayrı bir konu verin.",
+        "de": "Der Status geht als JSON an <Topic>/state, und <Topic>/availability meldet online, solange OpenChatMix läuft. Jeder PC braucht ein eigenes Topic."}}
+  ]
+}

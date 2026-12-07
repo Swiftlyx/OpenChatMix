@@ -19,11 +19,15 @@ public:
     AddOnHost(const AddOnHost&) = delete;
     AddOnHost& operator=(const AddOnHost&) = delete;
 
-    // run: SteelSeries GG is closed and a headset display is there to show on. Starts the server and the enabled
-    // add-ons, or stops everything.
-    void Update(bool run, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message);
+    // run: SteelSeries GG is closed; display: a headset display is there to show on. Starts the server and the
+    // enabled add-ons that can run (one that draws needs the display), or stops everything. UI thread only.
+    void Update(bool run, bool display, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message);
     void Stop();
     bool IsServing() const { return server_.IsRunning(); }
+    // Whether an add-on that draws on the headset display runs.
+    bool ServesScreens() const;
+    // The headset's status for the add-ons that read it (GameSenseServer::SetStatus).
+    void SetStatus(const std::string& json) { server_.SetStatus(json); }
     // Starts again an add-on that exited, a few times at most; returns true when something changed.
     bool CheckProcesses();
     bool IsRunning(const std::wstring& path) const;
@@ -34,6 +38,7 @@ private:
     struct Process {
         std::wstring path;
         std::wstring options;  // As the program gets them; a change starts it again.
+        bool screen = true;    // It draws on the headset display.
         HANDLE handle = nullptr;
         ULONGLONG started = 0;
         int restarts = 0;

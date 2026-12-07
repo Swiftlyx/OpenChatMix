@@ -113,13 +113,16 @@ std::wstring Panel::AddOnStatus(size_t index) const {
         return T(Text::AddOnMissing);
     }
     if (index < addOns_.running.size() && addOns_.running[index]) {
-        return T(Text::AddOnRunning);
+        const bool noted = index < addOns_.notes.size() && !addOns_.notes[index].empty();
+        return noted ? addOns_.notes[index] : std::wstring(T(Text::AddOnRunning));
     }
-    switch (addOns_.state) {
-    case AddOnsView::State::GgRunning: return T(Text::AddOnsWaitGg);
-    case AddOnsView::State::NoDisplay: return T(Text::AddOnsNoDisplay);
-    default: return T(Text::AddOnNotRunning);
+    if (addOns_.state == AddOnsView::State::GgRunning) {
+        return T(Text::AddOnsWaitGg);
     }
+    if (!addOns_.display && AddOnNeedsScreen(addOn.path)) {
+        return T(Text::AddOnsNoDisplay);
+    }
+    return T(Text::AddOnNotRunning);
 }
 
 void Panel::DrawAddOns() {
@@ -132,9 +135,13 @@ void Panel::DrawAddOns() {
     float y = BeginScroll(Page::AddOns, kHeaderHeight);
     y = PageHint(T(Text::AddOnsHint), y);
     if (!settings_.addOns.empty()) {
+        const bool screenWaits = !addOns_.display && std::any_of(settings_.addOns.begin(), settings_.addOns.end(),
+                                                                 [](const AddOnSettings& addOn) {
+                                                                     return addOn.enabled && AddOnNeedsScreen(addOn.path);
+                                                                 });
         if (addOns_.state == AddOnsView::State::GgRunning) {
             y = PageHint(T(Text::AddOnsGgHint), y, p.primary);
-        } else if (addOns_.state == AddOnsView::State::NoDisplay) {
+        } else if (screenWaits) {
             y = PageHint(T(Text::AddOnsNoDisplayHint), y, p.primary);
         }
     }
@@ -443,6 +450,44 @@ float Panel::DrawAddOnOptions(const AddOnSettings& addOn, float y) {
                                                       return true;
                                                   },
                                                   false);
+                                if (hint) {
+                                    DrawHint(hint, fieldTop + kFieldHeight + design::kSpace1, hintHeight);
+                                }
+                            },
+                            id});
+            break;
+        }
+        case AddOnOption::Kind::Secret: {
+            // As a text, masked: eight dots while one is set, whatever its length. It is decrypted only when the
+            // field opens, and kept encrypted again once applied.
+            const float hintHeight = hint ? HintHeight(hint) : 0.0f;
+            rows.push_back({kRowHeight - 8.0f + kFieldHeight + design::kSpace3 + (hint ? hintHeight + design::kSpace1 : 0.0f),
+                            [this, &p, &option, id, value, hint, hintHeight, set](float top) {
+                                canvas_.Text(option.label.c_str(), {kInset, top, kWidth - kInset, top + kRowHeight - 8.0f},
+                                             TextStyle::BodyLarge, p.onSurface);
+                                const float fieldTop = top + kRowHeight - 8.0f;
+                                const D2D1_RECT_F field{kInset, fieldTop, kWidth - kInset, fieldTop + kFieldHeight};
+                                if (field_.id == id) {
+                                    DrawEditableValue(id, field, {}, nullptr, false);
+                                } else {
+                                    StateLayer(id, field, design::kRadiusField, p.onSurface);
+                                    canvas_.StrokeRound(Inset(field, 0.5f, 0.5f), design::kRadiusField,
+                                                        Alpha(p.outline, 0.6f), 1.0f);
+                                    canvas_.Text(value.empty() ? std::wstring{} : std::wstring(8, L'•'), field,
+                                                 TextStyle::LabelLarge, p.onSurface, TextAlign::Center);
+                                    AddHit({field, id, [this, id, value, set, key = option.key] {
+                                                BeginField(
+                                                    id, RevealAddOnSecret(value),
+                                                    [set, key, value](const std::wstring& text) {
+                                                        // Each encryption differs, so an unchanged one is not kept.
+                                                        if (text != RevealAddOnSecret(value)) {
+                                                            set(key, ProtectAddOnSecret(text));
+                                                        }
+                                                        return true;
+                                                    },
+                                                    false, true);
+                                            }});
+                                }
                                 if (hint) {
                                     DrawHint(hint, fieldTop + kFieldHeight + design::kSpace1, hintHeight);
                                 }

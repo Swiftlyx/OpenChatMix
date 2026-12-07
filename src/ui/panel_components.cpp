@@ -299,11 +299,12 @@ float Panel::DrawDragCard(float y, uint32_t listId, const std::vector<uint32_t>&
 }
 
 void Panel::BeginField(uint32_t id, std::wstring text, std::function<bool(const std::wstring&)> commit,
-                       bool numeric) {
+                       bool numeric, bool masked) {
     field_ = {};
     field_.id = id;
     field_.commit = std::move(commit);
     field_.numeric = numeric;
+    field_.masked = masked;
     field_.text = std::move(text);
     field_.anchor = 0;
     field_.caret = field_.text.size();
@@ -317,15 +318,14 @@ void Panel::DrawEditableValue(uint32_t id, const D2D1_RECT_F& rect, const std::w
         canvas_.FillRound(rect, design::kRadiusField, p.surfaceContainerHighest);
         canvas_.StrokeRound(Inset(rect, 1.0f, 1.0f), design::kRadiusField - 1.0f, p.primary, 2.0f);
         const TextStyle style = field_.numeric ? TextStyle::LabelLarge : TextStyle::BodyLarge;
-        const float width = canvas_.Measure(field_.text, style);
+        const std::wstring shown = FieldShownText();
+        const float width = canvas_.Measure(shown, style);
         // Numbers sit centered; names start at the left and keep the caret in view.
         const float start = field_.numeric ? (rect.left + rect.right - width) / 2.0f
                                            : std::min(rect.left + design::kSpace3, rect.right - design::kSpace3 - width);
         field_.rect = rect;
         field_.textLeft = start;
-        auto xAt = [&](size_t index) {
-            return start + canvas_.Measure(std::wstring_view(field_.text).substr(0, index), style);
-        };
+        auto xAt = [&](size_t index) { return start + canvas_.Measure(std::wstring_view(shown).substr(0, index), style); };
         const float textTop = rect.top + design::kSpace1 + 2.0f;
         const float textBottom = rect.bottom - design::kSpace1 - 2.0f;
         if (field_.anchor != field_.caret) {
@@ -334,7 +334,7 @@ void Panel::DrawEditableValue(uint32_t id, const D2D1_RECT_F& rect, const std::w
             canvas_.FillRect({from, textTop, to, textBottom}, Alpha(p.primary, 0.28f));
         }
         canvas_.PushClip(Inset(rect, 2.0f, 2.0f));
-        canvas_.Text(field_.text, {start, rect.top, start + width + 1.0f, rect.bottom}, style, p.onSurface);
+        canvas_.Text(shown, {start, rect.top, start + width + 1.0f, rect.bottom}, style, p.onSurface);
         canvas_.PopClip();
         // A steady caret: the panel only redraws on input.
         const float caret = xAt(field_.caret);
@@ -371,13 +371,17 @@ void Panel::DrawEditableValue(uint32_t id, const D2D1_RECT_F& rect, const std::w
             }});
 }
 
+std::wstring Panel::FieldShownText() const {
+    return field_.masked ? std::wstring(field_.text.size(), L'•') : field_.text;
+}
+
 size_t Panel::FieldCaretAt(float x) {
     size_t best = 0;
     float bestDistance = std::fabs(x - field_.textLeft);
-    for (size_t i = 1; i <= field_.text.size(); ++i) {
-        const float edge =
-            field_.textLeft + canvas_.Measure(std::wstring_view(field_.text).substr(0, i),
-                                              field_.numeric ? TextStyle::LabelLarge : TextStyle::BodyLarge);
+    const std::wstring shown = FieldShownText();
+    for (size_t i = 1; i <= shown.size(); ++i) {
+        const float edge = field_.textLeft + canvas_.Measure(std::wstring_view(shown).substr(0, i),
+                                                             field_.numeric ? TextStyle::LabelLarge : TextStyle::BodyLarge);
         if (std::fabs(x - edge) < bestDistance) {
             best = i;
             bestDistance = std::fabs(x - edge);
@@ -445,7 +449,7 @@ bool Panel::FieldKey(UINT key) {
         if (!control) {
             return true;
         }
-        if (selected) {
+        if (selected && !field_.masked) {
             SetClipboardText(window_, field_.text.substr(low, high - low));
             if (key == 'X') {
                 KeepFieldText(false);

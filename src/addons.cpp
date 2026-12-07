@@ -49,12 +49,12 @@ AddOnHost::~AddOnHost() {
     Stop();
 }
 
-void AddOnHost::Update(bool run, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message) {
+void AddOnHost::Update(bool run, bool display, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message) {
     std::vector<std::pair<std::wstring, std::wstring>> wanted;  // Path and options.
     if (run) {
         for (const AddOnSettings& addOn : addOns) {
-            if (addOn.enabled && IsFile(addOn.path)) {
-                wanted.emplace_back(addOn.path, EncodeAddOnOptions(addOn.options));
+            if (addOn.enabled && IsFile(addOn.path) && (display || !AddOnNeedsScreen(addOn.path))) {
+                wanted.emplace_back(addOn.path, EncodeAddOnOptions(AddOnLaunchOptions(addOn)));
             }
         }
     }
@@ -95,6 +95,7 @@ void AddOnHost::Update(bool run, const std::vector<AddOnSettings>& addOns, HWND 
             Process process;
             process.path = path;
             process.options = options;
+            process.screen = AddOnNeedsScreen(path);
             if (!Launch(process)) {
                 process.restarts = kMaxRestarts;
             }
@@ -114,6 +115,10 @@ void AddOnHost::Stop() {
         CloseHandle(job_);
         job_ = nullptr;
     }
+}
+
+bool AddOnHost::ServesScreens() const {
+    return std::any_of(processes_.begin(), processes_.end(), [](const Process& process) { return process.screen; });
 }
 
 bool AddOnHost::CheckProcesses() {

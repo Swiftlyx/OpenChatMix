@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -37,6 +38,10 @@ public:
     // Whether an add-on's idle screen is on the display; replies tell its program, which may then draw less often
     // while it is not.
     void SetIdleShown(bool shown) { idleShown_ = shown; }
+    // The headset's status for OpenChatMix's own add-ons, a JSON object; any thread. They read it from
+    // POST /openchatmix_status with {"version": n}, which answers once the status is newer than version n, or after
+    // 20 s with it unchanged; the answer is the object with "version" added. This endpoint is not queued.
+    void SetStatus(const std::string& json);
 
 private:
     struct Worker {
@@ -46,6 +51,7 @@ private:
 
     void AcceptLoop();
     void Serve(uintptr_t client, const std::shared_ptr<std::atomic<bool>>& done);
+    std::string StatusReply(const JsonValue& body);
 
     HWND notify_ = nullptr;
     UINT message_ = 0;
@@ -58,4 +64,9 @@ private:
     std::vector<uintptr_t> clients_;          // Open connections; under mutex_.
     std::vector<Worker> workers_;             // Under mutex_.
     std::vector<GameSenseRequest> requests_;  // Under mutex_.
+    std::mutex statusMutex_;
+    std::condition_variable statusChanged_;
+    std::string status_ = "{}";               // Under statusMutex_, as the next three.
+    uint64_t statusVersion_ = 1;
+    bool stopping_ = false;                   // Ends the status requests that wait.
 };

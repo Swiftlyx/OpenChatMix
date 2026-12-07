@@ -1,6 +1,7 @@
 #include "addon_options.h"
 
 #include <windows.h>
+#include <wincrypt.h>
 
 #include <algorithm>
 #include <cwchar>
@@ -14,11 +15,13 @@ namespace {
 constexpr wchar_t kResourceName[] = L"OPENCHATMIX_OPTIONS";
 constexpr DWORD kQueryTimeoutMs = 20000;
 constexpr DWORD kQueryPipeBytes = 256 * 1024;  // The whole answer fits, so the program never waits to write it.
+constexpr wchar_t kSecretPrefix[] = L"dpapi:";  // Before the Base64 of a secret's encrypted UTF-16 bytes.
 
 struct CachedOptions {
     FILETIME written{};
     Language language = Language::English;
     std::vector<AddOnOption> options;
+    bool screen = true;
 };
 
 const wchar_t* LanguageCode(Language language) {
@@ -64,8 +67,9 @@ std::wstring StringOf(const JsonValue& object, const wchar_t* key) {
     return field->type == JsonValue::Type::String ? field->string : std::wstring{};
 }
 
-std::vector<AddOnOption> ReadOptions(const std::wstring& path, Language language) {
+std::vector<AddOnOption> ReadOptions(const std::wstring& path, Language language, bool& screen) {
     std::vector<AddOnOption> options;
+    screen = true;
     HMODULE module =
         LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
     if (!module) {
@@ -83,6 +87,9 @@ std::vector<AddOnOption> ReadOptions(const std::wstring& path, Language language
     }
     FreeLibrary(module);
     const std::optional<JsonValue> root = json.empty() ? std::nullopt : ParseJson(json);
+    if (const JsonValue* drawing = root ? root->Find(L"screen") : nullptr) {
+        screen = drawing->BoolOr(true);
+    }
     const JsonValue* list = root ? root->Find(L"options") : nullptr;
     if (!list || list->type != JsonValue::Type::Array) {
         return options;
@@ -101,6 +108,8 @@ std::vector<AddOnOption> ReadOptions(const std::wstring& path, Language language
             option.kind = AddOnOption::Kind::Multi;
         } else if (type == L"text") {
             option.kind = AddOnOption::Kind::Text;
+        } else if (type == L"secret") {
+            option.kind = AddOnOption::Kind::Secret;
         } else if (type == L"search") {
             option.kind = AddOnOption::Kind::Search;
         } else if (type == L"hint") {
@@ -129,23 +138,102 @@ std::vector<AddOnOption> ReadOptions(const std::wstring& path, Language language
     return options;
 }
 
-}  // namespace
-
-const std::vector<AddOnOption>& AddOnOptions(const std::wstring& path) {
+// The description of the add-on at path, read again when the file or the language changed; null for no file.
+const CachedOptions* Cached(const std::wstring& path) {
     static std::map<std::wstring, CachedOptions> cache;
     WIN32_FILE_ATTRIBUTE_DATA data{};
     if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
-        static const std::vector<AddOnOption> none;
-        return none;
+        return nullptr;
     }
     const Language language = CurrentLanguage();
     CachedOptions& cached = cache[path];
     if (CompareFileTime(&cached.written, &data.ftLastWriteTime) != 0 || cached.language != language) {
         cached.written = data.ftLastWriteTime;
         cached.language = language;
-        cached.options = ReadOptions(path, language);
+        cached.options = ReadOptions(path, language, cached.screen);
     }
-    return cached.options;
+    return &cached;
+}
+
+}  // namespace
+
+const std::vector<AddOnOption>& AddOnOptions(const std::wstring& path) {
+    static const std::vector<AddOnOption> none;
+    const CachedOptions* cached = Cached(path);
+    return cached ? cached->options : none;
+}
+
+bool AddOnNeedsScreen(const std::wstring& path) {
+    const CachedOptions* cached = Cached(path);
+    return !cached || cached->screen;
+}
+
+std::wstring ProtectAddOnSecret(const std::wstring& plain) {
+    if (plain.empty()) {
+        return {};
+    }
+    DATA_BLOB in{static_cast<DWORD>(plain.size() * sizeof(wchar_t)),
+                 reinterpret_cast<BYTE*>(const_cast<wchar_t*>(plain.data()))};
+    DATA_BLOB out{};
+    if (!CryptProtectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+        return {};
+    }
+    DWORD length = 0;
+    std::wstring text;
+    if (CryptBinaryToStringW(out.pbData, out.cbData, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr, &length)) {
+        text.resize(length);
+        if (CryptBinaryToStringW(out.pbData, out.cbData, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, text.data(),
+                                 &length)) {
+            text.resize(length);
+        } else {
+            text.clear();
+        }
+    }
+    LocalFree(out.pbData);
+    return text.empty() ? std::wstring{} : kSecretPrefix + text;
+}
+
+std::wstring RevealAddOnSecret(const std::wstring& stored) {
+    const std::wstring_view prefix = kSecretPrefix;
+    if (!stored.starts_with(prefix)) {
+        return {};
+    }
+    const std::wstring encoded = stored.substr(prefix.size());
+    DWORD size = 0;
+    if (!CryptStringToBinaryW(encoded.c_str(), static_cast<DWORD>(encoded.size()), CRYPT_STRING_BASE64, nullptr, &size,
+                              nullptr, nullptr)) {
+        return {};
+    }
+    std::vector<BYTE> bytes(size);
+    if (!CryptStringToBinaryW(encoded.c_str(), static_cast<DWORD>(encoded.size()), CRYPT_STRING_BASE64, bytes.data(),
+                              &size, nullptr, nullptr)) {
+        return {};
+    }
+    DATA_BLOB in{size, bytes.data()};
+    DATA_BLOB out{};
+    if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+        return {};
+    }
+    std::wstring plain(reinterpret_cast<const wchar_t*>(out.pbData), out.cbData / sizeof(wchar_t));
+    SecureZeroMemory(out.pbData, out.cbData);
+    LocalFree(out.pbData);
+    return plain;
+}
+
+std::wstring AddOnText(const JsonValue* value) {
+    return Localized(value, LanguageCode(CurrentLanguage()));
+}
+
+std::map<std::wstring, std::wstring> AddOnLaunchOptions(const AddOnSettings& addOn) {
+    std::map<std::wstring, std::wstring> options = addOn.options;
+    for (const AddOnOption& option : AddOnOptions(addOn.path)) {
+        if (option.kind == AddOnOption::Kind::Secret) {
+            if (const auto found = options.find(option.key); found != options.end()) {
+                found->second = RevealAddOnSecret(found->second);
+            }
+        }
+    }
+    return options;
 }
 
 std::wstring AddOnOptionValue(const AddOnSettings& addOn, const AddOnOption& option) {

@@ -546,12 +546,17 @@ void PushIdleScreen() {
 void PushAddOns() {
     const HeadsetFeatures* features = Features();
     ui::AddOnsView view;
-    view.state = g.ggRunning                   ? ui::AddOnsView::State::GgRunning
-                 : !features || !features->oled ? ui::AddOnsView::State::NoDisplay
-                                                : ui::AddOnsView::State::Running;
+    view.display = features && features->oled;
+    // As in the app: the add-ons run while GG is closed, and those that draw only with a display.
     for (const AddOnSettings& addOn : g.settings.addOns) {
-        view.running.push_back(view.state == ui::AddOnsView::State::Running && addOn.enabled);
+        view.running.push_back(!g.ggRunning && addOn.enabled && (view.display || !AddOnNeedsScreen(addOn.path)));
+        view.notes.emplace_back();
     }
+    const bool any = std::find(view.running.begin(), view.running.end(), true) != view.running.end();
+    view.state = g.ggRunning      ? ui::AddOnsView::State::GgRunning
+                 : any            ? ui::AddOnsView::State::Running
+                 : !view.display  ? ui::AddOnsView::State::NoDisplay
+                                  : ui::AddOnsView::State::Off;
     g.panel->SetAddOns(view);
 }
 

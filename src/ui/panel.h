@@ -138,7 +138,9 @@ struct UpdateView {
 struct AddOnsView {
     // Off: none enabled, or nothing runs yet.
     enum class State { Off, Running, GgRunning, NoDisplay } state = State::Off;
-    std::vector<bool> running;  // By position in Settings::addOns.
+    std::vector<bool> running;        // By position in Settings::addOns.
+    std::vector<std::wstring> notes;  // The status line a running program sent, by the same position; empty if none.
+    bool display = false;             // A headset display is there for the add-ons that draw.
 };
 
 // Screensaver on the headset display as shown in the panel.
@@ -396,7 +398,11 @@ private:
     void DrawEditableValue(uint32_t id, const D2D1_RECT_F& rect, const std::wstring& value,
                            std::function<bool(const std::wstring&)> commit, bool numeric = true);
     // Opens a field for id with text selected, e.g. to rename something from a button.
-    void BeginField(uint32_t id, std::wstring text, std::function<bool(const std::wstring&)> commit, bool numeric);
+    // masked: a secret such as a password, shown as dots and never copied out.
+    void BeginField(uint32_t id, std::wstring text, std::function<bool(const std::wstring&)> commit, bool numeric,
+                    bool masked = false);
+    // The open field's text as it shows: dots for a masked one.
+    std::wstring FieldShownText() const;
     bool CommitField(bool keepOnError = false);
     bool FieldKey(UINT key);
     void FieldChar(wchar_t ch);
@@ -824,6 +830,7 @@ private:
         D2D1_RECT_F rect{};   // Where the field is, for placing the caret with the mouse.
         float textLeft = 0.0f;
         bool numeric = true;  // A number: centered, at most 16 characters. Otherwise a name.
+        bool masked = false;  // A secret: shown as dots and never copied out.
         // Ctrl+Z and Ctrl+Y while it is open: the text before each change since it opened.
         struct Snapshot {
             std::wstring text;
