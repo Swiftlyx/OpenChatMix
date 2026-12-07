@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.0 — 2026-12-07
+
+- **MQTT add-on** (optional): `OpenChatMix-MQTT.exe`, a separate download, sends the headset's battery, the spare
+  battery, charging, the connection, noise control and Bluetooth to an MQTT broker, and Home Assistant finds them as
+  sensors of one device through MQTT discovery. It only sends, speaks plain MQTT 3.1.1 and needs no headset display;
+  the line under its name in *Settings → 3rd party add-ons* says whether it reached the broker. Asked for by
+  [@Levtos-Acc](https://github.com/Levtos-Acc) in [#25](https://github.com/Swiftlyx/OpenChatMix/issues/25).
+- Add-ons: OpenChatMix gives its own add-ons the headset's status and lets them set the line under their name in the
+  list. An add-on that draws nothing runs without a headset display, and a password in its settings shows as dots
+  and is kept encrypted for the Windows user.
+
 ## 3.1.1 — 2026-12-02
 
 - **Arctis Pro + GameDAC** (the first-generation GameDAC, `1280`, sound `1282`): commands of its own instead of the
