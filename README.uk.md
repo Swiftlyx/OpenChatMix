@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Swiftlyx/OpenChatMix/releases"><img src="https://img.shields.io/github/downloads/Swiftlyx/OpenChatMix/total?label=%D0%B7%D0%B0%D0%B2%D0%B0%D0%BD%D1%82%D0%B0%D0%B6%D0%B5%D0%BD%D1%8C" alt="Завантаження"></a>
+</p>
+
+<p align="center">
   <a href="https://swiftlyx.github.io/OpenChatMix/">Вебсайт</a> · <a href="README.md">English</a> · Українська
 </p>
 
