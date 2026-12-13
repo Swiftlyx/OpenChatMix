@@ -10,6 +10,11 @@
 
 namespace ui {
 
+// The tray icon's rectangle in screen pixels. Shell_NotifyIconGetRect reports it mirrored across a
+// right-to-left taskbar (Hebrew or Arabic Windows); this flips it back. False while the shell has no
+// rectangle for the icon, e.g. while it sits in the closed overflow flyout.
+bool TrayIconRect(HWND window, UINT id, RECT& rect);
+
 // Material 3 surfaces at the tray icon in place of the shell's plain tooltip and Win32 menu: a hover
 // card with the device and the balance, and the right-click menu. Each is a layered window drawn
 // with Direct2D next to the taskbar, and exists only while it is shown. The card stays above the

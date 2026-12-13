@@ -1,5 +1,6 @@
 #include "tray_flyout.h"
 
+#include <shellapi.h>
 #include <shellscalingapi.h>
 #include <windowsx.h>
 
@@ -50,6 +51,37 @@ std::wstring Percent(int value) {
 }
 
 }  // namespace
+
+bool TrayIconRect(HWND window, UINT id, RECT& rect) {
+    NOTIFYICONIDENTIFIER identifier{};
+    identifier.cbSize = sizeof(identifier);
+    identifier.hWnd = window;
+    identifier.uID = id;
+    // S_FALSE comes without a rectangle.
+    if (!window || Shell_NotifyIconGetRect(&identifier, &rect) != S_OK || IsRectEmpty(&rect)) {
+        return false;
+    }
+    // The mirrored rectangle still lies on the taskbar that holds the icon, so that taskbar is found
+    // by its center either way. Icons in the overflow flyout are left as reported.
+    const POINT center{(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
+    static constexpr const wchar_t* kTaskbarClasses[] = {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"};
+    for (const wchar_t* name : kTaskbarClasses) {
+        for (HWND taskbar = FindWindowExW(nullptr, nullptr, name, nullptr); taskbar;
+             taskbar = FindWindowExW(nullptr, taskbar, name, nullptr)) {
+            RECT bar{};
+            if (!GetWindowRect(taskbar, &bar) || !PtInRect(&bar, center)) {
+                continue;
+            }
+            if (GetWindowLongW(taskbar, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) {
+                const LONG left = bar.left + bar.right - rect.right;
+                rect.right = bar.left + bar.right - rect.left;
+                rect.left = left;
+            }
+            return true;
+        }
+    }
+    return true;
+}
 
 TrayFlyout::TrayFlyout(HINSTANCE instance, HWND owner) : instance_(instance), owner_(owner) {}
 

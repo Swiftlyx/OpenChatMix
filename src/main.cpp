@@ -676,9 +676,8 @@ std::wstring CompanionText() {
 }
 
 RECT TrayIconRect() {
-    NOTIFYICONIDENTIFIER id{sizeof(id), g_app.window, kTrayId};
     RECT rect{};
-    if (FAILED(Shell_NotifyIconGetRect(&id, &rect))) {
+    if (!ui::TrayIconRect(g_app.window, kTrayId, rect)) {
         POINT cursor{};
         GetCursorPos(&cursor);
         rect = {cursor.x, cursor.y, cursor.x + 1, cursor.y + 1};
@@ -3563,7 +3562,14 @@ void ShowTrayMenu(int x, int y) {
         {},
         {kGlyphTrayQuit, T(Text::TrayExit), IDM_EXIT, false, true},
     };
-    g_app.trayFlyout->ShowMenu(TrayIconRect(), {x, y}, DeviceName() + L" · " + LevelsText(), std::move(entries));
+    const RECT icon = TrayIconRect();
+    // On a right-to-left taskbar the shell may give the point mirrored, as it does the icon rectangle;
+    // a point beside the icon makes the menu center on the icon instead.
+    POINT anchor{x, y};
+    if (anchor.x < icon.left || anchor.x > icon.right) {
+        anchor.x = (icon.left + icon.right) / 2;
+    }
+    g_app.trayFlyout->ShowMenu(icon, anchor, DeviceName() + L" · " + LevelsText(), std::move(entries));
 }
 
 bool IsSupportedArrival(WPARAM event, LPARAM data) {

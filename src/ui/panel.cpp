@@ -18,6 +18,7 @@
 #include "../settings_transfer.h"
 #include "panel_internal.h"
 #include "spring.h"
+#include "tray_flyout.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -196,11 +197,8 @@ void Panel::CreatePanelWindow() {
 
     POINT anchor{};
     RECT iconRect{};
-    NOTIFYICONIDENTIFIER identifier{};
-    identifier.cbSize = sizeof(identifier);
-    identifier.hWnd = trayWindow_;
-    identifier.uID = trayId_;
-    if (trayWindow_ && SUCCEEDED(Shell_NotifyIconGetRect(&identifier, &iconRect))) {
+    const bool iconKnown = TrayIconRect(trayWindow_, trayId_, iconRect);
+    if (iconKnown) {
         anchor = {(iconRect.left + iconRect.right) / 2, (iconRect.top + iconRect.bottom) / 2};
     } else {
         GetCursorPos(&anchor);
@@ -223,7 +221,9 @@ void Panel::CreatePanelWindow() {
     const int height = static_cast<int>(std::lround(kHeight * scale));
     int x = work.right - width - margin;
     int y = work.bottom - height - margin;
-    if (work.left > info.rcMonitor.left) {
+    // The corner on the tray's side: the left one beside a left taskbar, and on a right-to-left
+    // taskbar, whose notification area is at the left.
+    if (work.left > info.rcMonitor.left || (iconKnown && anchor.x < (work.left + work.right) / 2)) {
         x = work.left + margin;
     }
     if (work.top > info.rcMonitor.top) {
