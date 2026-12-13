@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.1 — 2026-12-13
+
+- Right-to-left Windows, such as Hebrew or Arabic: the tray card shows above the tray icon instead of on the other
+  side of the screen, and the panel opens in the corner on the tray's side. Windows reports the icon's place
+  mirrored on such a taskbar, and OpenChatMix now flips it back. Reported by
+  [@SegaliJuniorThe3rd](https://github.com/SegaliJuniorThe3rd) in
+  [#27](https://github.com/Swiftlyx/OpenChatMix/issues/27).
+
 ## 3.2.0 — 2026-12-07
 
 - **MQTT add-on** (optional): `OpenChatMix-MQTT.exe`, a separate download, sends the headset's battery, the spare
