@@ -299,6 +299,10 @@ void ChatMixDevice::Start(Levels levels) {
         Sleep(kCommandGapMs);
         QueryBattery();
     }
+    if (const auto query = MicStatusQuery(*model_)) {
+        Sleep(kCommandGapMs);
+        SendQuery(query);
+    }
 }
 
 bool ChatMixDevice::SendQuery(uint8_t query, bool quiet) {
@@ -507,6 +511,11 @@ void ChatMixDevice::HandleReport(Channel& channel, DWORD size) {
                                        data[0] == kNovaStatusLinkEvent;
     if (features.batteryQuery && linkChanged) {
         SendQuery(features.batteryQuery);
+    }
+
+    if (const auto query = MicStatusQuery(*model_); query && linkChanged && size >= 2 && data[1] == 3) {
+        Sleep(kCommandGapMs);
+        SendQuery(query);
     }
 
     bool pushed = false;

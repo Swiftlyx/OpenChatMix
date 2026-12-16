@@ -94,7 +94,8 @@ void TrayFlyout::ShowCard(const RECT& icon, const Card& card) {
         return;
     }
     card_ = card;
-    const float height = kCardHeight + (card.companion.empty() ? 0.0f : kCardLine);
+    const float height = kCardHeight + (card.companion.empty() ? 0.0f : kCardLine) +
+                         (card.micMuted.has_value() ? kCardLine : 0.0f);
     if (CardVisible()) {
         if (surfaceHeight_ == height) {
             Render();
@@ -346,6 +347,12 @@ void TrayFlyout::DrawCard() {
     canvas_.Text(kAppName, {left, y, right, y + 20.0f}, TextStyle::TitleSmall, p.onSurface);
     y += 22.0f;
     canvas_.Text(card_.device, {left, y, right, y + 20.0f}, TextStyle::BodyMedium, p.onSurfaceVariant);
+    if (card_.micMuted.has_value()) {
+        y += kCardLine;
+        const bool muted = *card_.micMuted;
+        canvas_.Text(T(muted ? Text::MicMutedLed : Text::MicUnmutedLed), {left, y, right, y + 20.0f},
+                     TextStyle::BodyMedium, muted ? p.error : p.onSurfaceVariant);
+    }
     if (!card_.companion.empty()) {
         y += kCardLine;
         canvas_.Text(card_.companion, {left, y, right, y + 20.0f}, TextStyle::BodyMedium, p.onSurfaceVariant);

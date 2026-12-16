@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -205,6 +206,11 @@ const HeadsetFeatures& FeaturesFor(DeviceFamily family);
 // Bluetooth of a base station that has it (Nova Pro Wireless).
 enum class BluetoothState { Unknown, Off, Pairing, On, Connected };
 
+// Only the Nova 3P has been tested. The 3X shares the family but has a different product ID.
+inline constexpr uint8_t MicStatusQuery(const DeviceModel& model) {
+    return model.productId == 0x2269 ? 0x52 : 0;
+}
+
 struct HeadsetState {
     std::array<int16_t, 256> values;  // Indexed by command; -1 while unknown.
     int eqPreset = -1;                // -1 unknown; CustomIndex() for the custom curve.
@@ -223,6 +229,7 @@ struct HeadsetState {
     int battery = -1;                 // Percent; -1 unknown.
     int spareBattery = -1;            // Percent of the spare battery in the base station; -1 unknown or none.
     bool charging = false;
+    std::optional<bool> micMuted;  // Physical switch only. Empty until reported or when unplugged.
     bool headsetOff = false;
     bool linkSeen = false;            // A link reply came, which then alone tells whether the headset is on.
     int zeroBatteryReads = 0;         // 0% replies in a row (HeadsetFeatures::offAtZeroBattery).
@@ -235,7 +242,7 @@ struct HeadsetUpdate {
     // ChatMix: the balance the device applied, game in value and chat in chat.
     // Bluetooth: the status reply's Bluetooth mode in value and its link in chat.
     // Link: whether the headset is on, in headsetOff, from a reply that tells nothing about the battery.
-    enum class Kind { Setting, EqPreset, EqCurve, EqBand, Battery, ChatMix, Bluetooth, Link } kind = Kind::Setting;
+    enum class Kind { Setting, EqPreset, EqCurve, EqBand, Battery, ChatMix, Bluetooth, Link, MicMute } kind = Kind::Setting;
     uint8_t command = 0;
     int value = 0;
     uint32_t color = 0;
