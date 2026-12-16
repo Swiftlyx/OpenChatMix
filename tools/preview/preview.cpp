@@ -10,6 +10,8 @@
 //                  running ones, so pictures for the README come out the same each time and show nothing private.
 //   --headset N    starts with the N-th headset of the menu (0-based) instead of the Arctis Nova Pro Wireless.
 //   --companion    shows Bluetooth headphones beside the headset, with their battery, as a second status line.
+// Scripts can choose the menu's entries by posting WM_COMMAND with the entry's command to the "OpenChatMix.Preview"
+// window.
 
 #include <windows.h>
 #include <shellapi.h>
@@ -1023,6 +1025,8 @@ void ChooseHeadset(int choice) {
     PushAll();
 }
 
+void RunCommand(UINT command);
+
 void ShowMenu() {
     const MenuTexts& texts = Texts();
     HMENU menu = CreatePopupMenu();
@@ -1077,6 +1081,11 @@ void ShowMenu() {
     const UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, cursor.x, cursor.y, 0,
                                         g.window, nullptr);
     DestroyMenu(menu);
+    RunCommand(command);
+}
+
+// A command of the tray icon's menu; scripts send the same ones as WM_COMMAND.
+void RunCommand(UINT command) {
     if (command >= kCmdHeadsetBase && command < kCmdHeadsetBase + std::size(kChoices)) {
         ChooseHeadset(static_cast<int>(command - kCmdHeadsetBase));
     } else if (command >= kCmdBatteryBase && command < kCmdBatteryBase + std::size(kBatteryLevels)) {
@@ -1125,6 +1134,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             ShowMenu();
             break;
         }
+        return 0;
+    case WM_COMMAND:
+        RunCommand(LOWORD(wParam));
         return 0;
     case WM_SETTINGCHANGE:
     case WM_DWMCOLORIZATIONCOLORCHANGED:

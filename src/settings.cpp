@@ -1048,6 +1048,10 @@ Settings LoadSettings(const std::wstring& path) {
     appearance.tray = ParseName(ReadString(path, kAppearanceSection, L"TrayIcon", L"color"), kTrayNames, TrayStyle::Color);
     appearance.balancedIcon = ParseName(ReadString(path, kAppearanceSection, L"TrayBalanced", L"bars"), kBalancedIconNames,
                                         BalancedIcon::Bars);
+    appearance.panelIconLikeTray = ReadSectionInt(path, kAppearanceSection, L"PanelIconLikeTray", 1) != 0;
+    appearance.panelBalancedIcon = ParseName(ReadString(path, kAppearanceSection, L"PanelBalanced", L"bars"),
+                                             kBalancedIconNames, BalancedIcon::Bars);
+    appearance.panelBatteryAndroid = ReadString(path, kAppearanceSection, L"PanelBattery", L"android") != L"theme";
     appearance.battery = ParseName(ReadString(path, kAppearanceSection, L"Battery", L"theme"), kBatteryTintNames,
                                    BatteryTint::Theme);
     appearance.trayBattery = ParseName(ReadString(path, kAppearanceSection, L"TrayBattery", L"theme"), kBatteryTintNames,
@@ -1176,6 +1180,10 @@ void SaveSettings(const std::wstring& path, const Settings& settings) {
     WriteSectionString(path, kAppearanceSection, L"TrayIcon", kTrayNames[static_cast<int>(appearance.tray)]);
     WriteSectionString(path, kAppearanceSection, L"TrayBalanced",
                        kBalancedIconNames[static_cast<int>(appearance.balancedIcon)]);
+    WriteSectionString(path, kAppearanceSection, L"PanelIconLikeTray", appearance.panelIconLikeTray ? L"1" : L"0");
+    WriteSectionString(path, kAppearanceSection, L"PanelBalanced",
+                       kBalancedIconNames[static_cast<int>(appearance.panelBalancedIcon)]);
+    WriteSectionString(path, kAppearanceSection, L"PanelBattery", appearance.panelBatteryAndroid ? L"android" : L"theme");
     WriteSectionString(path, kAppearanceSection, L"Battery", kBatteryTintNames[static_cast<int>(appearance.battery)]);
     WriteSectionString(path, kAppearanceSection, L"TrayBattery",
                        kBatteryTintNames[static_cast<int>(appearance.trayBattery)]);

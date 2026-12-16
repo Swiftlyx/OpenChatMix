@@ -85,7 +85,7 @@ public:
     // Height of the text wrapped at width.
     float MeasureHeight(std::wstring_view text, TextStyle style, float width);
     void Glyph(wchar_t glyph, D2D1_POINT_2F center, float size, D2D1_COLOR_F color);
-    void Bitmap(ID2D1Bitmap* bitmap, const D2D1_RECT_F& rect);
+    void Bitmap(ID2D1Bitmap* bitmap, const D2D1_RECT_F& rect, float opacity = 1.0f);
     Microsoft::WRL::ComPtr<ID2D1Bitmap> BitmapFromIcon(HICON icon);
 
     void PushClip(const D2D1_RECT_F& rect);
@@ -93,6 +93,13 @@ public:
     // Clips to a rounded rectangle; not nestable.
     void PushRoundClip(const D2D1_RECT_F& rect, float radius);
     void PopRoundClip();
+    // An outline in SVG path syntax with absolute M, L, C and Z commands, scaled by scale and moved to origin, filled
+    // by the nonzero rule; null when the path has anything else.
+    Microsoft::WRL::ComPtr<ID2D1PathGeometry> PathFromSvg(std::string_view path, D2D1_POINT_2F origin, float scale);
+    void FillGeometry(ID2D1Geometry* geometry, D2D1_COLOR_F color);
+    // Leaves out the shape, grown by margin on every side, from what is drawn until PopCutout; not nestable.
+    void PushCutout(ID2D1Geometry* shape, float margin);
+    void PopCutout();
 
 private:
     IDWriteTextFormat* Format(TextStyle style, TextAlign align, bool wrap);
@@ -111,6 +118,7 @@ private:
     Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> dcTarget_;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;
     Microsoft::WRL::ComPtr<ID2D1Layer> clipLayer_;
+    Microsoft::WRL::ComPtr<ID2D1Layer> cutoutLayer_;
     Microsoft::WRL::ComPtr<ID2D1StrokeStyle> roundStroke_;
     std::array<Microsoft::WRL::ComPtr<IDWriteTextFormat>, static_cast<size_t>(TextStyle::Count)> formats_;
     std::map<int, Microsoft::WRL::ComPtr<IDWriteTextFormat>> glyphFormats_;

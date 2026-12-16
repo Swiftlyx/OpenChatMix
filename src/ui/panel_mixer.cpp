@@ -1,11 +1,14 @@
 // Mixer page, groups and adding apps.
 
 #include <algorithm>
+#include <cmath>
 #include <cwctype>
 #include <string>
 #include <vector>
 
 #include "../app.h"
+#include "../icon.h"
+#include "battery_glyphs.h"
 #include "panel.h"
 #include "panel_internal.h"
 #include "widgets.h"
@@ -152,31 +155,25 @@ std::wstring Panel::HotkeyHint() const {
 float Panel::DrawMixerHeader() {
     const Palette& p = P();
 
-    // App mark: two pills mirroring the current Game and Chat levels.
-    const float gameLevel = Animate(AnimKey(kIdMark, 0), gameMuted_ ? 0.0f : levels_.game / 100.0f,
-                                    design::kSpringSlowSpatial);
-    const float chatLevel = Animate(AnimKey(kIdMark, 1), chatMuted_ ? 0.0f : levels_.chat / 100.0f,
-                                     design::kSpringSlowSpatial);
-    auto pill = [&](float x, float level, D2D1_COLOR_F color) {
-        const float height = 8.0f + 20.0f * std::max(0.0f, level);
-        canvas_.FillRound({x, 42.0f - height, x + 8.0f, 42.0f}, 4.0f, color);
-    };
-    pill(kInset - 6.0f, gameLevel, p.primary);
-    pill(kInset + 6.0f, chatLevel, p.tertiary);
+    const float inMark = DrawHeaderMark({kInset + 4.0f, 28.0f});
     const float textLeft = kInset + 24.0f;
     const float textRight = kWidth - kGutter - design::kIconButtonSize;
     canvas_.Text(kAppName, {textLeft, 9.0f, textRight, 29.0f}, TextStyle::TitleMedium, p.onSurface);
     constexpr float kBatteryIconWidth = 14.0f;
     const bool companion = !companion_.name.empty();
-    // A single wireless headset's battery follows the app's name: the icon as in the tray, then the percent.
-    if (!companion && headset_.battery >= 0 && !headset_.headsetOff) {
+    // A single wireless headset's battery follows the app's name: the icon as in the tray, then the percent. It
+    // gives way while the mark shows the charge itself.
+    if (!companion && headset_.battery >= 0 && !headset_.headsetOff && inMark < 1.0f) {
         const float iconLeft =
             textLeft + std::ceil(canvas_.Measure(kAppName, TextStyle::TitleMedium)) + design::kSpace3;
         const float charge = headset_.battery / 100.0f;
-        DrawBatteryIcon(canvas_, p, {iconLeft + kBatteryIconWidth / 2.0f, 19.0f}, 7.5f, charge, headset_.charging,
-                        BatteryTintColor(settings_.appearance.battery, charge));
+        const float opacity = 1.0f - inMark;
+        Palette faded = p;
+        faded.surface = Alpha(p.surface, opacity);
+        DrawBatteryIcon(canvas_, faded, {iconLeft + kBatteryIconWidth / 2.0f, 19.0f}, 7.5f, charge, headset_.charging,
+                        Alpha(BatteryTintColor(settings_.appearance.battery, charge), opacity));
         canvas_.Text(Percent(headset_.battery), {iconLeft + kBatteryIconWidth + design::kSpace1, 10.0f, textRight, 28.0f},
-                     TextStyle::BodySmall, p.onSurfaceVariant);
+                     TextStyle::BodySmall, Alpha(p.onSurfaceVariant, opacity));
     }
     // A status line: the dot, the name, how the device is connected as an outlined chip, its battery when two
     // devices show, then what the dial does. When it does not fit, what the dial does gives way first, then the name
@@ -233,6 +230,173 @@ float Panel::DrawMixerHeader() {
     }
     DrawPinButton();
     return companion ? kLineHeight : 0.0f;
+}
+
+float Panel::DrawHeaderMark(D2D1_POINT_2F center) {
+    constexpr float kMarkSize = 28.0f;  // Side of the icon's square in DIP; spans both header lines.
+    const Palette& p = P();
+    const AppearanceSettings& appearance = settings_.appearance;
+    const float game = Animate(AnimKey(kIdMark, 0), gameMuted_ ? 0.0f : levels_.game / 100.0f,
+                               design::kSpringSlowSpatial);
+    const float chat = Animate(AnimKey(kIdMark, 1), chatMuted_ ? 0.0f : levels_.chat / 100.0f,
+                               design::kSpringSlowSpatial);
+    // The mark follows the same rules as the tray's: only at the even balance with neither side muted, and the
+    // battery only while the headset reports one.
+    const int battery = headset_.headsetOff ? -1 : headset_.battery;
+    const bool balanced = BalanceFromLevels(levels_) == 0 && !gameMuted_ && !chatMuted_;
+    BalancedIcon wanted = !balanced                       ? BalancedIcon::Bars
+                          : appearance.panelIconLikeTray ? appearance.balancedIcon
+                                                         : appearance.panelBalancedIcon;
+    if (wanted == BalancedIcon::Battery && battery < 0) {
+        wanted = BalancedIcon::Bars;
+    }
+    const uint64_t morphKey = AnimKey(kIdMark, 2);
+    if (wanted != BalancedIcon::Bars && (headerMark_ == wanted || AnimatedValue(morphKey, 0.0f) < 0.02f)) {
+        headerMark_ = wanted;
+    }
+    const float morph = Animate(morphKey, wanted != BalancedIcon::Bars && headerMark_ == wanted ? 1.0f : 0.0f,
+                                design::kSpringSlowSpatial);
+
+    // Past the middle of the morph the battery mark gives way to the full battery icon, which shows the charge.
+    float shown = 0.0f;
+    if (headerMark_ == BalancedIcon::Battery && battery >= 0) {
+        const float u = std::clamp((morph - kBatteryMarkDetailFrom) / (1.0f - kBatteryMarkDetailFrom), 0.0f, 1.0f);
+        shown = u * u * (3.0f - 2.0f * u);
+    }
+    if (shown < 1.0f) {
+        // Whole pixels at a whole-pixel position, so the image is drawn 1:1 without blur.
+        const float scale = dpi_ / 96.0f;
+        const int size = std::max(8, static_cast<int>(std::lround(kMarkSize * scale)));
+        const float left = std::round(center.x * scale - size / 2.0f) / scale;
+        const float top = std::round(center.y * scale - size / 2.0f) / scale;
+        const float charge = std::max(0, battery) / 100.0f;
+        auto rgb = [](D2D1_COLOR_F color) {
+            auto channel = [](float v) { return static_cast<uint32_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); };
+            return (channel(color.r) << 16) | (channel(color.g) << 8) | channel(color.b);
+        };
+        HeaderMarkImage image;
+        image.size = size;
+        image.game = game * 100.0f;
+        image.chat = chat * 100.0f;
+        image.mark = headerMark_;
+        image.morph = morph;
+        image.charge = charge;
+        image.charging = headset_.charging;
+        image.colors[0] = rgb(p.primary);
+        image.colors[1] = rgb(p.tertiary);
+        image.colors[2] = rgb(BatteryTintColor(appearance.battery, charge));
+        if (!headerMarkBitmap_ || !(image == headerMarkImage_)) {
+            headerMarkBitmap_.Reset();
+            const LevelIconColors colors{image.colors[0], image.colors[1], image.colors[2]};
+            if (HICON icon = CreateLevelIcon(size, image.game, image.chat, colors, image.mark, image.morph,
+                                             BatteryMark{image.charge, image.charging})) {
+                headerMarkBitmap_ = canvas_.BitmapFromIcon(icon);
+                DestroyIcon(icon);
+            }
+            headerMarkImage_ = image;
+        }
+        if (headerMarkBitmap_) {
+            canvas_.Bitmap(headerMarkBitmap_.Get(), {left, top, left + size / scale, top + size / scale}, 1.0f - shown);
+        }
+    }
+    if (shown > 0.0f) {
+        DrawHeaderBattery(center, battery, headset_.charging, shown);
+    }
+    return shown;
+}
+
+void Panel::DrawHeaderBattery(D2D1_POINT_2F center, int level, bool charging, float opacity) {
+    // The Android 16 status bar battery in units of kUnit DIPs: a 24 x 13 body with corners of 4, and the 1.5 x 6
+    // terminal 1 apart from it. The digits are Android's own outlines, centered on the body. While charging the
+    // bolt takes the terminal's place, a fifth of it over the body, which is cut 1 unit around it.
+    constexpr float kUnit = 15.0f / 13.0f;  // The body is 15 DIPs tall.
+    constexpr float kBodyWidth = 24.0f;
+    constexpr float kBodyHeight = 13.0f;
+    constexpr float kRadius = 4.0f;
+    constexpr float kCapGap = 1.0f;
+    constexpr float kCapWidth = 1.5f;
+    constexpr float kCapHeight = 6.0f;
+    constexpr float kBoltOverlap = 0.2f;  // Share of the bolt's width over the body.
+    constexpr float kBoltMargin = 1.0f;
+    constexpr int kCritical = 20;  // Percent at or below which the fill turns red.
+    // The terminal ends where the battery mark's does in the mark's square, so the battery grows toward the page edge.
+    constexpr float kRightFromCenter = 13.0f;
+    const Palette& p = P();
+    const float scale = dpi_ / 96.0f;
+    const float left =
+        std::round((center.x + kRightFromCenter - (kBodyWidth + kCapGap + kCapWidth) * kUnit) * scale) / scale;
+    const float top = std::round((center.y - kBodyHeight * kUnit / 2.0f) * scale) / scale;
+    const D2D1_RECT_F body{left, top, left + kBodyWidth * kUnit, top + kBodyHeight * kUnit};
+    const float middle = (body.top + body.bottom) / 2.0f;
+    const bool full = level >= 100;
+    const bool critical = level <= kCritical;
+
+    // Android's colors: white on dark (black on light), green while charging, red when low, with dark digits except
+    // on the black fill. The theme's: the battery color, the theme's green and red, digits by the fill's lightness.
+    constexpr D2D1_COLOR_F kBlack{0.0f, 0.0f, 0.0f, 1.0f};
+    constexpr D2D1_COLOR_F kWhite{1.0f, 1.0f, 1.0f, 1.0f};
+    constexpr D2D1_COLOR_F kAndroidGreen{0x18 / 255.0f, 0xCC / 255.0f, 0x47 / 255.0f, 1.0f};
+    constexpr D2D1_COLOR_F kAndroidRed{0xFF / 255.0f, 0x0E / 255.0f, 0x01 / 255.0f, 1.0f};
+    const float charge = std::clamp(level, 0, 100) / 100.0f;
+    const bool android = settings_.appearance.panelBatteryAndroid;
+    D2D1_COLOR_F fill{};
+    bool darkDigits = true;
+    if (android) {
+        fill = charging ? kAndroidGreen : critical ? kAndroidRed : p.dark ? kWhite : kBlack;
+        darkDigits = p.dark || charging || critical;
+    } else {
+        fill = charging   ? BatteryColor(1.0f, p.dark)
+               : critical ? BatteryColor(0.0f, p.dark)
+                          : BatteryTintColor(settings_.appearance.battery, charge);
+        darkDigits = 0.2126f * fill.r + 0.7152f * fill.g + 0.0722f * fill.b > 0.4f;
+    }
+    const D2D1_COLOR_F digits = darkDigits ? Alpha(kBlack, 0.75f) : Alpha(kWhite, 0.9f);
+    const D2D1_COLOR_F empty =
+        p.dark ? Alpha(kWhite, darkDigits ? 0.55f : 0.3f) : Alpha(kBlack, darkDigits ? 0.2f : 0.55f);
+    const D2D1_COLOR_F boltColor = android ? (p.dark ? kWhite : kBlack) : p.onSurface;
+    // A full battery is filled up to its terminal.
+    const D2D1_COLOR_F frame = full ? fill : empty;
+
+    Microsoft::WRL::ComPtr<ID2D1PathGeometry> bolt;
+    if (charging) {
+        bolt = canvas_.PathFromSvg(kBatteryBolt.path,
+                                   {body.right - kBoltOverlap * kBatteryBolt.width * kUnit,
+                                    middle - kBatteryBolt.height * kUnit / 2.0f},
+                                   kUnit);
+        if (bolt) {
+            canvas_.PushCutout(bolt.Get(), kBoltMargin * kUnit);
+        }
+    }
+    canvas_.FillRound(body, kRadius * kUnit, Alpha(frame, opacity));
+    if (!full && level > 0) {
+        // The charge ends straight, on a whole unit.
+        canvas_.PushClip({body.left, body.top, body.left + std::ceil(charge * kBodyWidth) * kUnit, body.bottom});
+        canvas_.FillRound(body, kRadius * kUnit, Alpha(fill, opacity));
+        canvas_.PopClip();
+    }
+    // The digits side by side, each centered on the body's height; they are cut around the bolt too.
+    const std::wstring number = std::to_wstring(std::clamp(level, 0, 100));
+    float width = -kBatteryGlyphGap;
+    for (const wchar_t digit : number) {
+        width += kBatteryDigits[digit - L'0'].width + kBatteryGlyphGap;
+    }
+    float x = body.left + (kBodyWidth - width) / 2.0f * kUnit;
+    for (const wchar_t digit : number) {
+        const BatteryGlyph& glyph = kBatteryDigits[digit - L'0'];
+        if (Microsoft::WRL::ComPtr<ID2D1PathGeometry> outline =
+                canvas_.PathFromSvg(glyph.path, {x, body.top + (kBodyHeight - glyph.height) / 2.0f * kUnit}, kUnit)) {
+            canvas_.FillGeometry(outline.Get(), Alpha(digits, opacity));
+        }
+        x += (glyph.width + kBatteryGlyphGap) * kUnit;
+    }
+    if (bolt) {
+        canvas_.PopCutout();
+        canvas_.FillGeometry(bolt.Get(), Alpha(boltColor, opacity));
+    } else if (!charging) {
+        const D2D1_RECT_F cap{body.right + kCapGap * kUnit, middle - kCapHeight * kUnit / 2.0f,
+                              body.right + (kCapGap + kCapWidth) * kUnit, middle + kCapHeight * kUnit / 2.0f};
+        canvas_.FillRound(cap, kCapWidth * kUnit / 2.0f, Alpha(frame, opacity));
+    }
 }
 
 void Panel::DrawMixer() {

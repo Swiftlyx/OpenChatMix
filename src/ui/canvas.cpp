@@ -1,6 +1,7 @@
 #include "canvas.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -162,6 +163,7 @@ bool Canvas::BindDC(HDC dc, const RECT& rect) {
 
 void Canvas::Detach() {
     clipLayer_.Reset();
+    cutoutLayer_.Reset();
     brush_.Reset();
     target_.Reset();
     hwndTarget_.Reset();
@@ -408,8 +410,8 @@ void Canvas::Glyph(wchar_t glyph, D2D1_POINT_2F center, float size, D2D1_COLOR_F
     target_->DrawText(&glyph, 1, format, rect, brush_.Get());
 }
 
-void Canvas::Bitmap(ID2D1Bitmap* bitmap, const D2D1_RECT_F& rect) {
-    target_->DrawBitmap(bitmap, rect, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+void Canvas::Bitmap(ID2D1Bitmap* bitmap, const D2D1_RECT_F& rect, float opacity) {
+    target_->DrawBitmap(bitmap, rect, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
 }
 
 ComPtr<ID2D1Bitmap> Canvas::BitmapFromIcon(HICON icon) {
@@ -444,6 +446,119 @@ void Canvas::PushRoundClip(const D2D1_RECT_F& rect, float radius) {
 }
 
 void Canvas::PopRoundClip() {
+    target_->PopLayer();
+}
+
+ComPtr<ID2D1PathGeometry> Canvas::PathFromSvg(std::string_view path, D2D1_POINT_2F origin, float scale) {
+    ComPtr<ID2D1PathGeometry> geometry;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (FAILED(d2d_->CreatePathGeometry(&geometry)) || FAILED(geometry->Open(&sink))) {
+        return nullptr;
+    }
+    sink->SetFillMode(D2D1_FILL_MODE_WINDING);
+    size_t at = 0;
+    bool ok = true;
+    auto skipSeparators = [&] {
+        while (at < path.size() && (path[at] == ' ' || path[at] == ',')) {
+            ++at;
+        }
+    };
+    auto number = [&] {
+        skipSeparators();
+        float value = 0.0f;
+        const auto [end, error] = std::from_chars(path.data() + at, path.data() + path.size(), value);
+        ok = ok && error == std::errc{};
+        at = static_cast<size_t>(end - path.data());
+        return value;
+    };
+    auto point = [&] {
+        const float x = number();
+        const float y = number();
+        return D2D1::Point2F(origin.x + x * scale, origin.y + y * scale);
+    };
+    bool open = false;
+    char command = 0;
+    for (skipSeparators(); ok && at < path.size(); skipSeparators()) {
+        const char c = path[at];
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+            command = c;
+            ++at;
+            if (command == 'Z' && open) {
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                open = false;
+            }
+            continue;
+        }
+        // Coordinates without a letter repeat the last command; after M they draw lines.
+        switch (command) {
+        case 'M':
+            if (open) {
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            }
+            sink->BeginFigure(point(), D2D1_FIGURE_BEGIN_FILLED);
+            open = true;
+            command = 'L';
+            break;
+        case 'L':
+            sink->AddLine(point());
+            break;
+        case 'C': {
+            const D2D1_POINT_2F first = point();
+            const D2D1_POINT_2F second = point();
+            const D2D1_POINT_2F end = point();
+            sink->AddBezier(D2D1::BezierSegment(first, second, end));
+            break;
+        }
+        default:
+            ok = false;
+            break;
+        }
+    }
+    if (open) {
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+    }
+    return SUCCEEDED(sink->Close()) && ok ? geometry : nullptr;
+}
+
+void Canvas::FillGeometry(ID2D1Geometry* geometry, D2D1_COLOR_F color) {
+    brush_->SetColor(color);
+    target_->FillGeometry(geometry, brush_.Get());
+}
+
+void Canvas::PushCutout(ID2D1Geometry* shape, float margin) {
+    constexpr float kTolerance = 0.05f;  // DIPs; finer than the default for shapes a few DIPs tall.
+    if (!roundStroke_) {
+        d2d_->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
+                                                            D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND),
+                                nullptr, 0, &roundStroke_);
+    }
+    // The outline stroked 2 * margin wide covers margin on each side of it; with the shape that is the grown shape,
+    // and the mask is everything else.
+    ComPtr<ID2D1PathGeometry> outline;
+    ComPtr<ID2D1PathGeometry> grown;
+    ComPtr<ID2D1PathGeometry> mask;
+    ComPtr<ID2D1RectangleGeometry> everything;
+    ComPtr<ID2D1GeometrySink> sink;
+    const bool built =
+        shape && SUCCEEDED(d2d_->CreatePathGeometry(&outline)) && SUCCEEDED(outline->Open(&sink)) &&
+        SUCCEEDED(shape->Widen(2.0f * margin, roundStroke_.Get(), nullptr, kTolerance, sink.Get())) &&
+        SUCCEEDED(sink->Close()) && SUCCEEDED(d2d_->CreatePathGeometry(&grown)) &&
+        SUCCEEDED(grown->Open(&sink)) &&
+        SUCCEEDED(shape->CombineWithGeometry(outline.Get(), D2D1_COMBINE_MODE_UNION, nullptr, kTolerance, sink.Get())) &&
+        SUCCEEDED(sink->Close()) &&
+        SUCCEEDED(d2d_->CreateRectangleGeometry(D2D1::RectF(-1.0e5f, -1.0e5f, 1.0e5f, 1.0e5f), &everything)) &&
+        SUCCEEDED(d2d_->CreatePathGeometry(&mask)) && SUCCEEDED(mask->Open(&sink)) &&
+        SUCCEEDED(everything->CombineWithGeometry(grown.Get(), D2D1_COMBINE_MODE_EXCLUDE, nullptr, kTolerance,
+                                                  sink.Get())) &&
+        SUCCEEDED(sink->Close());
+    if (!cutoutLayer_) {
+        target_->CreateLayer(&cutoutLayer_);
+    }
+    // Without the mask nothing is left out, but the layer is still pushed so PopCutout stays paired.
+    target_->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), built ? mask.Get() : nullptr), cutoutLayer_.Get());
+}
+
+void Canvas::PopCutout() {
     target_->PopLayer();
 }
 

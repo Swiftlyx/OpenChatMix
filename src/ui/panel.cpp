@@ -404,6 +404,7 @@ LRESULT Panel::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lP
         lastFrame_.QuadPart = 0;
         canvas_.Detach();
         icons_.clear();
+        headerMarkBitmap_.Reset();
         hits_.clear();
         return 0;
     case WM_NCDESTROY:
@@ -502,6 +503,7 @@ void Panel::Render() {
     if (canvas_.End() == D2DERR_RECREATE_TARGET) {
         canvas_.Detach();
         icons_.clear();
+        headerMarkBitmap_.Reset();
         animating_ = true;
     }
 

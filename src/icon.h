@@ -19,6 +19,9 @@ struct BatteryMark {
     bool charging = false;
 };
 
+// Share of the morph after which the battery mark's terminal, charge and bolt start to appear.
+inline constexpr float kBatteryMarkDetailFrom = 0.50f;
+
 // Renders the Game and Chat levels (percent, fractions allowed while they animate) as two rounded,
 // anti-aliased bars that shrink with their level. morph turns the bars (0) into the balanced mark (1)
 // shape by shape: the bars turn into the equals sign, widen into the square, bend into the two

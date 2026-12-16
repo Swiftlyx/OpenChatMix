@@ -237,7 +237,9 @@ native settings, so GG and Sonar can stay closed:
   as two bars that shrink with their level; it can be colored or monochrome, and at the even balance
   the bars can morph into a square, a ring, an equals sign or, with a wireless headset, its battery
   lying on its side as in [Material 3 Expressive](https://m3.material.io/), in the theme's color or from green to red by its
-  charge, and back.
+  charge, and back. The icon at the top of the panel does the same, with the tray icon's mark or one of its own;
+  there the battery shows its charge as digits inside, the way [Android](https://source.android.com/) 16 draws it, in
+  Android's colors (green while charging, red when low) or the theme's.
 - **Material 3 at the tray icon too**: hovering it shows a card with the device, its battery and the
   balance, and right-clicking opens a Material 3 menu that works with the keyboard as well. Icon
   buttons in the panel explain themselves in tooltips.

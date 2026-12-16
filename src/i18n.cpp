@@ -623,6 +623,12 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"Each press moves the volume by 5%. Media and Aux show up while their group is on.",  // VolumeHotkeysHint
     L"Microphone louder",  // MicLouder
     L"Microphone quieter",  // MicQuieter
+    L"Panel icon",  // PanelIcon
+    L"Same as the tray icon",  // PanelIconLikeTray
+    L"At the even balance the icon at the top of the panel takes the tray icon's mark. Turn this off to pick another.",  // PanelIconLikeTrayHint
+    L"Android",  // BatteryAndroid
+    L"As in Android: green while charging, red at 20% or less.",  // PanelBatteryAndroidHint
+    L"In the battery color chosen above, with the theme's softer green while charging and red at 20% or less.",  // PanelBatteryThemeHint
 };
 
 constexpr std::array<const wchar_t*, kCount> kUkrainian = {
@@ -1240,6 +1246,12 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Кожне натискання змінює гучність на 5%. Медіа й Aux з'являються, поки їхню групу ввімкнено.",
     L"Мікрофон: гучніше",
     L"Мікрофон: тихіше",
+    L"Значок у панелі",
+    L"Такий самий, як у треї",
+    L"При рівному балансі значок угорі панелі стає тим самим знаком, що й у треї. Вимкніть, щоб обрати інший.",
+    L"Android",
+    L"Як в Android: зелена під час заряджання, червона при 20% і менше.",
+    L"Колір батареї, обраний вище, а під час заряджання й при 20% і менше — м'якші зелений і червоний з теми.",
 };
 
 constexpr std::array<const wchar_t*, kCount> kTurkish = {
@@ -1857,6 +1869,12 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Her basış ses düzeyini %5 değiştirir. Medya ve Aux, grupları açıkken görünür.",
     L"Mikrofon sesini artır",
     L"Mikrofon sesini azalt",
+    L"Panel simgesi",
+    L"Tepsi simgesiyle aynı",
+    L"Denge eşitken panelin üstündeki simge, tepsi simgesiyle aynı işarete dönüşür. Başka birini seçmek için bunu kapatın.",
+    L"Android",
+    L"Android'deki gibi: şarj olurken yeşil, %20 ve altında kırmızı.",
+    L"Yukarıda seçilen pil renginde; şarj olurken temanın daha yumuşak yeşili, %20 ve altında kırmızısı.",
 };
 
 constexpr std::array<const wchar_t*, kCount> kGerman = {
@@ -2474,6 +2492,12 @@ constexpr std::array<const wchar_t*, kCount> kGerman = {
     L"Jeder Druck ändert die Lautstärke um 5%. Medien und Aux erscheinen, solange ihre Gruppe eingeschaltet ist.",
     L"Mikrofon lauter",
     L"Mikrofon leiser",
+    L"Symbol im Panel",
+    L"Wie das Infobereichssymbol",
+    L"Bei Mittelstellung wird das Symbol oben im Panel zum selben Zeichen wie das Infobereichssymbol. Schalte das aus, um ein anderes zu wählen.",
+    L"Android",
+    L"Wie bei Android: grün beim Laden, rot bei 20% oder weniger.",
+    L"In der oben gewählten Akkufarbe, mit dem sanfteren Grün des Designs beim Laden und Rot bei 20% oder weniger.",
 };
 
 constexpr bool IsComplete(const std::array<const wchar_t*, kCount>& table) {

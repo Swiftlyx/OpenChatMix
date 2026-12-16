@@ -622,6 +622,12 @@ enum class Text {
     VolumeHotkeysHint,
     MicLouder,
     MicQuieter,
+    PanelIcon,
+    PanelIconLikeTray,
+    PanelIconLikeTrayHint,
+    BatteryAndroid,
+    PanelBatteryAndroidHint,
+    PanelBatteryThemeHint,
     Count,
 };
 

@@ -642,6 +642,10 @@ private:
     D2D1_COLOR_F BatteryTintColor(BatteryTint tint, float charge) const;
     // A choice between the theme's color and the charge for a battery; edit sets it.
     CardRow BatteryTintItem(uint32_t id, BatteryTint tint, std::function<void(Settings&, BatteryTint)> edit);
+    // The marks the bars can turn into at the even balance, as segments; the battery one shows only when battery
+    // is set. edit sets the choice.
+    CardRow BalancedIconItem(uint32_t id, BalancedIcon icon, bool battery,
+                             std::function<void(Settings&, BalancedIcon)> edit);
     void DrawColorPicker();
     // Applies a color from the picker to the accent, the Chat color or the headset light zone it edits.
     void SetPickedColor(uint32_t rgb);
@@ -681,6 +685,13 @@ private:
     // The Mixer tab's header: the app's name and the status line, or two status lines with a second pair of
     // headphones; returns how much taller than kHeaderHeight it is.
     float DrawMixerHeader();
+    // The app mark beside the name in that header, centered at center: the Game and Chat levels as bars that turn
+    // into the balanced mark, rendered by the tray icon's own code so both look and move alike. The battery mark
+    // gives way to DrawHeaderBattery as it forms; returns how far that has faded in, 0..1.
+    float DrawHeaderMark(D2D1_POINT_2F center);
+    // The battery as the Android 16 status bar draws it (Material 3 Expressive), with the level as digits inside and
+    // the bolt in place of the terminal while charging, centered at center.
+    void DrawHeaderBattery(D2D1_POINT_2F center, int level, bool charging, float opacity);
     bool MicSlot() const { return pickSlot_ == RoutingSlot::MicInput || pickSlot_ == RoutingSlot::MicOutput; }
     GameProfile* EditedProfile();
     // Opens the profile of exe for editing, on the settings of the device in use when it has its own.
@@ -890,6 +901,24 @@ private:
     LARGE_INTEGER frequency_{};
 
     std::unordered_map<std::wstring, Microsoft::WRL::ComPtr<ID2D1Bitmap>> icons_;
+
+    // What the header mark's image shows; the image is rendered again only when this changes.
+    struct HeaderMarkImage {
+        int size = 0;  // Pixels.
+        float game = 0.0f;
+        float chat = 0.0f;
+        BalancedIcon mark = BalancedIcon::Bars;
+        float morph = 0.0f;
+        float charge = 0.0f;
+        bool charging = false;
+        uint32_t colors[3] = {};  // Game, Chat and the battery, 0xRRGGBB.
+
+        bool operator==(const HeaderMarkImage&) const = default;
+    };
+    HeaderMarkImage headerMarkImage_;
+    Microsoft::WRL::ComPtr<ID2D1Bitmap> headerMarkBitmap_;
+    // The mark the header bars turn into, kept while they turn back so a new mark is reached through the bars.
+    BalancedIcon headerMark_ = BalancedIcon::Bars;
 };
 
 }  // namespace ui

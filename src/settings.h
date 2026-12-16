@@ -92,6 +92,11 @@ struct AppearanceSettings {
     bool reduceMotion = false;
     TrayStyle tray = TrayStyle::Color;
     BalancedIcon balancedIcon = BalancedIcon::Bars;
+    // The icon at the top of the panel takes the tray icon's balanced mark, or panelBalancedIcon when off.
+    bool panelIconLikeTray = true;
+    BalancedIcon panelBalancedIcon = BalancedIcon::Bars;
+    // The panel's battery mark in Android's colors; otherwise in the battery color and the theme's green and red.
+    bool panelBatteryAndroid = true;
     BatteryTint battery = BatteryTint::Theme;      // The battery beside the headset's name.
     BatteryTint trayBattery = BatteryTint::Theme;  // The battery mark of the tray icon.
 

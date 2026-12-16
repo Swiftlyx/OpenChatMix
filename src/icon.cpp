@@ -33,7 +33,7 @@ constexpr float kCapTop = 0.38f;
 constexpr float kCapBottom = 0.62f;
 constexpr float kEmptyOpacity = 0.40f;    // ...and the empty part in the same color, faded.
 constexpr float kBatteryCloseAt = 0.45f;  // Share of the morph after which the halves of the body touch,
-constexpr float kDetailFrom = 0.50f;      // ...and the terminal, the charge and the bolt appear.
+constexpr float kDetailFrom = kBatteryMarkDetailFrom;  // ...and the terminal, the charge and the bolt appear.
 // Lightning bolt while charging, as fractions of the body.
 constexpr float kBolt[][2] = {{0.57f, 0.06f}, {0.35f, 0.56f}, {0.49f, 0.56f}, {0.43f, 0.94f},
                               {0.67f, 0.42f}, {0.53f, 0.42f}};

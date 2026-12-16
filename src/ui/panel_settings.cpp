@@ -397,38 +397,14 @@ void Panel::DrawAppearance() {
     y = PageHint(T(Text::ColorsHint), y + design::kSpace2) + design::kSectionGap - design::kPageHintGap;
 
     y = SectionTitle(T(Text::TrayIcon), y);
-    // Each choice of the balanced mark shows the mark itself, in the Game and Chat colors.
-    CardRow balanced{design::kChoiceRowHeight, [this, &p, &appearance, batteryHeadset](float top) {
-        canvas_.Text(T(Text::TrayBalancedIcon), {kInset, top + design::kHintBottomGap, kWidth - kInset, top + 34.0f},
-                     TextStyle::BodyLarge, p.onSurface);
-        // The battery is offered only with a headset that reports one, or while it is the choice.
-        const bool battery = batteryHeadset || appearance.balancedIcon == BalancedIcon::Battery;
-        const wchar_t* marks[] = {L"", L"", L"", L"", L""};
-        const int markCount = static_cast<int>(std::size(marks)) - (battery ? 0 : 1);
-        const float bottom = top + design::kChoiceRowHeight - design::kHintBottomGap;
-        const D2D1_RECT_F choices{kInset, bottom - design::kControlHeight, kWidth - kInset, bottom};
-        DrawSegmented(choices, kIdTrayBalanced, std::span(marks, markCount), static_cast<int>(appearance.balancedIcon),
-                      p.secondaryContainer, p.onSecondaryContainer, [this](int index) {
-                          Edit([index](Settings& s) { s.appearance.balancedIcon = static_cast<BalancedIcon>(index); });
-                      });
-        // The marks have no labels; their names show as tooltips.
-        constexpr Text kMarkNames[] = {Text::TipMarkBars, Text::TipMarkSquare, Text::TipMarkRing, Text::TipMarkEquals,
-                                       Text::TipMarkBattery};
-        for (int index = 0; index < markCount; ++index) {
-            Tooltip(PartId(kIdTrayBalanced, static_cast<uint32_t>(index) + 1), T(kMarkNames[index]));
-        }
-        const float width = (choices.right - choices.left - (markCount - 1) * design::kButtonGroupGap) / markCount;
-        for (int index = 0; index < markCount; ++index) {
-            const D2D1_POINT_2F c{choices.left + index * (width + design::kButtonGroupGap) + width / 2.0f,
-                                  (choices.top + choices.bottom) / 2.0f};
-            DrawBalancedIconPreview(static_cast<BalancedIcon>(index), c);
-        }
-    }};
+    // The battery mark is offered only with a headset that reports one, or while it is the choice.
     std::vector<CardRow> trayRows{
         ChoiceItem(kIdTray, T(Text::TrayIconColors), {T(Text::TrayColor), T(Text::TrayMono)},
                    static_cast<int>(appearance.tray),
                    [this](int index) { Edit([index](Settings& s) { s.appearance.tray = static_cast<TrayStyle>(index); }); }),
-        balanced,
+        BalancedIconItem(kIdTrayBalanced, appearance.balancedIcon,
+                         batteryHeadset || appearance.balancedIcon == BalancedIcon::Battery,
+                         [](Settings& s, BalancedIcon icon) { s.appearance.balancedIcon = icon; }),
     };
     if (appearance.balancedIcon == BalancedIcon::Battery) {
         trayRows.push_back(HintItem(T(Text::TrayBatteryHint)));
@@ -444,8 +420,61 @@ void Panel::DrawAppearance() {
         SwitchItem(kIdReduceMotion, T(Text::ReduceMotion), appearance.reduceMotion,
                    [this] { Edit([](Settings& s) { s.appearance.reduceMotion = !s.appearance.reduceMotion; }); },
                    T(Text::ReduceMotionHint)),
-    });
+    }) + design::kSectionGap;
+
+    // The icon at the top of the Mixer tab: the tray icon's mark, or one of its own.
+    y = SectionTitle(T(Text::PanelIcon), y);
+    std::vector<CardRow> panelRows{
+        SwitchItem(kIdPanelIconLikeTray, T(Text::PanelIconLikeTray), appearance.panelIconLikeTray,
+                   [this] { Edit([](Settings& s) { s.appearance.panelIconLikeTray = !s.appearance.panelIconLikeTray; }); },
+                   T(Text::PanelIconLikeTrayHint)),
+    };
+    if (!appearance.panelIconLikeTray) {
+        panelRows.push_back(BalancedIconItem(kIdPanelBalanced, appearance.panelBalancedIcon,
+                                             batteryHeadset || appearance.panelBalancedIcon == BalancedIcon::Battery,
+                                             [](Settings& s, BalancedIcon icon) { s.appearance.panelBalancedIcon = icon; }));
+    }
+    // The battery's colors matter only while the panel's mark is the battery.
+    const BalancedIcon panelMark = appearance.panelIconLikeTray ? appearance.balancedIcon : appearance.panelBalancedIcon;
+    if (panelMark == BalancedIcon::Battery) {
+        panelRows.push_back(ChoiceItem(
+            kIdPanelBatteryColors, T(Text::BatteryColor), {T(Text::BatteryAndroid), T(Text::BatteryByTheme)},
+            appearance.panelBatteryAndroid ? 0 : 1,
+            [this](int index) { Edit([index](Settings& s) { s.appearance.panelBatteryAndroid = index == 0; }); },
+            T(appearance.panelBatteryAndroid ? Text::PanelBatteryAndroidHint : Text::PanelBatteryThemeHint)));
+    }
+    y = DrawCard(y, panelRows);
     EndScroll(Page::Appearance, kHeaderHeight, y);
+}
+
+Panel::CardRow Panel::BalancedIconItem(uint32_t id, BalancedIcon icon, bool battery,
+                                       std::function<void(Settings&, BalancedIcon)> edit) {
+    // Each choice shows the mark itself, in the Game and Chat colors.
+    return {design::kChoiceRowHeight, [this, id, icon, battery, edit = std::move(edit)](float top) {
+        const Palette& p = P();
+        canvas_.Text(T(Text::TrayBalancedIcon), {kInset, top + design::kHintBottomGap, kWidth - kInset, top + 34.0f},
+                     TextStyle::BodyLarge, p.onSurface);
+        const wchar_t* marks[] = {L"", L"", L"", L"", L""};
+        const int markCount = static_cast<int>(std::size(marks)) - (battery ? 0 : 1);
+        const float bottom = top + design::kChoiceRowHeight - design::kHintBottomGap;
+        const D2D1_RECT_F choices{kInset, bottom - design::kControlHeight, kWidth - kInset, bottom};
+        DrawSegmented(choices, id, std::span(marks, markCount), static_cast<int>(icon), p.secondaryContainer,
+                      p.onSecondaryContainer, [this, edit](int index) {
+                          Edit([edit, index](Settings& s) { edit(s, static_cast<BalancedIcon>(index)); });
+                      });
+        // The marks have no labels; their names show as tooltips.
+        constexpr Text kMarkNames[] = {Text::TipMarkBars, Text::TipMarkSquare, Text::TipMarkRing, Text::TipMarkEquals,
+                                       Text::TipMarkBattery};
+        for (int index = 0; index < markCount; ++index) {
+            Tooltip(PartId(id, static_cast<uint32_t>(index) + 1), T(kMarkNames[index]));
+        }
+        const float width = (choices.right - choices.left - (markCount - 1) * design::kButtonGroupGap) / markCount;
+        for (int index = 0; index < markCount; ++index) {
+            const D2D1_POINT_2F c{choices.left + index * (width + design::kButtonGroupGap) + width / 2.0f,
+                                  (choices.top + choices.bottom) / 2.0f};
+            DrawBalancedIconPreview(static_cast<BalancedIcon>(index), c);
+        }
+    }};
 }
 
 void Panel::DrawBalancedIconPreview(BalancedIcon icon, D2D1_POINT_2F c) {
