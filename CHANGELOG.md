@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3.0 — 2026-12-17
+
+- The icon at the top of the panel follows the tray icon: its bars turn into the same mark at the even balance and
+  back. *Settings → Appearance → Panel icon* can give it a mark of its own instead.
+- With the battery as that mark, the panel shows the battery the way Android 16 draws it in the status bar: the
+  charge as digits inside, in Android's own digit outlines, green while charging, red at 20% or less, and the bolt
+  in place of the terminal. The battery beside the name gives way to it. Its colors can follow the theme instead.
+- Arctis Nova 3P Wireless: separate equalizers for 2.4 GHz and Bluetooth, the Extended Range mode, the microphone,
+  limiter and power settings read back from the headset, changes made in the Arctis Companion app, and the audio
+  source after a Quick-Switch. Its hardware microphone switch shows as muted or not on the *Headset* tab and the
+  tray card. By [@kasnder](https://github.com/kasnder) in [#28](https://github.com/Swiftlyx/OpenChatMix/pull/28) and
+  [#29](https://github.com/Swiftlyx/OpenChatMix/pull/29).
+- Arctis Pro Wireless, Arctis Pro + GameDAC and Arctis 5: while the sound plays on the headset, the *Mixer* card
+  says that its ChatMix dial sets the balance, in place of a slider that did nothing there. Asked about by
+  [@PhilHM07](https://github.com/PhilHM07) in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30).
+
 ## 3.2.1 — 2026-12-13
 
 - Right-to-left Windows, such as Hebrew or Arabic: the tray card shows above the tray icon instead of on the other
