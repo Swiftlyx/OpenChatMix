@@ -163,6 +163,19 @@ constexpr SettingSection kNova3WirelessSections[] = {
     {Power, kMinutePower},
 };
 
+// 2269: 35 00 enables Extended Range, 35 01 disables it. Changing mode
+// briefly restarts the link. Do not send 35 01 as part of a save on this model.
+constexpr SettingOption kNova3PMode[] = {{1, OptSpeed}, {0, OptRange}};
+constexpr SettingSpec kNova3PRadio[] = {
+    {0x35, WirelessMode, SettingKind::Choice, 0, 1, kNova3PMode},
+};
+constexpr SettingSection kNova3PSections[] = {
+    {Microphone, kNova3WirelessMicrophone},
+    {Sound, kNova5XSound},
+    {Power, kMinutePower},
+    {Wireless, kNova3PRadio},
+};
+
 // Arctis GameBuds and GameBuds X, as Linux-Arctis-Manager describes them: microphone 37 [1-10], sidetone 39 [0, 3,
 // 6 or 10 for off to high], noise control bd with the ANC level b8 [1-3] and the transparency level b9 [3, 6 or 10],
 // volume limiter 27, in-ear detection c5. The b0 status holds each bud's link at 3 and 4 (03 out of the case) and
@@ -336,6 +349,18 @@ const HeadsetFeatures kNova3Wireless{
     .batteryPollMs = kNoDialStatusPollMs,
     .experimental = true,
 };
+// The 3P reports the same ten filters for 2.4 GHz (33) and Bluetooth (34).
+// The companion app's Flat and AION reports match byte for byte after the command.
+// A 1 kHz cut written to each was read back separately with 20 and 22.
+const HeadsetFeatures kNova3PWireless = [] {
+    HeadsetFeatures features = kNova3Wireless;
+    features.sections = kNova3PSections;
+    features.bluetoothEqualizer = features.equalizer;
+    features.bluetoothEqualizer.bandsCommand = 0x34;
+    features.bluetoothEqualizer.peaksOnly = true;
+    return features;
+}();
+
 // The GameBuds' charging case, as Linux-Arctis-Manager describes it: b7 answered (and sent on its own) with the left
 // and right bud's battery, the case's, then their charging states (1 charging).
 constexpr uint8_t kCaseBatteryQuery = 0xB7;
@@ -770,6 +795,7 @@ std::optional<HeadsetUpdate> ParseStatusBattery(const DeviceModel& model, const 
         break;
     }
     case DeviceFamily::Nova5X:
+    case DeviceFamily::Nova3PWireless:
     case DeviceFamily::Nova3Wireless:
         level = data[3];
         update.headsetOff = data[1] == 0x02;
@@ -1143,6 +1169,7 @@ const HeadsetFeatures& FeaturesFor(DeviceFamily family) {
     case DeviceFamily::Nova7PGen2: return kNova7PGen2;
     case DeviceFamily::Nova3: return kNova3;
     case DeviceFamily::Nova3Wireless: return kNova3Wireless;
+    case DeviceFamily::Nova3PWireless: return kNova3PWireless;
     case DeviceFamily::Nova4: return kNova4;
     case DeviceFamily::GameBuds: return kGameBuds;
     case DeviceFamily::Arctis5: return kArctis5;
@@ -1184,6 +1211,25 @@ std::vector<HeadsetUpdate> ParseHeadsetReport(const DeviceModel& model, const ui
         }
         if (const auto battery = ParseStatusBattery(model, data, size)) {
             updates.push_back(*battery);
+        } else if (model.family == DeviceFamily::Nova3PWireless && size >= 2) {
+            // Quick-Switch is independent of the Bluetooth link in B0 byte 2.
+            if (data[0] == 0x20 && size >= 64) {
+                // Ten six-byte filters, then mic volume, sidetone and limiter.
+                updates.push_back({.kind = Kind::Setting, .command = 0x37, .value = data[61]});
+                updates.push_back({.kind = Kind::Setting, .command = 0x39, .value = data[62]});
+                updates.push_back({.kind = Kind::Setting, .command = 0x27, .value = data[63]});
+            } else if (data[0] == 0xA0) {
+                updates.push_back({.kind = Kind::Setting, .command = 0xA3, .value = data[1]});
+                if (size >= 8 && data[7] <= 1) {
+                    updates.push_back({.kind = Kind::Setting, .command = 0x35, .value = data[7]});
+                }
+            } else if (data[0] == 0xAA && data[1] <= 1) {
+                updates.push_back({.kind = Kind::Source, .value = data[1], .fromEvent = true});
+            } else if (data[0] == 0x39 || data[0] == 0xA3 || data[0] == 0x27 || data[0] == 0x35) {
+                // Changes from the mobile app use the same units as writes.
+                // ApplyUpdate validates the value against the setting.
+                updates.push_back({.kind = Kind::Setting, .command = data[0], .value = data[1], .fromEvent = true});
+            }
         }
         return updates;
     case DeviceProtocol::ArctisLegacy:
@@ -1404,7 +1450,13 @@ void ApplyUpdate(const HeadsetFeatures& features, HeadsetState& state, const Hea
         state.charging = update.charging;
         if (update.linkKnown) {
             state.headsetOff = update.headsetOff;
+            if (state.headsetOff) {
+                state.wirelessSource = WirelessSource::Unknown;
+            }
         }
+        break;
+    case Kind::Source:
+        state.wirelessSource = update.value ? WirelessSource::Bluetooth : WirelessSource::Dongle;
         break;
     case Kind::Link:
         state.headsetOff = update.headsetOff;

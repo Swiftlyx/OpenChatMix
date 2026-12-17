@@ -293,6 +293,13 @@ void ChatMixDevice::Start(Levels levels) {
         Sleep(kCommandGapMs);
         SendQuery(features.stateQuery);
     }
+    if (model_->family == DeviceFamily::Nova3PWireless) {
+        // Audio and power settings are separate from the dial status query.
+        Sleep(kCommandGapMs);
+        SendQuery(0x20);
+        Sleep(kCommandGapMs);
+        SendQuery(0xA0);
+    }
     // The battery of the dongles and the Arctis 9 comes with the status request sent above.
     const bool polledBattery = PollsStatus(*model_) && features.batteryQuery == PollRequest(*model_);
     if (!polledBattery) {
@@ -509,8 +516,17 @@ void ChatMixDevice::HandleReport(Channel& channel, DWORD size) {
                                  ? size >= 2 && data[0] == kNovaProEventReportId && data[1] == kNovaProLinkEvent
                                  : model_->protocol == DeviceProtocol::NovaStatus && size >= 1 &&
                                        data[0] == kNovaStatusLinkEvent;
-    if (features.batteryQuery && linkChanged) {
+    // Nova 3P reports cable changes immediately. Refresh the whole battery
+    // reading as for link changes, keeping B0 authoritative and polling as fallback.
+    const bool chargingChanged = model_->family == DeviceFamily::Nova3PWireless && size >= 2 && data[0] == 0xBB &&
+                                 (data[1] == 0x01 || data[1] == 0x03);
+    if (features.batteryQuery && (linkChanged || chargingChanged)) {
         SendQuery(features.batteryQuery);
+    }
+    if (model_->family == DeviceFamily::Nova3PWireless && linkChanged && size >= 2 && data[1] == 3) {
+        // A range change from the companion app can restart the link without a 35 event.
+        Sleep(kCommandGapMs);
+        SendQuery(0xA0);
     }
 
     if (const auto query = MicStatusQuery(*model_); query && linkChanged && size >= 2 && data[1] == 3) {

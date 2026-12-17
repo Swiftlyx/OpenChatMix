@@ -83,7 +83,7 @@ const Choice kChoices[] = {
     {DeviceFamily::ArctisProWireless, Other::None, true, L"Arctis Pro Wireless"},
     {DeviceFamily::Nova7P, Other::None, true, L"Arctis Nova 7P"},
     {DeviceFamily::Nova3, Other::None, true, L"Arctis Nova 3"},
-    {DeviceFamily::Nova3Wireless, Other::None, true, L"Arctis Nova 3P Wireless"},
+    {DeviceFamily::Nova3PWireless, Other::None, true, L"Arctis Nova 3P Wireless"},
     {DeviceFamily::Nova4, Other::None, true, L"Arctis Nova 4"},
     {DeviceFamily::GameBuds, Other::None, true, L"Arctis GameBuds"},
     {DeviceFamily::Arctis5, Other::None, true, L"Arctis 5"},
@@ -328,7 +328,7 @@ std::vector<ProcessApp> RunningApps() {
 bool WithoutDial(DeviceFamily family) {
     return family == DeviceFamily::Arctis1 || family == DeviceFamily::Arctis7XP || family == DeviceFamily::Nova7P ||
            family == DeviceFamily::Nova7PGen2 || family == DeviceFamily::Nova3 || family == DeviceFamily::Nova3Wireless ||
-           family == DeviceFamily::GameBuds;
+           family == DeviceFamily::Nova3PWireless || family == DeviceFamily::GameBuds;
 }
 
 bool Wired(DeviceFamily family) {

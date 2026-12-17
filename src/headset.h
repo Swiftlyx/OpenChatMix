@@ -205,6 +205,8 @@ const HeadsetFeatures& FeaturesFor(DeviceFamily family);
 
 // Bluetooth of a base station that has it (Nova Pro Wireless).
 enum class BluetoothState { Unknown, Off, Pairing, On, Connected };
+// Quick-Switch selects an audio source even when no phone is paired.
+enum class WirelessSource { Unknown, Dongle, Bluetooth };
 
 // Only the Nova 3P has been tested. The 3X shares the family but has a different product ID.
 inline constexpr uint8_t MicStatusQuery(const DeviceModel& model) {
@@ -234,6 +236,7 @@ struct HeadsetState {
     bool linkSeen = false;            // A link reply came, which then alone tells whether the headset is on.
     int zeroBatteryReads = 0;         // 0% replies in a row (HeadsetFeatures::offAtZeroBattery).
     BluetoothState bluetooth = BluetoothState::Unknown;
+    WirelessSource wirelessSource = WirelessSource::Unknown;
 
     HeadsetState() { values.fill(-1); }
 };
@@ -242,7 +245,8 @@ struct HeadsetUpdate {
     // ChatMix: the balance the device applied, game in value and chat in chat.
     // Bluetooth: the status reply's Bluetooth mode in value and its link in chat.
     // Link: whether the headset is on, in headsetOff, from a reply that tells nothing about the battery.
-    enum class Kind { Setting, EqPreset, EqCurve, EqBand, Battery, ChatMix, Bluetooth, Link, MicMute } kind = Kind::Setting;
+    enum class Kind { Setting, EqPreset, EqCurve, EqBand, Battery, ChatMix, Bluetooth, Link, Source, MicMute } kind =
+        Kind::Setting;
     uint8_t command = 0;
     int value = 0;
     uint32_t color = 0;
