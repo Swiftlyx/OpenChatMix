@@ -46,7 +46,7 @@ constexpr DeviceModel kModels[] = {
     {0x12F2, L"Arctis Nova 4", NovaStatus, Nova4, 4, 5, 4},
     {0x12F6, L"Arctis Nova 4X", NovaStatus, Nova4, 4, 5, 4},
     // Experimental: from HeadsetControl. No ChatMix dial; the status is laid out as the Nova 5X's.
-    {0x2269, L"Arctis Nova 3P Wireless", NovaStatus, Nova3Wireless, 0, 0},
+    {0x2269, L"Arctis Nova 3P Wireless", NovaStatus, Nova3PWireless, 0, 0},
     {0x226D, L"Arctis Nova 3X Wireless", NovaStatus, Nova3Wireless, 0, 0},
     // Experimental: the battery as HeadsetControl reads it, the settings from Linux-Arctis-Manager.
     {0x230A, L"Arctis GameBuds", NovaStatus, GameBuds, 0, 0},

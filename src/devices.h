@@ -55,7 +55,7 @@ enum class DeviceFamily {
     Nova7P,     // The Nova 7's commands; its dial sets the sidetone, which the app cannot (HeadsetControl #450).
     Nova7PGen2, // The same on the Gen 2 firmware.
     Nova3,          // Wired, commands as feature reports.
-    Nova3Wireless,  // Nova 3P and 3X Wireless.
+    Nova3Wireless,  // Nova 3X Wireless.
     Nova4,          // Nova 4 and 4X.
     GameBuds,       // Arctis GameBuds and GameBuds X: two buds, no dial.
     Arctis5,        // Arctis 5 and its editions, wired.
@@ -71,6 +71,7 @@ enum class DeviceFamily {
     Arctis7XP,       // Arctis 7X and 7P: the Arctis 1 Wireless' commands, without what only its description has.
     Arctis9,
     ArctisProWireless,
+    Nova3PWireless,  // Separate Bluetooth EQ observed on 2269 only.
 };
 
 struct DeviceModel {

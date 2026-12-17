@@ -763,6 +763,13 @@ std::wstring ConnectionText() {
         if (g_app.headset.headsetOff) {
             return {};
         }
+        if (family == DeviceFamily::Nova3PWireless) {
+            switch (g_app.headset.wirelessSource) {
+            case WirelessSource::Bluetooth: return L"Bluetooth";
+            case WirelessSource::Dongle: return T(Text::Link24Ghz);
+            case WirelessSource::Unknown: return {};
+            }
+        }
         // The Nova Pro Wireless also plays from a Bluetooth device at the same time.
         std::wstring text = T(Text::Link24Ghz);
         if (g_app.headset.bluetooth == BluetoothState::Connected) {
