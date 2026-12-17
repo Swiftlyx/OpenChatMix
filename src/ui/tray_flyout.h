@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,7 @@ public:
         int chat = 0;
         bool chatMuted = false;
         bool gameMuted = false;
+        std::optional<bool> micMuted;
     };
     struct MenuEntry {
         wchar_t glyph = 0;

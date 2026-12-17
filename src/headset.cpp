@@ -1203,6 +1203,12 @@ std::vector<HeadsetUpdate> ParseHeadsetReport(const DeviceModel& model, const ui
         }
         return updates;
     case DeviceProtocol::NovaStatus:
+        if (const auto query = MicStatusQuery(model); query && size >= 3 && data[0] == query) {
+            // Both the query reply and button events carry jack presence and mute state.
+            const int mute = data[1] == 1 && data[2] <= 1 ? data[2] : -1;
+            updates.push_back({.kind = Kind::MicMute, .value = mute});
+            return updates;
+        }
         if (const auto battery = ParseStatusBattery(model, data, size)) {
             updates.push_back(*battery);
         } else if (model.family == DeviceFamily::Nova3PWireless && size >= 2) {
@@ -1413,6 +1419,13 @@ void ApplyUpdate(const HeadsetFeatures& features, HeadsetState& state, const Hea
             state.eqCurveKnown = true;
         }
         break;
+    case Kind::MicMute:
+        if (update.value < 0 || state.headsetOff) {
+            state.micMuted.reset();
+        } else {
+            state.micMuted = update.value != 0;
+        }
+        break;
     case Kind::ChatMix:
         // Handled by the balance logic, not part of the settings.
         break;
@@ -1428,6 +1441,9 @@ void ApplyUpdate(const HeadsetFeatures& features, HeadsetState& state, const Hea
         if (features.offAtZeroBattery && !state.linkSeen) {
             state.zeroBatteryReads = 0;
             state.headsetOff = false;
+        }
+        if (update.linkKnown && update.headsetOff) {
+            state.micMuted.reset();
         }
         state.battery = update.value;
         state.spareBattery = update.spare;

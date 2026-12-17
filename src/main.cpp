@@ -697,6 +697,9 @@ void ShowTrayCard() {
     card.chat = g_app.levels.chat;
     card.chatMuted = g_app.chatMuted;
     card.gameMuted = g_app.gameMuted;
+    if (g_app.device.IsOpen()) {
+        card.micMuted = g_app.headset.micMuted;
+    }
     g_app.trayFlyout->ShowCard(TrayIconRect(), card);
 }
 

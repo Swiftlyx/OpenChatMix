@@ -165,6 +165,14 @@ void Panel::DrawHeadset() {
         canvas_.Text(text, {kInset + 20.0f, y, kWidth - kInset, y + 24.0f}, TextStyle::BodyMedium, p.onSurfaceVariant);
         y += 24.0f + design::kSpace2;
     }
+    if (headset_.micMuted.has_value()) {
+        const bool muted = *headset_.micMuted;
+        const auto color = muted ? p.error : p.onSurfaceVariant;
+        canvas_.Glyph(kGlyphMicrophone, {kInset + 6.0f, y + 12.0f}, 16.0f, color);
+        canvas_.Text(T(muted ? Text::MicMutedLed : Text::MicUnmutedLed),
+                     {kInset + 20.0f, y, kWidth - kInset, y + 24.0f}, TextStyle::BodyMedium, color);
+        y += 24.0f + design::kSpace2;
+    }
     if (features_->experimental) {
         y = PageHint(T(Text::HeadsetExperimental), y);
     }
