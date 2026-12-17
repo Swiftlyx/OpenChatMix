@@ -390,9 +390,12 @@ void PushHeadset() {
     g.headset.bluetooth = features && features->bluetooth ? g.bluetooth : BluetoothState::Unknown;
     const bool visible = features && features->HasSettings();
     g.panel->SetHeadset(Current().steelSeries ? Current().name : L"", visible ? features : nullptr, g.headset);
-    g.panel->SetBalanceDial(Current().steelSeries && !WithoutDial(Current().family) &&
-                            Current().family != DeviceFamily::ArctisProWireless &&
-                            Current().family != DeviceFamily::Arctis5);
+    // These mix Game and Chat by a dial that is not reported; the simulated sound always plays on the headset.
+    const bool dialUnread = Current().family == DeviceFamily::ArctisProWireless ||
+                            Current().family == DeviceFamily::Arctis5 ||
+                            Current().family == DeviceFamily::ArctisProGameDac;
+    g.panel->SetBalanceDial(Current().steelSeries && !WithoutDial(Current().family) && !dialUnread);
+    g.panel->SetBalanceOnHeadset(Current().steelSeries && dialUnread);
 }
 
 std::vector<AudioEndpoint> ListedDevices(ui::DeviceList list);

@@ -285,6 +285,9 @@ public:
     void SetLevels(Levels levels);
     // A headset dial is connected: the slider keeps to its positions instead of single percents.
     void SetBalanceDial(bool dial);
+    // The headset mixes Game and Chat by a dial the app cannot read, and plays the sound: the mixer card shows a hint
+    // instead of the balance.
+    void SetBalanceOnHeadset(bool onHeadset);
     // Chat silenced by the mute hotkey; the balance itself is unchanged.
     void SetChatMuted(bool muted);
     void SetGameMuted(bool muted);
@@ -731,6 +734,7 @@ private:
     std::map<Page, float> scroll_;  // Scroll offset per page.
     Levels levels_;
     bool balanceDial_ = false;
+    bool balanceOnHeadset_ = false;
     bool chatMuted_ = false;
     bool gameMuted_ = false;
     std::wstring device_;

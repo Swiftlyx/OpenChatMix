@@ -628,6 +628,7 @@ enum class Text {
     BatteryAndroid,
     PanelBatteryAndroidHint,
     PanelBatteryThemeHint,
+    BalanceOnHeadset,
     Count,
 };
 

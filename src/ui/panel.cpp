@@ -120,6 +120,13 @@ void Panel::SetBalanceDial(bool dial) {
     balanceDial_ = dial;
 }
 
+void Panel::SetBalanceOnHeadset(bool onHeadset) {
+    if (balanceOnHeadset_ != onHeadset) {
+        balanceOnHeadset_ = onHeadset;
+        Invalidate();
+    }
+}
+
 void Panel::SetChatMuted(bool muted) {
     chatMuted_ = muted;
     Invalidate();

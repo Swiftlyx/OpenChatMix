@@ -629,6 +629,7 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"Android",  // BatteryAndroid
     L"As in Android: green while charging, red at 20% or less.",  // PanelBatteryAndroidHint
     L"In the battery color chosen above, with the theme's softer green while charging and red at 20% or less.",  // PanelBatteryThemeHint
+    L"The ChatMix dial sets the balance on this headset. Chat apps play on its Chat device, the others on Game.",  // BalanceOnHeadset
 };
 
 constexpr std::array<const wchar_t*, kCount> kUkrainian = {
@@ -1252,6 +1253,7 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Android",
     L"Як в Android: зелена під час заряджання, червона при 20% і менше.",
     L"Колір батареї, обраний вище, а під час заряджання й при 20% і менше — м'якші зелений і червоний з теми.",
+    L"На цій гарнітурі баланс задає коліщатко ChatMix. Програми з групи «Чат» грають на її пристрої Chat, решта — на Game.",
 };
 
 constexpr std::array<const wchar_t*, kCount> kTurkish = {
@@ -1875,6 +1877,7 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Android",
     L"Android'deki gibi: şarj olurken yeşil, %20 ve altında kırmızı.",
     L"Yukarıda seçilen pil renginde; şarj olurken temanın daha yumuşak yeşili, %20 ve altında kırmızısı.",
+    L"Bu kulaklıkta dengeyi ChatMix çarkı ayarlar. Sohbet uygulamaları Chat cihazında, diğerleri Game'de çalar.",
 };
 
 constexpr std::array<const wchar_t*, kCount> kGerman = {
@@ -2498,6 +2501,7 @@ constexpr std::array<const wchar_t*, kCount> kGerman = {
     L"Android",
     L"Wie bei Android: grün beim Laden, rot bei 20% oder weniger.",
     L"In der oben gewählten Akkufarbe, mit dem sanfteren Grün des Designs beim Laden und Rot bei 20% oder weniger.",
+    L"Bei diesem Headset regelt das ChatMix-Rad die Balance. Chat-Apps spielen auf seinem Chat-Gerät, alles andere auf Game.",
 };
 
 constexpr bool IsComplete(const std::array<const wchar_t*, kCount>& table) {

@@ -501,11 +501,13 @@ void Panel::DrawMixer() {
 void Panel::DrawMixCard(const D2D1_RECT_F& card) {
     const Palette& p = P();
     canvas_.FillRound(card, design::kRadiusGroup, Alpha(p.surfaceContainerHigh, p.tileAlpha));
-    Hit wheel;
-    wheel.rect = card;
-    wheel.id = kIdMixCard;
-    wheel.wheel = [this](int notches) { NudgeBalance(notches, kCoarseSteps); };
-    AddHit(std::move(wheel));
+    if (!balanceOnHeadset_) {
+        Hit wheel;
+        wheel.rect = card;
+        wheel.id = kIdMixCard;
+        wheel.wheel = [this](int notches) { NudgeBalance(notches, kCoarseSteps); };
+        AddHit(std::move(wheel));
+    }
 
     const float left = card.left + design::kItemPadding + design::kSpace1;
     const float right = card.right - design::kItemPadding - design::kSpace1;
@@ -519,6 +521,12 @@ void Panel::DrawMixCard(const D2D1_RECT_F& card) {
     canvas_.Text(chatMuted_ ? T(Text::ChatMuted) : T(Text::Chat),
                  {right - 160.0f, card.top + 13.0f, right - 24.0f, card.top + 33.0f}, TextStyle::LabelLarge,
                  chatMuted_ ? p.error : p.onSurfaceVariant, TextAlign::Trailing);
+    if (balanceOnHeadset_) {
+        // The dial's position is not known, so there is no balance to show or move; the mute hotkeys still work.
+        canvas_.Text(T(Text::BalanceOnHeadset), {left, card.top + 44.0f, right, card.bottom - 12.0f}, TextStyle::BodyMedium,
+                     p.onSurfaceVariant, TextAlign::Center, true);
+        return;
+    }
     canvas_.Text(Percent(levels_.game), {left, card.top + 32.0f, left + 160.0f, card.top + 72.0f}, TextStyle::Number,
                  gameMuted_ ? Alpha(p.primary, 0.4f) : p.primary);
     canvas_.Text(Percent(levels_.chat), {right - 160.0f, card.top + 32.0f, right, card.top + 72.0f},

@@ -1165,6 +1165,13 @@ std::wstring RoutingOutputId(const std::vector<AudioEndpoint>& endpoints) {
 
 void CheckBattery();
 void ApplyLevels();
+bool HasBalanceDial();
+
+// The mixer card gives the balance over to the headset while it mixes by a dial the app cannot read and plays the
+// sound; there the app's balance would not be heard.
+void PushBalanceOnHeadset() {
+    g_app.panel->SetBalanceOnHeadset(HeadsetMixesNow() && !HasBalanceDial());
+}
 
 // A Bluetooth output's battery while no SteelSeries headset is connected, and that of Bluetooth headphones beside it,
 // as Windows reports them; read again every minute while there is such a device.
@@ -1268,6 +1275,7 @@ void RefreshOutputName() {
         ApplyLevels();
         UpdateTray(NIM_MODIFY);
     }
+    PushBalanceOnHeadset();
     RefreshOutputBattery();
     if (!g_app.outputId.empty() && SoundDeviceKey(g_app.outputId) != g_app.settings.outputDevice) {
         SetTimer(g_app.window, kTimerOutputSound, kOutputSoundDelayMs, nullptr);
@@ -3225,6 +3233,7 @@ void ConnectDevice() {
         ProbeUnsupportedHeadsets();
     }
     g_app.panel->SetBalanceDial(HasBalanceDial());
+    PushBalanceOnHeadset();
     if (!g_app.settings.routing.enabled) {
         UpdateMixerEndpoints();
     }
@@ -3280,6 +3289,7 @@ void HandleDeviceLost() {
     g_app.features = nullptr;
     g_app.mixer.SetTarget(nullptr);
     g_app.panel->SetBalanceDial(false);
+    PushBalanceOnHeadset();
     if (!g_app.settings.routing.enabled) {
         UpdateMixerEndpoints();
     }
