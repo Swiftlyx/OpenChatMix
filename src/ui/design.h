@@ -22,6 +22,13 @@ inline constexpr float kPanelHeight = 640.0f;
 inline constexpr float kScreenMargin = kSpace3;    // Between the panel and the taskbar or screen edge.
 inline constexpr float kHeaderHeight = 56.0f;      // Page title, or back button with title.
 inline constexpr float kNavHeight = 64.0f;         // Navigation bar at the bottom.
+// The window: a navigation rail at the left and a top app bar with the status above the pages.
+inline constexpr float kRailWidth = 96.0f;
+inline constexpr float kTopBarHeight = 64.0f;
+inline constexpr float kWindowMinWidth = 720.0f;   // The rail and a page wider than the panel.
+inline constexpr float kWindowMinHeight = 640.0f;  // The top bar and as much page as the panel has.
+inline constexpr float kWindowWidth = 1100.0f;     // On the first open, at most 90% of the work area.
+inline constexpr float kWindowHeight = 760.0f;
 inline constexpr float kPageGutter = kSpace3;      // Page edge to the edge of groups, tiles and buttons.
 inline constexpr float kItemPadding = kSpace4;     // Tile edge to its content, left and right.
 inline constexpr float kContentInset = kPageGutter + kItemPadding;  // Page edge to row text and controls.
@@ -29,7 +36,6 @@ inline constexpr float kIconSize = 20.0f;          // Leading icons, navigation,
 inline constexpr float kSmallIconSize = 14.0f;     // Chevrons, checks, drag handles.
 inline constexpr float kLeadingIconCenter = kContentInset + kIconSize / 2.0f;
 inline constexpr float kLeadingTextInset = kContentInset + kIconSize + kSpace3;  // Text after a leading icon.
-inline constexpr float kTrailingIconCenter = kPanelWidth - kContentInset - kIconSize / 2.0f;
 
 // ---- Groups: segmented lists -------------------------------------------------------------------------
 // Rows of one topic are tiles stacked with a small gap. The group's outer corners are large and the

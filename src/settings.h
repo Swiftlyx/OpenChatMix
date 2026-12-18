@@ -80,6 +80,39 @@ struct DevicePriority {
     bool operator==(const DevicePriority&) const = default;
 };
 
+// The panel's two forms: the flyout beside the tray and a window that moves and resizes.
+enum class PanelMode { Panel, Window };
+// Which form a click on the tray icon opens: the one open last, or always the same.
+enum class TrayOpens { Last, Panel, Window };
+// The cards the Mixer tab of a wide window can show at its right, as bits.
+// kMixerCardsChosen marks that the cards were chosen once, so the link that offers it gives way to a quiet button.
+enum MixerCard : uint32_t {
+    kMixerCardQuickActions = 1,
+    kMixerCardMicrophone = 4,
+    kMixerCardDevices = 8,
+    kMixerCardsChosen = 16,
+};
+
+struct WindowSettings {
+    TrayOpens trayOpens = TrayOpens::Last;
+    PanelMode lastMode = PanelMode::Panel;
+    // The window's normal place as GetWindowPlacement gives it: workspace coordinates in pixels. Empty until the window
+    // has been open.
+    int left = 0;
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
+    bool maximized = false;
+    // The column at the right of the Mixer tab in a wide window, and its cards by MixerCard bit.
+    bool mixerColumn = true;
+    uint32_t mixerCards = 0xF;
+    // The switches of the Mixer's quick actions, by key; while quickAuto, those set otherwise than on a fresh start.
+    bool quickAuto = true;
+    std::vector<std::wstring> quickActions;
+
+    bool operator==(const WindowSettings&) const = default;
+};
+
 struct AppearanceSettings {
     ThemeMode theme = ThemeMode::System;
     bool windowsAccent = true;  // Follow the Windows accent color instead of `accent`.
@@ -90,6 +123,8 @@ struct AppearanceSettings {
     Backdrop backdrop = Backdrop::Acrylic;
     ContrastLevel contrast = ContrastLevel::Standard;
     bool reduceMotion = false;
+    // Without the tray icon a second start of OpenChatMix opens it.
+    bool trayIcon = true;
     TrayStyle tray = TrayStyle::Color;
     BalancedIcon balancedIcon = BalancedIcon::Bars;
     // The icon at the top of the panel takes the tray icon's balanced mark, or panelBalancedIcon when off.
@@ -304,7 +339,11 @@ struct Settings {
     bool mediaGroup = false;                           // Offer the Media group outside the virtual device mode.
     bool auxGroup = false;                             // Offer the Aux group, likewise.
     bool equalizer = false;                            // Equalizer tab and processing in virtual device mode.
+    // A headset that mixes by a dial the app cannot read (Arctis Pro Wireless, Arctis Pro + GameDAC, Arctis 5): the
+    // app's balance applies as for other headphones, with the dial left in the middle.
+    bool balanceInApp = false;
     AppearanceSettings appearance;
+    WindowSettings window;
     RoutingSettings routing;
     DevicePriority outputs;
     DevicePriority microphones;  // Switching sets the Windows default microphone and a chosen microphone chain input.

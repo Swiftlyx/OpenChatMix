@@ -8,6 +8,7 @@
 #include <cwchar>
 #include <cwctype>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -23,6 +24,13 @@ using namespace detail;
 namespace {
 
 constexpr float kGraphHeight = 176.0f;  // Plot with its axis labels, below the card's header row.
+constexpr float kGraphMinHeight = 140.0f;  // In the window, where the graph takes the height the columns leave.
+constexpr float kWideGraphWidth = 520.0f;  // A plot from this width on marks the frequencies finely.
+// Page widths in the window from which the editor, the effects and the plugins stand in two or three columns.
+constexpr float kEqTwoColumns = 680.0f;
+constexpr float kEqThreeColumns = 960.0f;
+// What a scrolling area adds to its content: BeginScroll's 4 DIP above it and EndScroll's 12 below.
+constexpr float kScrollPadding = 16.0f;
 constexpr float kGraphHeaderHeight = 52.0f;
 constexpr float kGraphRange = 15.0f;  // dB above and below 0 shown in the graph.
 constexpr float kNodeRadius = 10.0f;
@@ -301,12 +309,12 @@ void Panel::DrawEqualizerPage() {
     if (channels.empty()) {
         DrawTitle(T(Text::Equalizers));
         const D2D1_RECT_F card = Card(kHeaderHeight, 172.0f);
-        canvas_.Glyph(kGlyphEqualizer, {kWidth / 2.0f, card.top + 34.0f}, 24.0f, p.primary);
+        canvas_.Glyph(kGlyphEqualizer, {width_ / 2.0f, card.top + 34.0f}, 24.0f, p.primary);
         canvas_.Text(T(routing_.enabled && routing_.ownDevices ? Text::EqNeedsDevice : Text::EqNeedsRouting),
                      {card.left + 24.0f, card.top + 56.0f, card.right - 24.0f, card.top + 120.0f},
                      TextStyle::BodyMedium, p.onSurfaceVariant, TextAlign::Center, true);
         TextButton(kIdEqOpenAudio,
-                   {kWidth / 2.0f - 100.0f, card.top + 126.0f, kWidth / 2.0f + 100.0f, card.top + 158.0f}, kGlyphVolume,
+                   {width_ / 2.0f - 100.0f, card.top + 126.0f, width_ / 2.0f + 100.0f, card.top + 158.0f}, kGlyphVolume,
                    T(Text::OpenAudioSettings), true, [this] { GoTo(Page::Audio); });
         return;
     }
@@ -333,14 +341,15 @@ void Panel::DrawEqualizerPage() {
     const int selected = static_cast<int>(std::find(channels.begin(), channels.end(), eqChannel_) - channels.begin());
     // The channel switch sits left of the pin. The title stays while it fits beside the switch; otherwise the
     // switch takes the whole row, as the Equalizer tab below already names the page.
-    const float segmentsRight = kWidth - kGutter - design::kIconButtonSize - design::kSpace1;
+    const float actions = HeaderActionsWidth();
+    const float segmentsRight = width_ - kGutter - actions - (actions > 0.0f ? design::kSpace1 : 0.0f);
     const wchar_t* title = T(Text::Equalizers);
     const bool titled = kInset + canvas_.Measure(title, TextStyle::TitleLarge) + design::kSpace3 <=
                         segmentsRight - segmentsWidth;
     if (titled) {
         DrawTitle(title);
     } else {
-        DrawPinButton();
+        DrawHeaderActions();
     }
     const float segmentsLeft = titled ? segmentsRight - segmentsWidth : kGutter;
     DrawSegmented({segmentsLeft, (kHeaderHeight - design::kControlHeight) / 2.0f, segmentsRight,
@@ -354,7 +363,19 @@ void Panel::DrawEqualizerPage() {
                   });
 
     const EqChannelSettings& state = EqChannelState();
-    const D2D1_RECT_F card = Card(kHeaderHeight, kGraphHeaderHeight + kGraphHeight);
+    // A wide window sets the band editor, the effects and the plugins side by side, and the graph takes the height they
+    // leave, so the page fits without scrolling where it can. The columns' height comes from the last frame.
+    const bool plugins = eqChannel_ != EqChannel::Mic;
+    const int columns = mode_ != PanelMode::Window              ? 1
+                        : width_ >= kEqThreeColumns && plugins ? 3
+                        : width_ >= kEqTwoColumns              ? 2
+                                                               : 1;
+    float graphHeight = kGraphHeight;
+    if (columns > 1 && eqColumnsHeight_ > 0.0f) {
+        graphHeight = std::max(kGraphMinHeight, height_ - kHeaderHeight - kGraphHeaderHeight - design::kSpace1 -
+                                                    eqColumnsHeight_ - kScrollPadding);
+    }
+    const D2D1_RECT_F card = Card(kHeaderHeight, kGraphHeaderHeight + graphHeight);
 
     // Header row: the preset as a dropdown, and the channel's on/off switch.
     const D2D1_RECT_F presetButton{card.left + 8.0f, card.top + 8.0f, card.right - 84.0f, card.top + 48.0f};
@@ -388,12 +409,46 @@ void Panel::DrawEqualizerPage() {
 
     const float scrollTop = card.bottom + design::kSpace1;
     float y = BeginScroll(Page::Equalizer, scrollTop);
-    y = DrawBandEditor(y + design::kSpace2, state.eq, editor);
-    y = DrawEqEffects(y, state.eq);
+    if (columns == 1) {
+        y = DrawBandEditor(y + design::kSpace2, state.eq, editor);
+        y = DrawEqEffects(y, state.eq);
+        y = DrawEqExtras(y, design::kSectionGap - design::kGroupGap);
+    } else {
+        // Three columns: the editor, the effects, the plugins; two: the editor, then the rest.
+        const float start = y;
+        const float top = start + design::kSpace2;
+        const float width = std::floor(width_ / columns);
+        float bottom = 0.0f;
+        InColumn(0.0f, width, [&] {
+            bottom = std::max(bottom, DrawBandEditor(SectionTitle(T(Text::EqBands), top), state.eq, editor));
+        });
+        InColumn(width, columns == 3 ? width : width_ - width, [&] {
+            float end = DrawEqEffects(top, state.eq);
+            if (columns == 2) {
+                end = DrawEqExtras(end, design::kSectionGap - design::kGroupGap);
+            }
+            bottom = std::max(bottom, end);
+        });
+        if (columns == 3) {
+            InColumn(2.0f * width, width_ - 2.0f * width,
+                     [&] { bottom = std::max(bottom, DrawEqExtras(top, 0.0f)); });
+        }
+        y = bottom;
+        const float measured = y - design::kGroupGap - start;
+        if (std::fabs(measured - eqColumnsHeight_) > 0.5f) {
+            // The graph takes the new height on the next frame.
+            eqColumnsHeight_ = measured;
+            animating_ = true;
+        }
+    }
+    EndScroll(Page::Equalizer, scrollTop, y - design::kGroupGap);
+}
+
+float Panel::DrawEqExtras(float y, float sectionGap) {
     // The microphone's plugins have their place in its chain, on the Microphone page.
     const bool microphone = eqChannel_ == EqChannel::Mic;
     if (!microphone) {
-        y = DrawPlugins(y + design::kSectionGap - design::kGroupGap, eqChannel_) + design::kGroupGap;
+        y = DrawPlugins(y + sectionGap, eqChannel_) + design::kGroupGap;
     }
     // Each device keeps its own settings; the hint names the one these are for.
     const std::wstring& device = microphone ? settings_.micDeviceName : settings_.outputDeviceName;
@@ -402,7 +457,7 @@ void Panel::DrawEqualizerPage() {
                                   T(microphone ? Text::MicSoundHint : Text::OutputSoundHint);
         y = PageHint(hint.c_str(), y - design::kGroupGap + design::kSpace2) + design::kGroupGap - design::kPageHintGap;
     }
-    EndScroll(Page::Equalizer, scrollTop, y - design::kGroupGap);
+    return y;
 }
 
 // A parametric headset's equalizer: its presets, the response graph of its filters and the editor of the selected
@@ -413,18 +468,18 @@ float Panel::DrawHeadsetFilters(float y) {
     y = DrawEqualizerTitle(y, [this] { SetHeadsetCurve(EqCurve{}); });
 
     const wchar_t* hint = eq.experimental ? T(Text::EqExperimental) : nullptr;
-    const float hintHeight = hint ? HintHeight(hint, kWidth - 64.0f) + 4.0f : 0.0f;
+    const float hintHeight = hint ? HintHeight(hint, width_ - 64.0f) + 4.0f : 0.0f;
     const D2D1_RECT_F card = Card(y, 16.0f + 44.0f + hintHeight + kGraphHeight);
     std::vector<const wchar_t*> labels;
     for (const auto& preset : eq.presets) {
         labels.push_back(preset.name);
     }
     labels.push_back(T(Text::EqCustom));
-    DrawSegmented({32.0f, y + 16.0f, kWidth - 32.0f, y + 48.0f}, kIdEqPreset, labels, headset_.eqPreset, p.primary,
+    DrawSegmented({32.0f, y + 16.0f, width_ - 32.0f, y + 48.0f}, kIdEqPreset, labels, headset_.eqPreset, p.primary,
                   p.onPrimary, [this](int index) { SetHeadsetPreset(index); });
     float inner = y + 60.0f;
     if (hint) {
-        canvas_.Text(hint, {32.0f, inner, kWidth - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,
+        canvas_.Text(hint, {32.0f, inner, width_ - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,
                      TextAlign::Leading, true);
         inner += hintHeight;
     }
@@ -497,12 +552,16 @@ void Panel::DrawEqGraph(const D2D1_RECT_F& rect, const ParametricEq& eq, const E
     const float width = plot.right - plot.left;
     const float mid = (plot.top + plot.bottom) / 2.0f;
     const float half = (plot.bottom - plot.top) / 2.0f;
+    // A wide graph starts its axis an octave below the lowest band, at 10 Hz, so a band at 20 Hz stays clear of the
+    // edge; RoundFrequency still keeps every band from 20 Hz up.
+    const bool wide = width >= kWideGraphWidth;
+    const double logMin = wide ? 1.0 : kLogMin;
     auto xOf = [&](double hz) {
-        return plot.left + static_cast<float>((std::log10(hz) - kLogMin) / (kLogMax - kLogMin)) * width;
+        return plot.left + static_cast<float>((std::log10(hz) - logMin) / (kLogMax - logMin)) * width;
     };
     auto hzOf = [=](float x) {
         const double t = std::clamp(static_cast<double>((x - plot.left) / width), 0.0, 1.0);
-        return static_cast<float>(std::pow(10.0, kLogMin + t * (kLogMax - kLogMin)));
+        return static_cast<float>(std::pow(10.0, logMin + t * (kLogMax - logMin)));
     };
     auto yOf = [&](double db) {
         return mid -
@@ -512,15 +571,42 @@ void Panel::DrawEqGraph(const D2D1_RECT_F& rect, const ParametricEq& eq, const E
     };
     auto dbOf = [=](float y) { return (mid - y) / half * kGraphRange; };
 
-    // Grid with octave-ish frequency marks and 6 dB steps.
-    constexpr std::pair<double, const wchar_t*> kMarks[] = {{50, L"50"},   {100, L"100"},  {200, L"200"},
-                                                            {500, L"500"}, {1000, L"1k"},  {2000, L"2k"},
-                                                            {5000, L"5k"}, {10000, L"10k"}};
-    for (const auto& [hz, label] : kMarks) {
-        const float x = xOf(hz);
-        canvas_.Line({x, plot.top}, {x, plot.bottom}, Alpha(p.outlineVariant, 0.7f), 1.0f);
-        canvas_.Text(label, {x - 20.0f, plot.bottom + 6.0f, x + 20.0f, plot.bottom + 22.0f}, TextStyle::LabelMedium,
-                     p.onSurfaceVariant, TextAlign::Center);
+    // Grid with octave-ish frequency marks and 6 dB steps. A wide graph, as in the window, marks the whole range from
+    // 10 Hz to 20 kHz more finely: lines at 1-2-3-4-5-6-8 of each decade, the 1-2-5 ones stronger, and a label on each
+    // that has room for it.
+    if (wide) {
+        constexpr std::pair<double, const wchar_t*> kFineMarks[] = {
+            {10, L"10"}, {20, L"20"}, {30, L"30"}, {40, L"40"}, {50, L"50"}, {60, L"60"}, {80, L"80"},
+            {100, L"100"}, {200, L"200"}, {300, L"300"}, {400, L"400"}, {500, L"500"}, {600, L"600"}, {800, L"800"},
+            {1000, L"1k"}, {2000, L"2k"}, {3000, L"3k"}, {4000, L"4k"}, {5000, L"5k"}, {6000, L"6k"}, {8000, L"8k"},
+            {10000, L"10k"}, {20000, L"20k"}};
+        constexpr float kLabelGap = 8.0f;
+        float lastRight = -std::numeric_limits<float>::max();
+        for (const auto& [hz, label] : kFineMarks) {
+            const float x = xOf(hz);
+            const double leading = hz / std::pow(10.0, std::floor(std::log10(hz) + 1e-9));
+            const bool major = std::fabs(leading - 1.0) < 0.01 || std::fabs(leading - 2.0) < 0.01 ||
+                               std::fabs(leading - 5.0) < 0.01;
+            canvas_.Line({x, plot.top}, {x, plot.bottom}, Alpha(p.outlineVariant, major ? 0.7f : 0.35f), 1.0f);
+            const float labelWidth = std::ceil(canvas_.Measure(label, TextStyle::LabelMedium));
+            const float left = std::clamp(x - labelWidth / 2.0f, plot.left - 4.0f, rect.right - 4.0f - labelWidth);
+            if (left < lastRight + kLabelGap) {
+                continue;
+            }
+            canvas_.Text(label, {left, plot.bottom + 6.0f, left + labelWidth + 1.0f, plot.bottom + 22.0f},
+                         TextStyle::LabelMedium, p.onSurfaceVariant, TextAlign::Center);
+            lastRight = left + labelWidth;
+        }
+    } else {
+        constexpr std::pair<double, const wchar_t*> kMarks[] = {{50, L"50"},   {100, L"100"},  {200, L"200"},
+                                                                {500, L"500"}, {1000, L"1k"},  {2000, L"2k"},
+                                                                {5000, L"5k"}, {10000, L"10k"}};
+        for (const auto& [hz, label] : kMarks) {
+            const float x = xOf(hz);
+            canvas_.Line({x, plot.top}, {x, plot.bottom}, Alpha(p.outlineVariant, 0.7f), 1.0f);
+            canvas_.Text(label, {x - 20.0f, plot.bottom + 6.0f, x + 20.0f, plot.bottom + 22.0f},
+                         TextStyle::LabelMedium, p.onSurfaceVariant, TextAlign::Center);
+        }
     }
     for (const int db : {-12, -6, 0, 6, 12}) {
         const float y = yOf(db);
@@ -533,7 +619,7 @@ void Panel::DrawEqGraph(const D2D1_RECT_F& rect, const ParametricEq& eq, const E
     // Response curve with the area to 0 dB filled.
     std::array<D2D1_POINT_2F, kCurvePoints> curve{};
     for (int i = 0; i < kCurvePoints; ++i) {
-        const double hz = std::pow(10.0, kLogMin + (kLogMax - kLogMin) * i / (kCurvePoints - 1));
+        const double hz = std::pow(10.0, logMin + (kLogMax - logMin) * i / (kCurvePoints - 1));
         curve[i] = {xOf(hz), yOf(ResponseDb(eq, hz))};
     }
     std::vector<D2D1_POINT_2F> area(curve.begin(), curve.end());
@@ -638,7 +724,7 @@ float Panel::DrawBandEditor(float y, const ParametricEq& eq, const EqEditor& edi
                     [this, &p, editor, ids, band, enabled = settings.enabled](float top) {
                         const std::wstring title = std::wstring(T(Text::Band)) + L" " + std::to_wstring(band + 1);
                         canvas_.Text(title, {kInset, top, 180.0f, top + kRowHeight}, TextStyle::BodyLarge, p.onSurface);
-                        const float switchLeft = kWidth - kInset - design::kSwitchWidth;
+                        const float switchLeft = width_ - kInset - design::kSwitchWidth;
                         const float middle = top + kRowHeight / 2.0f;
                         IconButton(PartId(kIdEqBandSelect + ids, 1), {switchLeft - 72.0f, middle}, kGlyphChevronLeft,
                                    p.onSurface, [this, selected = editor.band] {
@@ -652,7 +738,7 @@ float Panel::DrawBandEditor(float y, const ParametricEq& eq, const EqEditor& edi
                                        Invalidate();
                                    });
                         Tooltip(PartId(kIdEqBandSelect + ids, 2), T(Text::TipNextBand));
-                        const D2D1_RECT_F track{switchLeft, middle - design::kSwitchHeight / 2.0f, kWidth - kInset,
+                        const D2D1_RECT_F track{switchLeft, middle - design::kSwitchHeight / 2.0f, width_ - kInset,
                                                 middle + design::kSwitchHeight / 2.0f};
                         DrawSwitch(track, enabled, kIdEqBandToggle + ids);
                         AddHit({Inset(track, -6.0f, -6.0f), kIdEqBandToggle + ids, [edit = editor.edit, band] {
@@ -722,7 +808,7 @@ float Panel::DrawBandEditor(float y, const ParametricEq& eq, const EqEditor& edi
         })));
 
     rows.push_back({kRowHeight, [this](float top) {
-                        const float width = (kWidth - 2.0f * kInset) / 3.0f;
+                        const float width = (width_ - 2.0f * kInset) / 3.0f;
                         const float buttonTop = top + (kRowHeight - design::kControlHeight) / 2.0f;
                         const float bottom = buttonTop + design::kControlHeight;
                         TextButton(kIdEqReset2, {kInset, buttonTop, kInset + width, bottom}, kGlyphReset,
@@ -731,7 +817,7 @@ float Panel::DrawBandEditor(float y, const ParametricEq& eq, const EqEditor& edi
                         TextButton(kIdEqSaveFile, {kInset + width, buttonTop, kInset + 2.0f * width, bottom},
                                    kGlyphSave, T(Text::EqSave), false,
                                    [this] { RunFileDialog(FileDialog::SaveEqPreset); });
-                        TextButton(kIdEqImportFile, {kInset + 2.0f * width, buttonTop, kWidth - kInset, bottom},
+                        TextButton(kIdEqImportFile, {kInset + 2.0f * width, buttonTop, width_ - kInset, bottom},
                                    kGlyphImport, T(Text::EqImport), false,
                                    [this] { RunFileDialog(FileDialog::ImportEqPreset); });
                     }});
@@ -744,7 +830,7 @@ void Panel::DrawEqPresets() {
     float y = BeginScroll(Page::EqPresets, kHeaderHeight);
 
     // Three tonal buttons as a standard button group: 8 DIP apart.
-    const float buttonWidth = (kWidth - 2.0f * kGutter - 2.0f * design::kSpace2) / 3.0f;
+    const float buttonWidth = (width_ - 2.0f * kGutter - 2.0f * design::kSpace2) / 3.0f;
     const float second = kGutter + buttonWidth + design::kSpace2;
     const float third = second + buttonWidth + design::kSpace2;
     const float bottom = y + design::kButtonHeight;
@@ -752,7 +838,7 @@ void Panel::DrawEqPresets() {
                [this] { RunFileDialog(FileDialog::SaveEqPreset); });
     TextButton(kIdEqImportFile, {second, y, second + buttonWidth, bottom}, kGlyphImport, T(Text::EqImport), true,
                [this] { RunFileDialog(FileDialog::ImportEqPreset); });
-    TextButton(kIdEqFolder2, {third, y, kWidth - kGutter, bottom}, kGlyphFolder, T(Text::EqFolder),
+    TextButton(kIdEqFolder2, {third, y, width_ - kGutter, bottom}, kGlyphFolder, T(Text::EqFolder),
                true, [] { OpenWithExplorer(ParametricPresetDirectory()); });
     y = bottom + design::kSectionGap;
 
@@ -771,11 +857,11 @@ void Panel::DrawEqPresets() {
             const bool chosen = _wcsicmp(preset.name.c_str(), current.c_str()) == 0;
             rows.push_back({kRowHeight,
                             [this, &p, &preset, id, chosen, accent](float top) {
-                                canvas_.Text(preset.name, {kInset, top, design::kTrailingIconCenter - design::kSpace4,
+                                canvas_.Text(preset.name, {kInset, top, TrailingIconCenter() - design::kSpace4,
                                                            top + kRowHeight},
                                              TextStyle::BodyLarge, chosen ? accent : p.onSurface);
                                 if (chosen) {
-                                    canvas_.Glyph(kGlyphCheck, {design::kTrailingIconCenter, top + kRowHeight / 2.0f},
+                                    canvas_.Glyph(kGlyphCheck, {TrailingIconCenter(), top + kRowHeight / 2.0f},
                                                   design::kSmallIconSize + 2.0f, accent);
                                 }
                                 AddHit({TileRect(top, kRowHeight), id, [this, preset] {

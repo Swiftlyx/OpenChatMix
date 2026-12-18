@@ -27,8 +27,8 @@
 
 ChatMix balances game audio against voice chat with one control: turn it one way and the game gets
 louder while chat gets quieter, turn it the other way and chat takes over. OpenChatMix brings that to
-any headset or speakers on Windows, with hotkeys, the mouse wheel or the panel, and adds a microphone
-chain with noise suppression, a compressor, an equalizer and VST plugins.
+any headset or speakers on Windows, with hotkeys, the mouse wheel, the tray panel or a window of its own,
+and adds a microphone chain with noise suppression, a compressor, an equalizer and VST plugins.
 
 On SteelSeries Arctis headsets it goes further. Their hardware ChatMix dial normally only works while
 [SteelSeries GG](https://steelseries.com/gg) and [Sonar](https://steelseries.com/gg/sonar) run: several background processes, hundreds of megabytes of RAM and a set of
@@ -50,6 +50,10 @@ such as a voice cleaner, can take hundreds of megabytes.
   <img src="docs/screenshots/headset.png" width="260" alt="Headset settings">
   &nbsp;
   <img src="docs/screenshots/equalizer.png" width="260" alt="Equalizer">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/window-mixer.png" width="840" alt="OpenChatMix as a window: the Mixer with its groups, quick actions, the microphone and the devices">
 </p>
 
 ## Contents
@@ -229,6 +233,15 @@ native settings, so GG and Sonar can stay closed:
   (the balance, or the volume in volume mode) in the screen corner you choose, a popup when noise
   control is switched with the headset's button (on the Nova Pro Wireless also on the base station
   screen), and a low battery popup for wireless headsets (at 15% by default).
+- **Tray panel or a window.** The panel opens at the tray icon and hides when you click elsewhere. The
+  same app also opens as a window you can move, resize, snap and maximize, with a navigation rail and the
+  headset's status on every tab, and it uses the room: the equalizer gets a large graph with the bands,
+  effects and plugins in columns beneath it, the settings and the *Headset* tab go into two or three
+  columns, and the *Mixer* shows the groups as a grid of cards beside a column of quick actions (the
+  switches from the settings you changed, or the ones you pick), the microphone and the devices; the
+  column can be turned off in *Settings → Appearance → Window*. A click on the tray icon opens the form used
+  last, or always the panel or the window (*Settings → General → Open from the tray*), and the tray icon
+  itself can be turned off (*Settings → Appearance*).
 - **Material 3 tray panel** with an automatic, light or dark theme in soft, pastel colors: the
   Windows accent (the default), eight presets or any color for Game, and a color of its own for Chat
   that always stays easy to tell apart from Game. Standard, medium or high contrast, and an Acrylic, Mica or
@@ -269,6 +282,10 @@ native settings, so GG and Sonar can stay closed:
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/window-headset.png" width="840" alt="The Headset tab in the window, in three columns">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/popup.png" width="340" alt="Hotkey popup">
   &nbsp;
   <img src="docs/screenshots/popup-balanced.png" width="340" alt="Hotkey popup at the even balance">
@@ -292,9 +309,9 @@ works with any headset.
 | Arctis Nova Elite | `2244`, `2270` | ✅ ChatMix dial, battery, settings and output switching work, reported by [@liquidshadowfoxx](https://github.com/liquidshadowfoxx) in [#6](https://github.com/Swiftlyx/OpenChatMix/issues/6); its own equalizers work, the main one, the Bluetooth one and the microphone's, reported by [@Lasfecas](https://github.com/Lasfecas) in [#6](https://github.com/Swiftlyx/OpenChatMix/issues/6) |
 | Arctis 7 (2017, 2019) | `1260`, `12AD` | Experimental: the battery, whether the headset is on, the six-band equalizer of the dongle's sound chip (only while OpenChatMix runs), microphone volume, sidetone, the mute light, the dongle's light while the headset is off, auto power-off and the dial's position; the dial mixes in the headset, and OpenChatMix gives Game and Chat its two devices, also in virtual device mode without cables. Asked for by [@HaYToKoRaZ](https://github.com/HaYToKoRaZ) in [#9](https://github.com/Swiftlyx/OpenChatMix/issues/9) |
 | Arctis Pro | `1252` | Experimental: sidetone, lights and the dial's position, as on the Arctis 7 |
-| Arctis Pro + GameDAC | `1280`, sound `1282` | ✅ Sidetone, gain, surround sound (DTS), the line out, the screen's brightness and dimming, the ten-band equalizer with its presets and the color of each light (earcups, microphone, muted microphone) work, also when changed on the GameDAC, reported by [@Omjihn](https://github.com/Omjihn) in [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21); the dial mixes in the GameDAC and is not read, and OpenChatMix gives Game and Chat its two devices |
+| Arctis Pro + GameDAC | `1280`, sound `1282` | ✅ Sidetone, gain, surround sound (DTS), the line out, the screen's brightness and dimming, the ten-band equalizer with its presets and the color of each light (earcups, microphone, muted microphone) work, also when changed on the GameDAC, reported by [@Omjihn](https://github.com/Omjihn) in [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21); the dial mixes in the GameDAC and is not read, and OpenChatMix gives Game and Chat its two devices, or balances them itself with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 9 | `12C2`, `12C4` | Experimental: the battery and whether it charges, sidetone, surround sound, the choice of its five equalizer presets (numbered), auto power-off, Bluetooth with the headset and during calls, and the dial's position; Game and Chat on its two devices, as on the Arctis 7 |
-| Arctis Pro Wireless | `1290`, sound `1294` | Experimental: the battery, whether the headset is on, sidetone and auto power-off; the base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance |
+| Arctis Pro Wireless | `1290`, sound `1294` | Experimental: the battery, whether the headset is on, sidetone and auto power-off; the base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 1 Wireless / 1 Xbox / Cyberpunk 2077 / 7X / 7P | `12B3`, `12B6`, `12D0`, `12D2`, `12D7`, `12D5` | Experimental: the battery, whether the headset is on, sidetone and auto power-off; on the Arctis 1 Wireless also the microphone volume and the Arctis 7's equalizer; no dial, so the balance comes from the panel and the hotkeys |
 | Arctis Nova 7P / 7P Gen 2 | `220A`, `22A7`, `2298` | Experimental: as the Nova 7 (on `22A7` and `2298` as the Nova 7 Gen 2), without the sidetone: its dial sets the sidetone in the headset ([HeadsetControl #450](https://github.com/Sapd/HeadsetControl/issues/450)), so the balance comes from the panel and the hotkeys |
 | Arctis Nova 3 (wired) | `12EC` | Experimental: the six-band equalizer (±6 dB; the bands are numbered, as no description gives their frequencies), microphone volume, sidetone and the mute light; no dial |
@@ -303,7 +320,7 @@ works with any headset.
 | Arctis Nova 4 / 4X | `12F2`, `12F6` | Experimental, from [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) only: the battery, the dial, the equalizer, microphone volume, sidetone, the mute light, volume limiter and auto power-off |
 | Arctis Nova Pro Omni | `2290` | Experimental: as the Nova Elite, as SteelSeries describes it |
 | Arctis GameBuds / GameBuds X | `230A`, `2317` (cases `230C`, `231A`) | Experimental: the battery (the lower of the buds out of the case) and the case's, microphone volume, sidetone, noise control, volume limiter, in-ear detection and the parametric equalizer (peaks only for now); no dial |
-| Arctis 5 (2017, 2019, Dota 2, PUBG) | `1250`, `12AA`, `1251`, `12A8` | Experimental: the five-band equalizer of its chip (only while OpenChatMix runs) and sidetone; the dial mixes Game and Chat in the headset and is not read; wired, no battery |
+| Arctis 5 (2017, 2019, Dota 2, PUBG) | `1250`, `12AA`, `1251`, `12A8` | Experimental: the five-band equalizer of its chip (only while OpenChatMix runs) and sidetone; the dial mixes Game and Chat in the headset and is not read, or OpenChatMix balances them with *Settings → Audio → Balance in OpenChatMix* on; wired, no battery |
 
 The **Arctis 3** of every year plugs in by a 3.5 mm jack (or Bluetooth) and has nothing to control. The
 GameBuds' charging case (`230C`, `231A`) is read beside the GameBuds for its battery. The Arctis models from
@@ -341,6 +358,7 @@ USB capture of SteelSeries GG or Engine doing them ([how to make one](https://gi
    with separate Game and Chat devices? See the [virtual device mode guide](#virtual-device-mode)
    further down.
 4. Run `OpenChatMix.exe`. A tray icon with two bars (Game and Chat) appears; click it to open the panel.
+   The button beside the pin at the top opens OpenChatMix as a window instead.
 
 The executable is not code-signed, so Windows SmartScreen may ask for confirmation on the first run
 (*More info → Run anyway*).
@@ -391,6 +409,9 @@ positives to your antivirus vendor; for Microsoft Defender use the
 | Add an app manually | Open a group → *Add* → pick a running app or *Browse .exe*. |
 | Remove an app from a group | Open the group → the trash icon next to the app. From Chat, Media or Aux it follows Game again; from Game it is left out of ChatMix (its own volume, no group) until *Add* brings it back. A closed app leaves the list. |
 | Theme, contrast, Game and Chat colors, battery color, background, tray icon | *Settings* → *Appearance*. |
+| Open OpenChatMix in a window, or as the panel again | The button beside the pin on the *Mixer* or *Settings* tab opens the window; *Panel* at the bottom of its rail goes back. The tray menu offers the other form too, and *Settings* → *General* → *Open from the tray* picks what a click on the icon opens. |
+| Choose the quick actions and cards beside the groups (window) | The pencil beside the first title of the column at the right of the *Mixer*, or *Choose what shows here* under it until you have chosen once. *Settings* → *Appearance* → *Window* → *Quick actions on the Mixer* turns the column off. |
+| Hide the tray icon | *Settings* → *Appearance* → *Tray icon* → *Show in the tray*. Start OpenChatMix again to open it. |
 | Use the panel from the keyboard | `Tab` / `Shift + Tab` move between controls, `Enter` (or `Space`) presses, the arrows change sliders and values, `Esc` goes back. |
 | Undo an equalizer change | *Equalizer* or *Headset* tab: `Ctrl + Z`; `Ctrl + Y` or `Ctrl + Shift + Z` redoes it. Up to 100 steps; in a number field the typing comes first. |
 | Hotkeys, popups and their corner, battery warning | *Settings* → *Hotkeys* / *Notifications*. |
@@ -414,7 +435,7 @@ positives to your antivirus vendor; for Microsoft Defender use the
 | Devices of a channel's own, in an order | *Settings* → *Audio* → the channel → *Plays on* → turn off *Same as the output*; drag the devices, ⦸ keeps the channel off one. |
 | Reorder the microphone effects or plugins | *Settings* → *Microphone* → drag a step or a plugin by its handle. |
 | Type an exact value | Click the value between − and + (EQ frequency, level, Q, preamp, ducking, battery warning), type it (`1.5k` works for 1500 Hz) and press Enter. |
-| Keep the panel open | Pin it with the pin next to the page title; click it again to let the panel hide when it loses focus. |
+| Keep the panel open | Pin it with the pin at the top of the *Mixer* or *Settings* tab; click it again to let the panel hide when it loses focus. |
 | Next output device | *Settings* → *Hotkeys* → *Next output device*. |
 | Next microphone for the virtual microphone | *Settings* → *Hotkeys* → *Next microphone* (shown while *Settings* → *Microphone* processes it). |
 | App profiles (balance and equalizers per app, presets per device) | *Settings* → *App profiles* → *Add*. |
@@ -546,6 +567,10 @@ below it is edited. Each band can be a peak, low or high shelf, low or high pass
 The preamp lowers the level before boosts, and a soft limiter keeps boosted audio from clipping.
 The equalizer adds no latency. If you do not need it, turn it off in *Settings → Audio*; the tab
 then disappears.
+
+<p align="center">
+  <img src="docs/screenshots/window-equalizer.png" width="840" alt="The equalizer in the window: the graph from 10 Hz to 20 kHz with the bands, effects and plugins beneath it">
+</p>
 
 As in Sonar, each side also has one-knob effects that presets leave alone:
 
@@ -984,7 +1009,8 @@ the hardware: its tray icon's menu picks the model (each family, another headset
 the battery, Bluetooth, SteelSeries GG and the update state. It opens no device and changes nothing in
 Windows; at each start it copies your settings next to itself and keeps its changes there. Started with
 `--screenshots`, it keeps the settings already next to it and lists a fixed set of apps, as for the
-pictures in this README; `--headset N` starts with the N-th model of its menu.
+pictures in this README; `--headset N` starts with the N-th model of its menu; `--dpi N` lays the window
+out as on a monitor at N DPI (120 = 125%, 144 = 150%), to check other scales and small screens.
 
 ```
 src/            application (Win32, WASAPI, HID, Direct2D, microphone chain, plugin host)
@@ -1018,6 +1044,9 @@ writes `OpenChatMix-hang-<time>.dmp` there; please attach that as well.
 <details>
 <summary>Show common problems and their fixes</summary>
 
+- **The tray icon is gone.** Windows may have moved it among the hidden icons (the arrow beside the
+  tray): drag it out, or turn it on in *Windows Settings → Personalization → Taskbar → Other system tray
+  icons*. If it is off in *Settings → Appearance*, start OpenChatMix again to open it.
 - **The dial does nothing or the volume knob seems dead.** Make sure SteelSeries GG / Sonar is not
   running — the panel shows a warning while it is. Then use *Reconnect headset* from the tray menu,
   or unplug and reconnect the headset.

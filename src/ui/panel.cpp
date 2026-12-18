@@ -50,7 +50,17 @@ void Panel::SetTrayAnchor(HWND window, UINT id) {
 }
 
 void Panel::Show(Page page) {
+    ShowAs(page, window_ ? mode_ : TrayMode());
+}
+
+void Panel::ShowAs(Page page, PanelMode mode) {
+    if (window_ && mode_ != mode) {
+        Hide();
+    }
     if (window_) {
+        if (IsIconic(window_)) {
+            ShowWindow(window_, SW_RESTORE);
+        }
         GoTo(page);
         SetForegroundWindow(window_);
         return;
@@ -68,9 +78,17 @@ void Panel::Show(Page page) {
     tipShown_ = false;
     lastFrame_.QuadPart = 0;
     page_ = Page::Mixer;
-    CreatePanelWindow();
+    mode_ = mode;
+    if (mode == PanelMode::Window) {
+        CreateMainWindow();
+    } else {
+        CreatePanelWindow();
+    }
     if (page != Page::Mixer) {
         GoTo(page);
+    }
+    if (window_ && settings_.window.lastMode != mode) {
+        Edit([mode](Settings& s) { s.window.lastMode = mode; });
     }
 }
 
@@ -80,6 +98,9 @@ void Panel::Hide() {
     }
     StopRecording();
     menu_ = {};
+    if (mode_ == PanelMode::Window) {
+        SavePlacement();
+    }
     DestroyWindow(window_);
     canvas_.Shutdown();
     hiddenAt_ = GetTickCount64();
@@ -94,6 +115,21 @@ void Panel::Hide() {
 
 void Panel::Toggle() {
     if (browsing_) {
+        return;
+    }
+    if (window_ && mode_ == PanelMode::Window) {
+        // The click on the tray icon takes the focus from an active window just before it arrives.
+        const bool inFront = !IsIconic(window_) &&
+                             (GetForegroundWindow() == window_ ||
+                              (!windowActive_ && GetTickCount64() - deactivatedAt_ < kReopenGuardMs));
+        if (inFront) {
+            Hide();
+        } else {
+            if (IsIconic(window_)) {
+                ShowWindow(window_, SW_RESTORE);
+            }
+            SetForegroundWindow(window_);
+        }
         return;
     }
     if (window_) {
@@ -118,6 +154,13 @@ void Panel::SetUpdate(const UpdateView& update) {
 
 void Panel::SetBalanceDial(bool dial) {
     balanceDial_ = dial;
+}
+
+void Panel::SetDialUnread(bool unread) {
+    if (dialUnread_ != unread) {
+        dialUnread_ = unread;
+        Invalidate();
+    }
 }
 
 void Panel::SetBalanceOnHeadset(bool onHeadset) {
@@ -218,14 +261,15 @@ void Panel::CreatePanelWindow() {
     UINT dpiY = 96;
     GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
 
+    UpdateLayout();
     const RECT& work = info.rcWork;
     const float monitorScale = dpiX / 96.0f;
     const int margin = static_cast<int>(std::lround(kScreenMargin * monitorScale));
     // Short screens get a uniformly smaller layout instead of a clipped one.
-    const float scale = std::min(monitorScale, static_cast<float>(work.bottom - work.top - 2 * margin) / kHeight);
+    const float scale = std::min(monitorScale, static_cast<float>(work.bottom - work.top - 2 * margin) / height_);
     dpi_ = 96.0f * scale;
-    const int width = static_cast<int>(std::lround(kWidth * scale));
-    const int height = static_cast<int>(std::lround(kHeight * scale));
+    const int width = static_cast<int>(std::lround(width_ * scale));
+    const int height = static_cast<int>(std::lround(height_ * scale));
     int x = work.right - width - margin;
     int y = work.bottom - height - margin;
     // The corner on the tray's side: the left one beside a left taskbar, and on a right-to-left
@@ -262,6 +306,14 @@ void Panel::ApplyWindowTheme() {
     case Backdrop::Acrylic: backdrop = DWMSBT_TRANSIENTWINDOW; break;
     case Backdrop::Mica: backdrop = DWMSBT_MAINWINDOW; break;
     case Backdrop::Solid: break;
+    }
+    if (mode_ == PanelMode::Window) {
+        // DWMWA_BORDER_COLOR, from the Windows 11 SDK: the frame takes the theme's outline.
+        constexpr DWORD kBorderColor = 34;
+        const D2D1_COLOR_F& outline = palette_->outlineVariant;
+        const COLORREF color = RGB(std::lround(outline.r * 255.0f), std::lround(outline.g * 255.0f),
+                                   std::lround(outline.b * 255.0f));
+        DwmSetWindowAttribute(window_, kBorderColor, &color, sizeof(color));
     }
     const bool applied =
         SUCCEEDED(DwmSetWindowAttribute(window_, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop)));
@@ -313,6 +365,14 @@ LRESULT Panel::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lP
         }
         break;
     case WM_ACTIVATE:
+        if (mode_ == PanelMode::Window) {
+            windowActive_ = LOWORD(wParam) != WA_INACTIVE;
+            if (!windowActive_) {
+                deactivatedAt_ = GetTickCount64();
+            }
+            Invalidate();
+            break;
+        }
         // Deferred so the window is not destroyed in the middle of activation processing.
         if (LOWORD(wParam) == WA_INACTIVE && autoHide_ && !pinned_ && !browsing_) {
             PostMessageW(window, WM_CLOSE, 0, 0);
@@ -334,11 +394,108 @@ LRESULT Panel::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lP
         return 0;
     }
     case WM_SIZE:
+        if (wParam == SIZE_MINIMIZED) {
+            return 0;
+        }
         canvas_.Resize(LOWORD(lParam), HIWORD(lParam));
+        UpdateLayout();
+        Invalidate();
         return 0;
     case WM_DPICHANGED:
-        // The panel keeps the scale chosen when it opened.
+        // The panel keeps the scale chosen when it opened; the window takes its new monitor's.
+        if (mode_ == PanelMode::Window) {
+            UpdateWindowDpi();
+            canvas_.SetDpi(dpi_);
+            icons_.clear();
+            headerMarkBitmap_.Reset();
+            const RECT* suggested = reinterpret_cast<const RECT*>(lParam);
+            SetWindowPos(window, nullptr, suggested->left, suggested->top, suggested->right - suggested->left,
+                         suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
+            UpdateLayout();
+            Invalidate();
+        }
         return 0;
+    case WM_GETMINMAXINFO:
+        if (mode_ == PanelMode::Window) {
+            // The minimum size, in the window's scale, and never more than its monitor's work area.
+            auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
+            MONITORINFO monitor{};
+            monitor.cbSize = sizeof(monitor);
+            GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
+            const float scale = dpi_ / 96.0f;
+            info->ptMinTrackSize.x = std::min<LONG>(std::lround(design::kWindowMinWidth * scale),
+                                                    monitor.rcWork.right - monitor.rcWork.left);
+            info->ptMinTrackSize.y = std::min<LONG>(std::lround(design::kWindowMinHeight * scale),
+                                                    monitor.rcWork.bottom - monitor.rcWork.top);
+            return 0;
+        }
+        break;
+    case WM_NCCALCSIZE:
+        // The window draws its frame itself: the client area is the whole window. A maximized window reaches past
+        // the monitor by its resize edge, which the client area leaves out.
+        if (mode_ == PanelMode::Window && wParam) {
+            if (IsZoomed(window)) {
+                auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lParam);
+                const UINT dpi = GetDpiForWindow(window);
+                const int frameX =
+                    GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+                const int frameY =
+                    GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+                InflateRect(&params->rgrc[0], -frameX, -frameY);
+            }
+            return 0;
+        }
+        break;
+    case WM_NCHITTEST:
+        if (mode_ == PanelMode::Window) {
+            return HitTestFrame(lParam);
+        }
+        break;
+    case WM_NCMOUSEMOVE:
+        // The maximize button answers as one for the snap layouts, so its hover and press come as non-client input.
+        if (mode_ == PanelMode::Window) {
+            const uint32_t hot = wParam == HTMAXBUTTON ? kIdWinMaximize : 0;
+            if (hot) {
+                TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE | TME_NONCLIENT, window, 0};
+                TrackMouseEvent(&track);
+            }
+            if (hotId_ != hot && (hot || hotId_ == kIdWinMaximize)) {
+                hotId_ = hot;
+                Invalidate();
+            }
+        }
+        break;
+    case WM_NCMOUSELEAVE:
+        if (hotId_ == kIdWinMaximize) {
+            hotId_ = 0;
+            pressedId_ = 0;
+            Invalidate();
+        }
+        break;
+    case WM_NCLBUTTONDOWN:
+        if (mode_ == PanelMode::Window && wParam == HTMAXBUTTON) {
+            pressedId_ = kIdWinMaximize;
+            Invalidate();
+            return 0;
+        }
+        break;
+    case WM_NCLBUTTONUP:
+        if (mode_ == PanelMode::Window && wParam == HTMAXBUTTON) {
+            const bool pressed = pressedId_ == kIdWinMaximize;
+            pressedId_ = 0;
+            if (pressed) {
+                ToggleMaximize();
+            }
+            Invalidate();
+            return 0;
+        }
+        break;
+    case WM_APP_SWITCH_MODE: {
+        // Posted by the buttons, so the window is not destroyed while its own click runs.
+        const Page page = page_;
+        ShowAs(page, static_cast<PanelMode>(wParam));
+        return 0;
+    }
     case WM_APP_FRAME:
         if (animating_) {
             InvalidateRect(window, nullptr, FALSE);
@@ -471,7 +628,18 @@ void Panel::Render() {
 
     canvas_.Begin();
     canvas_.Clear({0.0f, 0.0f, 0.0f, 0.0f});
-    canvas_.FillRect({0.0f, 0.0f, kWidth, kHeight}, Alpha(P().surface, backdrop_ ? P().surfaceAlpha : 1.0f));
+    SetOrigin({});
+    canvas_.FillRect({0.0f, 0.0f, clientWidth_, clientHeight_},
+                     Alpha(P().surface, backdrop_ ? P().surfaceAlpha : 1.0f));
+    const bool window = mode_ == PanelMode::Window;
+    if (window) {
+        DrawRail();
+        DrawTopBar();
+    }
+    SetOrigin(contentOrigin_);
+    if (window) {
+        canvas_.PushClip({0.0f, 0.0f, width_, height_});
+    }
     switch (page_) {
     case Page::Mixer: DrawMixer(); break;
     case Page::Equalizer: DrawEqualizerPage(); break;
@@ -499,12 +667,15 @@ void Panel::Render() {
     case Page::AddOnDisplay: DrawAddOnDisplay(); break;
     }
     DrawSnackbar();
-    if (page_ != Page::Welcome) {
+    if (window) {
+        canvas_.PopClip();
+    } else if (page_ != Page::Welcome) {
         DrawNavigationBar();
     }
     drawingMenu_ = true;
     DrawMenu();
     drawingMenu_ = false;
+    SetOrigin({});
     DrawTooltip();
     DrawFocusRing();
     if (canvas_.End() == D2DERR_RECREATE_TARGET) {
@@ -570,7 +741,134 @@ Page Panel::TabOf(Page page) const {
 }
 
 float Panel::ContentBottom() const {
-    return page_ == Page::Welcome ? kHeight : kHeight - kNavHeight;
+    return page_ == Page::Welcome || mode_ == PanelMode::Window ? height_ : height_ - kNavHeight;
+}
+
+void Panel::SetOrigin(D2D1_POINT_2F origin) {
+    origin_ = origin;
+    canvas_.SetOrigin(origin);
+}
+
+float Panel::SectionHeading(const wchar_t* title, float y) {
+    return flow_.columns > 1 ? SectionTitle(title, y) : y;
+}
+
+int Panel::SectionColumns() const {
+    // As many columns as fit at least the panel's width each, up to three.
+    return mode_ != PanelMode::Window ? 1 : std::clamp(static_cast<int>(width_ / design::kPanelWidth), 1, 3);
+}
+
+float Panel::BeginSections(float top, int maxColumns) {
+    flow_ = {};
+    flow_.columns = std::clamp(maxColumns, 1, SectionColumns());
+    if (flow_.columns == 1) {
+        return top;
+    }
+    flow_.pageWidth = width_;
+    flow_.pageOrigin = origin_;
+    if (!hitClip_.empty()) {
+        flow_.clip = hitClip_.back();
+    }
+    flow_.bottoms.fill(top);
+    EnterColumn(0);
+    return top;
+}
+
+void Panel::EnterColumn(int column) {
+    flow_.current = column;
+    const float width = std::floor(flow_.pageWidth / flow_.columns);
+    const float left = column * width;
+    width_ = column == flow_.columns - 1 ? flow_.pageWidth - left : width;
+    SetOrigin({flow_.pageOrigin.x + left, flow_.pageOrigin.y});
+    if (flow_.clip) {
+        hitClip_.back() = Moved(*flow_.clip, {-left, 0.0f});
+    }
+}
+
+void Panel::LeaveColumns() {
+    width_ = flow_.pageWidth;
+    SetOrigin(flow_.pageOrigin);
+    if (flow_.clip) {
+        hitClip_.back() = *flow_.clip;
+    }
+}
+
+float Panel::NextSection(float y) {
+    if (flow_.columns == 1) {
+        return y;
+    }
+    if (flow_.current < 0) {
+        flow_.bottoms.fill(y);
+    } else {
+        flow_.bottoms[flow_.current] = y;
+    }
+    int best = 0;
+    for (int column = 1; column < flow_.columns; ++column) {
+        if (flow_.bottoms[column] < flow_.bottoms[best] - 0.5f) {
+            best = column;
+        }
+    }
+    EnterColumn(best);
+    return flow_.bottoms[best];
+}
+
+float Panel::WideSection(float y) {
+    if (flow_.columns == 1) {
+        return y;
+    }
+    if (flow_.current >= 0) {
+        flow_.bottoms[flow_.current] = y;
+    }
+    const float bottom = *std::max_element(flow_.bottoms.begin(), flow_.bottoms.begin() + flow_.columns);
+    LeaveColumns();
+    flow_.current = -1;
+    return bottom;
+}
+
+float Panel::EndSections(float y) {
+    if (flow_.columns == 1) {
+        return y;
+    }
+    if (flow_.current < 0) {
+        flow_.bottoms.fill(y);
+    } else {
+        flow_.bottoms[flow_.current] = y;
+    }
+    const float bottom = *std::max_element(flow_.bottoms.begin(), flow_.bottoms.begin() + flow_.columns);
+    LeaveColumns();
+    flow_ = {};
+    return bottom;
+}
+
+void Panel::InColumn(float left, float width, const std::function<void()>& draw) {
+    const float pageWidth = width_;
+    const D2D1_POINT_2F pageOrigin = origin_;
+    // A scrolling area's clip, in the page's coordinates, moves with the column.
+    std::optional<D2D1_RECT_F> clip;
+    if (!hitClip_.empty()) {
+        clip = hitClip_.back();
+        hitClip_.back() = Moved(*clip, {-left, 0.0f});
+    }
+    width_ = width;
+    SetOrigin({pageOrigin.x + left, pageOrigin.y});
+    draw();
+    SetOrigin(pageOrigin);
+    width_ = pageWidth;
+    if (clip) {
+        hitClip_.back() = *clip;
+    }
+}
+
+std::vector<Panel::NavDestination> Panel::NavDestinations() const {
+    std::vector<NavDestination> destinations{{Page::Mixer, kGlyphMixer, Text::Mixer}};
+    if (settings_.equalizer) {
+        destinations.push_back({Page::Equalizer, kGlyphEqualizer, Text::Equalizers});
+    }
+    if (HeadsetTabVisible()) {
+        destinations.push_back({Page::Headset, kGlyphHeadphones, Text::HeadsetPage});
+    }
+    destinations.push_back({Page::Settings, kGlyphSettings, Text::Settings});
+    return destinations;
 }
 
 void Panel::GoTo(Page page) {
@@ -662,31 +960,19 @@ void Panel::GoBack() {
 void Panel::DrawNavigationBar() {
     const Palette& p = P();
     const float top = ContentBottom();
-    canvas_.FillRect({0.0f, top, kWidth, kHeight}, Alpha(p.surfaceContainer, backdrop_ ? 0.94f : 1.0f));
+    canvas_.FillRect({0.0f, top, width_, height_}, Alpha(p.surfaceContainer, backdrop_ ? 0.94f : 1.0f));
     // Swallows clicks so nothing underneath reacts through the bar.
-    AddHit({{0.0f, top, kWidth, kHeight}, kIdNavigation + 7, [] {}});
+    AddHit({{0.0f, top, width_, height_}, kIdNavigation + 7, [] {}});
 
-    struct Destination {
-        Page page;
-        wchar_t glyph;
-        Text label;
-    };
-    std::vector<Destination> destinations{{Page::Mixer, kGlyphMixer, Text::Mixer}};
-    if (settings_.equalizer) {
-        destinations.push_back({Page::Equalizer, kGlyphEqualizer, Text::Equalizers});
-    }
-    if (HeadsetTabVisible()) {
-        destinations.push_back({Page::Headset, kGlyphHeadphones, Text::HeadsetPage});
-    }
-    destinations.push_back({Page::Settings, kGlyphSettings, Text::Settings});
+    const std::vector<NavDestination> destinations = NavDestinations();
 
     // Material 3 Expressive navigation bar: the active indicator springs open around the icon.
     const Page current = TabOf(page_);
-    const float width = kWidth / destinations.size();
+    const float width = width_ / destinations.size();
     const float indicatorTop = top + 6.0f;
     const float indicatorHeight = 32.0f;
     for (size_t i = 0; i < destinations.size(); ++i) {
-        const Destination& destination = destinations[i];
+        const NavDestination& destination = destinations[i];
         const float center = width * (i + 0.5f);
         const uint32_t id = kIdNavigation + static_cast<uint32_t>(destination.page);
         const bool active = destination.page == current;
@@ -706,7 +992,7 @@ void Panel::DrawNavigationBar() {
         }
         canvas_.Text(T(destination.label), {center - width / 2.0f, top + 40.0f, center + width / 2.0f, top + 58.0f},
                      TextStyle::LabelMedium, Mix(p.onSurfaceVariant, p.onSurface, fill), TextAlign::Center);
-        AddHit({{center - width / 2.0f, top, center + width / 2.0f, kHeight}, id, [this, page = destination.page] {
+        AddHit({{center - width / 2.0f, top, center + width / 2.0f, height_}, id, [this, page = destination.page] {
                     GoTo(page);
                 }});
     }
@@ -718,7 +1004,7 @@ void Panel::DrawHeader(const wchar_t* title, const wchar_t* subtitle, float trai
                [this] { GoBack(); });
     Tooltip(kIdBack, T(Text::TipBack));
     const float left = kGutter + design::kIconButtonSize + design::kSpace1;
-    const float right = kWidth - kGutter - trailing;
+    const float right = width_ - kGutter - trailing;
     if (subtitle && *subtitle) {
         canvas_.Text(title, {left, middle - 18.0f, right, middle + 2.0f}, TextStyle::TitleMedium, P().onSurface);
         canvas_.Text(subtitle, {left, middle + 2.0f, right, middle + 18.0f}, TextStyle::BodySmall,
@@ -729,25 +1015,25 @@ void Panel::DrawHeader(const wchar_t* title, const wchar_t* subtitle, float trai
 }
 
 void Panel::DrawTitle(const wchar_t* title) {
-    canvas_.Text(title, {kInset, 0.0f, kWidth - kGutter - design::kIconButtonSize, kHeaderHeight},
-                 TextStyle::TitleLarge, P().onSurface);
-    DrawPinButton();
+    canvas_.Text(title, {kInset, 0.0f, width_ - kGutter - HeaderActionsWidth(), kHeaderHeight}, TextStyle::TitleLarge,
+                 P().onSurface);
+    DrawHeaderActions();
 }
 
 float Panel::SectionTitle(const wchar_t* title, float y) {
-    canvas_.Text(title, {kInset, y, kWidth - kInset, y + design::kSpace5}, TextStyle::TitleSmall, P().primary);
+    canvas_.Text(title, {kInset, y, width_ - kInset, y + design::kSpace5}, TextStyle::TitleSmall, P().primary);
     return y + design::kSectionTitleHeight;
 }
 
 float Panel::PageHint(const wchar_t* text, float y, std::optional<D2D1_COLOR_F> color) {
-    const float height = std::ceil(canvas_.MeasureHeight(text, TextStyle::BodySmall, kWidth - 2.0f * kInset));
-    canvas_.Text(text, {kInset, y, kWidth - kInset, y + height}, TextStyle::BodySmall,
+    const float height = std::ceil(canvas_.MeasureHeight(text, TextStyle::BodySmall, width_ - 2.0f * kInset));
+    canvas_.Text(text, {kInset, y, width_ - kInset, y + height}, TextStyle::BodySmall,
                  color.value_or(P().onSurfaceVariant), TextAlign::Leading, true);
     return y + height + design::kPageHintGap;
 }
 
 D2D1_RECT_F Panel::Card(float top, float height) {
-    const D2D1_RECT_F card{kGutter, top, kWidth - kGutter, top + height};
+    const D2D1_RECT_F card{kGutter, top, width_ - kGutter, top + height};
     canvas_.FillRound(card, design::kRadiusGroup, Alpha(P().surfaceContainer, P().tileAlpha));
     return card;
 }
@@ -779,7 +1065,7 @@ void Panel::DrawTile(const D2D1_RECT_F& rect, uint32_t id, bool first, bool last
 }
 
 float Panel::BeginScroll(Page page, float top) {
-    const D2D1_RECT_F area{0.0f, top, kWidth, ContentBottom()};
+    const D2D1_RECT_F area{0.0f, top, width_, ContentBottom()};
     const uint64_t key = AnimKey(kIdSettingsPage, static_cast<uint32_t>(page));
     const float offset = Animate(key, scroll_[page], design::kSpringScroll, true);
     Hit wheel;
@@ -802,7 +1088,7 @@ void Panel::EndScroll(Page page, float top, float y) {
     hitClip_.pop_back();
     pageScrollDepth_ = 0;
     canvas_.PopClip();
-    const D2D1_RECT_F area{0.0f, top, kWidth, ContentBottom()};
+    const D2D1_RECT_F area{0.0f, top, width_, ContentBottom()};
     const float offset = AnimatedValue(AnimKey(kIdSettingsPage, static_cast<uint32_t>(page)), 0.0f);
     const float content = y + offset - top + 12.0f;
     const float maxScroll = std::max(0.0f, content - (area.bottom - area.top));
@@ -828,6 +1114,7 @@ void Panel::ScrollBy(uint64_t key, float& target, float distance, float maxScrol
 }
 
 void Panel::AddHit(Hit hit) {
+    hit.origin = origin_;
     // Anything that acts on a click or a drag is a focus stop. The menu's backdrop and list surface,
     // the page's wheel area and the mixer card's wheel area are not.
     const bool focusable = hit.id != 0 && (hit.click || hit.drag) && hit.id != kIdMenu && hit.id != kIdMenuList &&
@@ -837,12 +1124,13 @@ void Panel::AddHit(Hit hit) {
                                   [&](const Focusable& known) { return known.id == hit.id; })) {
         Focusable stop;
         stop.id = hit.id;
-        stop.rect = hit.rect;
-        stop.clip = hitClip_.empty() ? D2D1_RECT_F{0.0f, 0.0f, kWidth, kHeight} : hitClip_.back();
+        stop.rect = Moved(hit.rect, origin_);
+        stop.clip = Moved(hitClip_.empty() ? D2D1_RECT_F{0.0f, 0.0f, width_, height_} : hitClip_.back(), origin_);
         stop.pageScroll = pageScrollDepth_ != 0 && hitClip_.size() == pageScrollDepth_;
         stop.inMenu = drawingMenu_;
         stop.click = hit.click;
         stop.wheel = hit.wheel;
+        stop.origin = origin_;
         focusables_.push_back(std::move(stop));
     }
     if (!hitClip_.empty()) {
@@ -851,6 +1139,14 @@ void Panel::AddHit(Hit hit) {
                     std::min(hit.rect.right, clip.right), std::min(hit.rect.bottom, clip.bottom)};
         if (hit.rect.right <= hit.rect.left || hit.rect.bottom <= hit.rect.top) {
             return;
+        }
+    }
+    if (origin_.x != 0.0f || origin_.y != 0.0f) {
+        hit.rect = Moved(hit.rect, origin_);
+        if (hit.drag) {
+            hit.drag = [drag = std::move(hit.drag), origin = origin_](float x, float y) {
+                drag(x - origin.x, y - origin.y);
+            };
         }
     }
     hits_.push_back(std::move(hit));
@@ -906,7 +1202,9 @@ bool Panel::ActivateFocus() {
     }
     // The click may change the page and with it the focus stops.
     const std::function<void()> click = stop->click;
+    clickOrigin_ = stop->origin;
     click();
+    clickOrigin_ = contentOrigin_;
     Invalidate();
     return true;
 }
@@ -1025,9 +1323,10 @@ void Panel::DrawTooltip() {
     const float width = textWidth + 2.0f * kPadding;
     const float height = std::max(24.0f, textHeight + 8.0f);
     const D2D1_RECT_F& at = anchor->rect;
-    const float left = std::clamp((at.left + at.right - width) / 2.0f, kGutter, kWidth - kGutter - width);
+    const float left = std::clamp((at.left + at.right - width) / 2.0f, kGutter, clientWidth_ - kGutter - width);
     float top = at.bottom + design::kSpace1;
-    if (top + height > ContentBottom() - design::kSpace1 && at.top - design::kSpace1 - height >= design::kSpace1) {
+    const float bottom = contentOrigin_.y + ContentBottom();
+    if (top + height > bottom - design::kSpace1 && at.top - design::kSpace1 - height >= design::kSpace1) {
         top = at.top - design::kSpace1 - height;
     }
     const D2D1_RECT_F box{left, top, left + width, top + height};
@@ -1116,10 +1415,10 @@ void Panel::DrawSegmented(const D2D1_RECT_F& rect, uint32_t baseId, std::span<co
 
 void Panel::DrawSwitchRow(uint32_t id, float top, const wchar_t* label, bool on, std::function<void()> toggle) {
     const Palette& p = P();
-    const float switchLeft = kWidth - kInset - design::kSwitchWidth;
+    const float switchLeft = width_ - kInset - design::kSwitchWidth;
     DrawRowLabel(label, {kInset, top, switchLeft - design::kSpace3, top + kRowHeight}, p.onSurface);
     const float trackTop = top + (kRowHeight - design::kSwitchHeight) / 2.0f;
-    DrawSwitch({switchLeft, trackTop, kWidth - kInset, trackTop + design::kSwitchHeight}, on, id);
+    DrawSwitch({switchLeft, trackTop, width_ - kInset, trackTop + design::kSwitchHeight}, on, id);
     AddHit({TileRect(top, kRowHeight), id, std::move(toggle)});
 }
 
@@ -1145,7 +1444,7 @@ void Panel::DrawSwitch(const D2D1_RECT_F& track, bool on, uint32_t id) {
 }
 
 D2D1_RECT_F Panel::TileRect(float top, float height) const {
-    return {kGutter, top, kWidth - kGutter, top + height};
+    return {kGutter, top, width_ - kGutter, top + height};
 }
 
 void Panel::DrawRowLabel(std::wstring_view text, const D2D1_RECT_F& rect, D2D1_COLOR_F color) {
@@ -1219,7 +1518,8 @@ D2D1_RECT_F Panel::DrawDropdown(uint32_t id, float right, float centerY, const s
 void Panel::OpenMenu(const D2D1_RECT_F& anchor, std::vector<MenuItem> items, int selected,
                      std::function<void(int)> choose, bool searchable) {
     menu_.open = true;
-    menu_.anchor = anchor;
+    // The anchor is in the coordinates of the drawing that made the button; the menu is drawn in the page's.
+    menu_.anchor = Moved(anchor, {clickOrigin_.x - contentOrigin_.x, clickOrigin_.y - contentOrigin_.y});
     menu_.items = std::move(items);
     menu_.selected = selected;
     menu_.choose = std::move(choose);
@@ -1299,7 +1599,10 @@ void Panel::DrawMenu() {
 
     // Everything outside the menu only closes it.
     Hit scrim;
-    scrim.rect = {0.0f, 0.0f, kWidth, kHeight};
+    // In the menu's own coordinates, which are the pages'.
+    const D2D1_RECT_F everything{-contentOrigin_.x, -contentOrigin_.y, clientWidth_ - contentOrigin_.x,
+                                 clientHeight_ - contentOrigin_.y};
+    scrim.rect = everything;
     scrim.id = kIdMenu;
     scrim.click = [this] { CloseMenu(); };
     scrim.wheel = [](int) {};
@@ -1319,9 +1622,9 @@ void Panel::DrawMenu() {
     if (matches.empty()) {
         content += kItemHeight;  // "Nothing found".
     }
-    const float width = std::clamp(menu_.anchor.right - menu_.anchor.left, 220.0f, kWidth - 2.0f * kMargin);
-    const float left = std::clamp(menu_.anchor.left, kMargin, kWidth - kMargin - width);
-    const float below = kHeight - kMargin - (menu_.anchor.bottom + 4.0f);
+    const float width = std::clamp(menu_.anchor.right - menu_.anchor.left, 220.0f, width_ - 2.0f * kMargin);
+    const float left = std::clamp(menu_.anchor.left, kMargin, width_ - kMargin - width);
+    const float below = height_ - kMargin - (menu_.anchor.bottom + 4.0f);
     const float above = menu_.anchor.top - 4.0f - kMargin;
     const bool down = below >= std::min(full, 260.0f) || below >= above;
     const float height = std::min(full, down ? below : above);
@@ -1351,7 +1654,7 @@ void Panel::DrawMenu() {
     const D2D1_RECT_F shown = down ? D2D1_RECT_F{rect.left, rect.top, rect.right, rect.top + reveal}
                                    : D2D1_RECT_F{rect.left, rect.bottom - reveal, rect.right, rect.bottom};
     // The menu stands out by its raised tone over the dimmed page; it needs no shadow.
-    canvas_.FillRect({0.0f, 0.0f, kWidth, kHeight},
+    canvas_.FillRect(everything,
                      {0.0f, 0.0f, 0.0f, design::kScrimOpacity * appear});
     canvas_.FillRound(shown, design::kRadiusMenu, Alpha(p.surfaceContainerHighest, appear));
 
@@ -1421,11 +1724,13 @@ void Panel::DrawMenu() {
         const D2D1_RECT_F row{rect.left + 6.0f, y, rect.right - 6.0f, y + kItemHeight};
         const uint32_t id = PartId(kIdMenu, static_cast<uint32_t>(i) + 1);
         const bool chosen = menu_.checks ? item.checked : static_cast<int>(i) == menu_.selected;
-        if (chosen) {
+        // A menu of checks marks its ticked items with the tick alone; a filled row marks the one choice of a menu.
+        const bool filled = chosen && !menu_.checks;
+        if (filled) {
             canvas_.FillRound(row, design::kRadiusMenuItem, Alpha(p.secondaryContainer, appear));
         }
         StateLayer(id, row, design::kRadiusMenuItem, p.onSurface);
-        const D2D1_COLOR_F color = chosen ? p.onSecondaryContainer : item.action ? p.primary : p.onSurface;
+        const D2D1_COLOR_F color = filled ? p.onSecondaryContainer : item.action ? p.primary : p.onSurface;
         if (item.action) {
             canvas_.FillRect({rect.left + 12.0f, y - 0.5f, rect.right - 12.0f, y + 0.5f},
                              Alpha(p.outlineVariant, appear));
@@ -1438,7 +1743,8 @@ void Panel::DrawMenu() {
         canvas_.Text(item.text, {textLeft, y, row.right - (chosen || item.action ? 36.0f : 12.0f), y + kItemHeight},
                      TextStyle::BodyLarge, Alpha(color, appear));
         if (chosen) {
-            canvas_.Glyph(kGlyphCheck, {row.right - 20.0f, y + kItemHeight / 2.0f}, 14.0f, Alpha(color, appear));
+            canvas_.Glyph(kGlyphCheck, {row.right - 20.0f, y + kItemHeight / 2.0f}, 14.0f,
+                          Alpha(filled ? color : p.primary, appear));
         } else if (item.action) {
             canvas_.Glyph(kGlyphChevronRight, {row.right - 20.0f, y + kItemHeight / 2.0f}, design::kSmallIconSize,
                           Alpha(color, appear));
@@ -1476,7 +1782,7 @@ float Panel::NavRowHeight(wchar_t glyph, const std::wstring& subtitle, float tra
     if (subtitle.empty()) {
         return kRowHeight;
     }
-    const float width = design::kTrailingIconCenter - design::kSpace4 - trailing -
+    const float width = TrailingIconCenter() - design::kSpace4 - trailing -
                         (glyph ? design::kLeadingTextInset : kInset);
     if (canvas_.Measure(subtitle, TextStyle::BodySmall) <= width) {
         return design::kTwoLineRowHeight;
@@ -1493,7 +1799,7 @@ float Panel::DrawNavRow(uint32_t id, float top, wchar_t glyph, D2D1_COLOR_F glyp
                               : subtitle.empty() ? kRowHeight
                                                  : design::kTwoLineRowHeight;
     const float textLeft = glyph ? design::kLeadingTextInset : kInset;
-    const float textRight = design::kTrailingIconCenter - design::kSpace4 - trailing;
+    const float textRight = TrailingIconCenter() - design::kSpace4 - trailing;
     if (glyph) {
         canvas_.Glyph(glyph, {design::kLeadingIconCenter, top + height / 2.0f}, design::kIconSize - 2.0f, glyphColor);
     }
@@ -1508,7 +1814,7 @@ float Panel::DrawNavRow(uint32_t id, float top, wchar_t glyph, D2D1_COLOR_F glyp
                       wrapped ? top + height - design::kHintBottomGap : top + 50.0f},
                      TextStyle::BodySmall, p.onSurfaceVariant, TextAlign::Leading, wrapped);
     }
-    canvas_.Glyph(kGlyphChevronRight, {design::kTrailingIconCenter, top + height / 2.0f}, design::kSmallIconSize,
+    canvas_.Glyph(kGlyphChevronRight, {TrailingIconCenter(), top + height / 2.0f}, design::kSmallIconSize,
                   p.onSurfaceVariant);
     AddHit({TileRect(top, height), id, std::move(click)});
     return top + height;
@@ -1516,13 +1822,13 @@ float Panel::DrawNavRow(uint32_t id, float top, wchar_t glyph, D2D1_COLOR_F glyp
 
 void Panel::DrawHint(const wchar_t* text, float top, float height) {
     // height comes from HintHeight and includes the gap below the text.
-    canvas_.Text(text, {kInset, top, kWidth - kInset, top + height - design::kHintBottomGap}, TextStyle::BodySmall,
+    canvas_.Text(text, {kInset, top, width_ - kInset, top + height - design::kHintBottomGap}, TextStyle::BodySmall,
                  P().onSurfaceVariant, TextAlign::Leading, true);
 }
 
 float Panel::HintHeight(const wchar_t* text, float width) {
     // The default width matches DrawHint; the height includes the gap to the tile's edge.
-    const float wrap = width > 0.0f ? width : kWidth - 2.0f * kInset;
+    const float wrap = width > 0.0f ? width : width_ - 2.0f * kInset;
     return std::ceil(canvas_.MeasureHeight(text, TextStyle::BodySmall, wrap)) + design::kHintBottomGap;
 }
 
@@ -1601,7 +1907,7 @@ void Panel::DrawSnackbar() {
     }
     const Palette& p = P();
     const float bottom = ContentBottom() - 12.0f;
-    const D2D1_RECT_F bar{16.0f, bottom - 56.0f, kWidth - 16.0f, bottom};
+    const D2D1_RECT_F bar{16.0f, bottom - 56.0f, width_ - 16.0f, bottom};
     canvas_.FillRound({bar.left, bar.top + 2.0f, bar.right, bar.bottom + 2.0f}, 8.0f, {0.0f, 0.0f, 0.0f, 0.18f});
     canvas_.FillRound(bar, 8.0f, p.inverseSurface);
     // Swallows clicks so the list underneath does not react through the bar.
@@ -1726,8 +2032,10 @@ void Panel::OnMouseUp(float x, float y) {
             break;
         }
     }
+    D2D1_POINT_2F origin = contentOrigin_;
     if (const Hit* hit = HitAt(x, y, false); hit && hit->id == pressed && hit->click) {
         click = hit->click;
+        origin = hit->origin;
     }
     Invalidate();
     // The actions may close the panel, so they run last.
@@ -1736,7 +2044,9 @@ void Panel::OnMouseUp(float x, float y) {
     }
     if (click) {
         clicking_ = true;
+        clickOrigin_ = origin;
         click();
+        clickOrigin_ = contentOrigin_;
         clicking_ = false;
     }
 }
@@ -1858,7 +2168,8 @@ bool Panel::OnKey(UINT key, bool down) {
             GoBack();
         } else if (page_ != Page::Mixer) {
             GoTo(Page::Mixer);
-        } else {
+        } else if (mode_ == PanelMode::Panel) {
+            // The window closes only by its own button, as windows do.
             Hide();
         }
         return true;

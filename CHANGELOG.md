@@ -1,5 +1,45 @@
 # Changelog
 
+## 4.0.0 — unreleased
+
+- **Window mode.** Besides the tray panel, OpenChatMix opens as a regular window that can be moved, resized,
+  snapped and maximized, with a Material 3 frame of its own: a navigation rail at the left (*Mixer*, *Equalizer*,
+  *Headset*, *Settings*, and *Panel* at the bottom to go back to the tray panel) and, on every tab, a top bar with
+  the headset's status and battery. The window shows on the taskbar and in Alt + Tab; *Minimize* keeps it there,
+  *Close* hides it into the tray, and it opens again where it was, maximized or not, on the same monitor, or on the
+  main one when that monitor is gone. It is at least 720 × 640; on a screen too low for that, it scales down as a
+  whole, as the panel does.
+- **Panel or window.** The button beside the pin opens the window from the panel's *Mixer* and *Settings* tabs (the
+  other tabs keep that room for the equalizer's channels and the headset's name); *Panel* on the rail goes back, and
+  the tray menu opens whichever of the two a click on the icon does not. Either way the open tab stays. *Settings → General → Open from
+  the tray* chooses what a click on the tray icon opens: the one used last (the default), the panel or the window.
+- **Pages for a wide screen.** In the window, the settings pages, the *Headset* tab and the add-ons' pages lay their
+  sections out in two or three columns, each starting under a title. *Settings → Devices* shows the output devices
+  and the microphones side by side, and an app profile its balance beside its equalizers.
+- **Equalizer in the window**: a large graph, marked finely from 10 Hz to 20 kHz (the bands still start at 20 Hz),
+  with the band editor, the effects and the plugins in columns under it, so a channel fits on the screen without
+  scrolling.
+- **Mixer in the window**: the groups form a grid of cards when there is room, and a column at the right holds quick
+  actions, the switches of the settings pages that differ from a fresh start or the ones picked with the pencil
+  beside its title, then the microphone's processing with the microphone it takes and the devices in use, each a
+  click away from its page. *Settings → Appearance → Window* turns the column off, leaving ChatMix and the groups.
+- **Balance in OpenChatMix** (*Settings → Audio*, Arctis Pro Wireless, Arctis Pro + GameDAC and Arctis 5): their
+  ChatMix dial mixes Game and Chat in the headset, but OpenChatMix cannot read where it stands. With this on, the
+  slider, the hotkeys and the mouse wheel balance Game and Chat in OpenChatMix as on other headphones, with the dial
+  left in the middle. Asked for by [@PhilHM07](https://github.com/PhilHM07) in
+  [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30).
+- **The tray icon can go**: *Settings → Appearance → Tray icon → Show in the tray*. Without it OpenChatMix keeps
+  working, hotkeys and popups included, and starting it again opens it.
+- Starting OpenChatMix a second time opens the running one also when that one runs as administrator, as through the
+  sign-in task, and the new start does not. Windows dropped the message between them before.
+- Dragging a slider or an equalizer band no longer stutters when OpenChatMix starts with Windows through the sign-in
+  task: each change asked the Task Scheduler whether it does, which takes tens of milliseconds. The answer is now
+  kept, and asked again when it changes or the tray menu opens.
+- Menus with checkmarks mark the chosen entries with the checkmark alone, and *Settings* ends with a link to support
+  the project on [Ko-fi](https://ko-fi.com/swiftlyx).
+- The preview build lays the window out as at another display scale with `--dpi N` (120 = 125%, 144 = 150%), small
+  screens included.
+
 ## 3.3.0 — 2026-12-17
 
 - The icon at the top of the panel follows the tray icon: its bars turn into the same mark at the even balance and

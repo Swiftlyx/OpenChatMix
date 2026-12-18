@@ -10,6 +10,8 @@
 //                  running ones, so pictures for the README come out the same each time and show nothing private.
 //   --headset N    starts with the N-th headset of the menu (0-based) instead of the Arctis Nova Pro Wireless.
 //   --companion    shows Bluetooth headphones beside the headset, with their battery, as a second status line.
+//   --dpi N        lays the window out as on a monitor at N DPI (120 = 125%, 144 = 150%), its work area included, to
+//                  check other scales and small screens on this one.
 // Scripts can choose the menu's entries by posting WM_COMMAND with the entry's command to the "OpenChatMix.Preview"
 // window.
 
@@ -45,6 +47,10 @@ constexpr wchar_t kWindowClass[] = L"OpenChatMix.Preview";
 constexpr UINT kTrayId = 1;
 constexpr UINT WM_APP_TRAY = WM_APP + 1;
 constexpr UINT kIconId = 1;
+constexpr UINT_PTR kSaveTimer = 1;
+constexpr UINT kSaveDelayMs = 500;
+constexpr UINT_PTR kPushTimer = 2;
+constexpr UINT kPushDelayMs = 100;
 
 // Menu commands.
 enum : UINT {
@@ -53,6 +59,7 @@ enum : UINT {
     kCmdGg,
     kCmdCharging,
     kCmdHeadsetOff,
+    kCmdShowWindow,
     kCmdHeadsetBase = 200,    // + headset choice
     kCmdBatteryBase = 300,    // + index in kBatteryLevels
     kCmdBluetoothBase = 400,  // + BluetoothState
@@ -110,6 +117,7 @@ struct MenuTexts {
     const wchar_t* update;
     const wchar_t* updateStates[7];
     const wchar_t* show;
+    const wchar_t* showWindow;
     const wchar_t* quit;
     const wchar_t* importNote;
     const wchar_t* pluginNote;
@@ -128,6 +136,7 @@ const MenuTexts kEnglish = {
     L"Update",
     {L"Not checked", L"Checking", L"Up to date", L"Available", L"Installing", L"Failed", L"Check failed"},
     L"Show the panel",
+    L"Show the window",
     L"Quit the preview",
     L"This file holds OpenChatMix settings. OpenChatMix takes them and restarts; the preview leaves its settings as "
     L"they are.",
@@ -148,6 +157,7 @@ const MenuTexts kUkrainian = {
     {L"Не перевірялося", L"Перевірка", L"Остання версія", L"Доступне", L"Встановлення", L"Помилка",
      L"Не вдалося перевірити"},
     L"Показати панель",
+    L"Показати вікно",
     L"Закрити перегляд",
     L"У цьому файлі є налаштування OpenChatMix. OpenChatMix бере їх і перезапускається; перегляд свої налаштування не "
     L"змінює.",
@@ -395,7 +405,8 @@ void PushHeadset() {
                             Current().family == DeviceFamily::Arctis5 ||
                             Current().family == DeviceFamily::ArctisProGameDac;
     g.panel->SetBalanceDial(Current().steelSeries && !WithoutDial(Current().family) && !dialUnread);
-    g.panel->SetBalanceOnHeadset(Current().steelSeries && dialUnread);
+    g.panel->SetBalanceOnHeadset(Current().steelSeries && dialUnread && !g.settings.balanceInApp);
+    g.panel->SetDialUnread(Current().steelSeries && dialUnread);
 }
 
 std::vector<AudioEndpoint> ListedDevices(ui::DeviceList list);
@@ -664,7 +675,17 @@ void PushAll() {
     UpdateTray(NIM_MODIFY);
 }
 
+// Written a moment after the last change, as the app does, so a dragged control does not write the file each move.
 void Save() {
+    if (!g.window) {
+        SaveSettings(g.iniPath, g.settings);
+        return;
+    }
+    SetTimer(g.window, kSaveTimer, kSaveDelayMs, nullptr);
+}
+
+void SaveNow() {
+    KillTimer(g.window, kSaveTimer);
     SaveSettings(g.iniPath, g.settings);
 }
 
@@ -888,12 +909,11 @@ public:
         if (!(before == g.settings.appearance)) {
             ApplyAppearance();
         }
+        PushHeadset();
         PushSettings();
-        PushRouting();
-        PushMic();
-        PushAddOns();
-        PushOutputs();
-        PushApps();
+        // Devices and apps are listed from Windows, which takes milliseconds each: a run of edits, as a dragged
+        // control makes, refreshes them once, when it ends.
+        SetTimer(g.window, kPushTimer, kPushDelayMs, nullptr);
     }
     std::vector<AudioEndpoint> PlaybackDevices() override {
         std::vector<AudioEndpoint> endpoints = ListRenderEndpoints();
@@ -987,7 +1007,7 @@ public:
     void OnOpenReleasePage() override {}
     void OnQuit() override { PostMessageW(g.window, WM_CLOSE, 0, 0); }
     bool OnSettingsExport(const std::wstring& path) override {
-        Save();
+        SaveNow();
         return ExportSettings(ConfigDirectory(), path);
     }
     bool OnPortableChanged(bool) override {
@@ -1076,6 +1096,7 @@ void ShowMenu() {
     AppendMenuW(menu, MF_STRING | (g.ggRunning ? MF_CHECKED : 0), kCmdGg, texts.gg);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kCmdShow, texts.show);
+    AppendMenuW(menu, MF_STRING, kCmdShowWindow, texts.showWindow);
     AppendMenuW(menu, MF_STRING, kCmdQuit, texts.quit);
 
     POINT cursor{};
@@ -1115,7 +1136,9 @@ void RunCommand(UINT command) {
         g.ggDismissed = false;
         PushAll();
     } else if (command == kCmdShow) {
-        g.panel->Show();
+        g.panel->ShowAs(ui::Page::Mixer, PanelMode::Panel);
+    } else if (command == kCmdShowWindow) {
+        g.panel->ShowAs(ui::Page::Mixer, PanelMode::Window);
     } else if (command == kCmdQuit) {
         PostMessageW(g.window, WM_CLOSE, 0, 0);
     }
@@ -1141,11 +1164,27 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     case WM_COMMAND:
         RunCommand(LOWORD(wParam));
         return 0;
+    case WM_TIMER:
+        if (wParam == kSaveTimer) {
+            SaveNow();
+            return 0;
+        }
+        if (wParam == kPushTimer) {
+            KillTimer(window, kPushTimer);
+            PushRouting();
+            PushMic();
+            PushAddOns();
+            PushOutputs();
+            PushApps();
+            return 0;
+        }
+        break;
     case WM_SETTINGCHANGE:
     case WM_DWMCOLORIZATIONCOLORCHANGED:
         ApplyAppearance();
         break;
     case WM_DESTROY: {
+        SaveNow();
         NOTIFYICONDATAW data{};
         data.cbSize = sizeof(data);
         data.hWnd = window;
@@ -1216,6 +1255,7 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
         return 1;
     }
     int headset = 1;
+    UINT dpi = 0;
     int argc = 0;
     if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
         for (int i = 1; i < argc; ++i) {
@@ -1223,6 +1263,8 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
                 g.screenshots = true;
             } else if (wcscmp(argv[i], L"--companion") == 0) {
                 g.companion = true;
+            } else if (wcscmp(argv[i], L"--dpi") == 0 && i + 1 < argc) {
+                dpi = static_cast<UINT>(std::clamp(_wtoi(argv[++i]), 0, 480));
             } else if (wcscmp(argv[i], L"--headset") == 0 && i + 1 < argc) {
                 headset = std::clamp(_wtoi(argv[++i]), 0, static_cast<int>(std::size(kChoices)) - 1);
             }
@@ -1268,6 +1310,7 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
     g.host = std::make_unique<PreviewHost>();
     g.panel = std::make_unique<ui::Panel>(instance, *g.host);
     g.panel->SetTrayAnchor(g.window, kTrayId);
+    g.panel->SetDpiOverride(dpi);
     // The panel stays open while the tray menu changes the headset; a click on the tray icon hides it.
     g.panel->SetAutoHide(false);
     UpdateTray(NIM_ADD);

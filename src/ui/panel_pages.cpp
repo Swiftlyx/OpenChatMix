@@ -136,6 +136,18 @@ void Panel::OpenPicker(RoutingSlot slot) {
     GoTo(Page::PickDevice);
 }
 
+std::wstring Panel::BatteryLine() const {
+    std::wstring text = headset_.headsetOff ? std::wstring(T(Text::HeadsetOff)) : Percent(headset_.battery);
+    if (!headset_.headsetOff && headset_.charging) {
+        text += std::wstring(L" · ") + T(Text::Charging);
+    }
+    if (features_ && headset_.spareBattery >= 0) {
+        const Text spare = features_->chargingCase ? Text::CaseBattery : Text::SpareBattery;
+        text += std::wstring(L" · ") + T(spare) + L" " + Percent(headset_.spareBattery);
+    }
+    return text;
+}
+
 void Panel::DrawHeadset() {
     const Palette& p = P();
     DrawTitle(headsetName_.empty() ? T(Text::HeadsetPage) : headsetName_.c_str());
@@ -145,24 +157,11 @@ void Panel::DrawHeadset() {
 
     float y = BeginScroll(Page::Headset, kHeaderHeight);
     if (headset_.battery >= 0) {
-        std::wstring text = T(Text::Battery);
-        text += L"  ";
-        if (headset_.headsetOff) {
-            text += T(Text::HeadsetOff);
-        } else {
-            text += Percent(headset_.battery);
-            if (headset_.charging) {
-                text += std::wstring(L" · ") + T(Text::Charging);
-            }
-        }
-        if (headset_.spareBattery >= 0) {
-            const Text spare = features_->chargingCase ? Text::CaseBattery : Text::SpareBattery;
-            text += std::wstring(L" · ") + T(spare) + L" " + Percent(headset_.spareBattery);
-        }
+        const std::wstring text = std::wstring(T(Text::Battery)) + L"  " + BatteryLine();
         const wchar_t glyph = static_cast<wchar_t>((headset_.charging ? kGlyphBatteryCharging0 : kGlyphBattery0) +
                                                    std::clamp(headset_.battery / 10, 0, 10));
         canvas_.Glyph(glyph, {kInset + 6.0f, y + 12.0f}, 16.0f, p.onSurfaceVariant);
-        canvas_.Text(text, {kInset + 20.0f, y, kWidth - kInset, y + 24.0f}, TextStyle::BodyMedium, p.onSurfaceVariant);
+        canvas_.Text(text, {kInset + 20.0f, y, width_ - kInset, y + 24.0f}, TextStyle::BodyMedium, p.onSurfaceVariant);
         y += 24.0f + design::kSpace2;
     }
     if (headset_.micMuted.has_value()) {
@@ -170,16 +169,19 @@ void Panel::DrawHeadset() {
         const auto color = muted ? p.error : p.onSurfaceVariant;
         canvas_.Glyph(kGlyphMicrophone, {kInset + 6.0f, y + 12.0f}, 16.0f, color);
         canvas_.Text(T(muted ? Text::MicMutedLed : Text::MicUnmutedLed),
-                     {kInset + 20.0f, y, kWidth - kInset, y + 24.0f}, TextStyle::BodyMedium, color);
+                     {kInset + 20.0f, y, width_ - kInset, y + 24.0f}, TextStyle::BodyMedium, color);
         y += 24.0f + design::kSpace2;
     }
     if (features_->experimental) {
         y = PageHint(T(Text::HeadsetExperimental), y);
     }
+    // In a wide window the equalizer and the sections share the columns.
+    y = BeginSections(y);
     if (features_->equalizer.bandsCommand) {
         y = DrawEqualizer(y);
     }
     for (const auto& section : features_->sections) {
+        y = NextSection(y);
         y = SectionTitle(T(section.title), y);
         std::vector<CardRow> rows;
         for (const auto& setting : section.settings) {
@@ -205,10 +207,10 @@ void Panel::DrawHeadset() {
         y = DrawCard(y, rows) + design::kSectionGap;
     }
     if (features_->oled) {
-        y = DrawVisualizer(y);
-        y = DrawIdleScreen(y);
+        y = DrawVisualizer(NextSection(y));
+        y = DrawIdleScreen(NextSection(y));
     }
-    EndScroll(Page::Headset, kHeaderHeight, y - design::kSectionGap);
+    EndScroll(Page::Headset, kHeaderHeight, EndSections(y) - design::kSectionGap);
 }
 
 EqCurve Panel::ActiveCurve() const {
@@ -359,7 +361,7 @@ float Panel::DrawEqualizer(float y) {
                           : eq.format == EqFormat::Chip ? T(Text::EqChipHint)
                           : eq.experimental             ? T(Text::EqExperimental)
                                                         : nullptr;
-    const float hintHeight = hint ? HintHeight(hint, kWidth - 64.0f) + 4.0f : 0.0f;
+    const float hintHeight = hint ? HintHeight(hint, width_ - 64.0f) + 4.0f : 0.0f;
     const float bandsHeight = 20.0f + kEqTrackHeight + 30.0f;
     // Preset files and game presets have the ten octave bands; an equalizer with bands of its own goes without them.
     const bool presetTools = eq.Bands() == kEqBands;
@@ -371,11 +373,11 @@ float Panel::DrawEqualizer(float y) {
         labels.push_back(preset.name);
     }
     labels.push_back(T(Text::EqCustom));
-    DrawSegmented({32.0f, y + 16.0f, kWidth - 32.0f, y + 48.0f}, kIdEqPreset, labels, headset_.eqPreset,
+    DrawSegmented({32.0f, y + 16.0f, width_ - 32.0f, y + 48.0f}, kIdEqPreset, labels, headset_.eqPreset,
                   p.primary, p.onPrimary, [this](int index) { SetHeadsetPreset(index); });
     float inner = y + 60.0f;
     if (hint) {
-        canvas_.Text(hint, {32.0f, inner, kWidth - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,
+        canvas_.Text(hint, {32.0f, inner, width_ - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,
                      TextAlign::Leading, true);
         inner += hintHeight;
     }
@@ -392,10 +394,10 @@ float Panel::DrawEqualizer(float y) {
 float Panel::DrawEqualizerTitle(float y, std::function<void()> reset) {
     const Palette& p = P();
     canvas_.Text(T(Text::Equalizer), {kInset, y, 240.0f, y + 20.0f}, TextStyle::TitleSmall, p.primary);
-    TextButton(kIdEqReset, {kWidth - kGutter - 104.0f, y - 6.0f, kWidth - kGutter, y + 26.0f}, kGlyphReset,
+    TextButton(kIdEqReset, {width_ - kGutter - 104.0f, y - 6.0f, width_ - kGutter, y + 26.0f}, kGlyphReset,
                T(Text::EqReset), false, std::move(reset));
     if (features_->saveDelayMs) {
-        DrawSaveState(kWidth - kGutter - 112.0f, y + 10.0f);
+        DrawSaveState(width_ - kGutter - 112.0f, y + 10.0f);
     }
     y += design::kSectionTitleHeight + 2.0f;
     // The headset's equalizers: the sound from the base station (2.4 GHz), and those it has besides.
@@ -412,7 +414,7 @@ float Panel::DrawEqualizerTitle(float y, std::function<void()> reset) {
         return y;
     }
     const auto shown = std::find(views.begin(), views.end(), headsetEqView_);
-    DrawSegmented({kGutter, y, kWidth - kGutter, y + 36.0f}, kIdBluetoothEqBase + kIdEqChannel, labels,
+    DrawSegmented({kGutter, y, width_ - kGutter, y + 36.0f}, kIdBluetoothEqBase + kIdEqChannel, labels,
                   shown == views.end() ? 0 : static_cast<int>(shown - views.begin()), p.secondaryContainer,
                   p.onSecondaryContainer, [this, views](int index) {
                       headsetEqView_ = views[index];
@@ -434,7 +436,7 @@ float Panel::DrawBandSliders(float inner, const EqCurve& curve, int8_t range, bo
         labels = kBandLabels;
     }
     const int bands = static_cast<int>(std::min<size_t>(labels.size(), kEqBands));
-    const float column = (kWidth - 64.0f) / bands;
+    const float column = (width_ - 64.0f) / bands;
     const float alpha = editable ? 1.0f : 0.8f;
     for (int band = 0; band < bands; ++band) {
         const float cx = left + column * (band + 0.5f);
@@ -490,7 +492,7 @@ float Panel::DrawExtraEqualizer(float y, ExtraEqualizer which) {
     y = DrawEqualizerTitle(y, [this, which] { SetExtraCurve(which, EqCurve{}); });
 
     const wchar_t* hint = T(bluetooth ? Text::BluetoothEqHint : Text::MicEqHint);
-    const float hintHeight = HintHeight(hint, kWidth - 64.0f) + 4.0f;
+    const float hintHeight = HintHeight(hint, width_ - 64.0f) + 4.0f;
     const float bandsHeight = 20.0f + kEqTrackHeight + 24.0f;
     const D2D1_RECT_F card = Card(y, 16.0f + 44.0f + hintHeight + bandsHeight + 16.0f);
     const int custom = eq.CustomIndex();
@@ -501,11 +503,11 @@ float Panel::DrawExtraEqualizer(float y, ExtraEqualizer which) {
             labels.push_back(preset.name);
         }
         labels.push_back(T(Text::EqCustom));
-        DrawSegmented({32.0f, y + 16.0f, kWidth - 32.0f, y + 48.0f}, ids + kIdEqPreset, labels, state.preset,
+        DrawSegmented({32.0f, y + 16.0f, width_ - 32.0f, y + 48.0f}, ids + kIdEqPreset, labels, state.preset,
                       p.primary, p.onPrimary, [this, which](int index) { SetExtraPreset(which, index); });
     } else {
         // Longer names (the microphone's): the chosen one as a dropdown.
-        const D2D1_RECT_F button{24.0f, y + 12.0f, kWidth - 24.0f, y + 52.0f};
+        const D2D1_RECT_F button{24.0f, y + 12.0f, width_ - 24.0f, y + 52.0f};
         const uint32_t buttonId = ids + kIdEqPresetButton;
         const float middle = (button.top + button.bottom) / 2.0f;
         StateLayer(buttonId, button, design::kRadiusMedium, p.onSurface);
@@ -529,7 +531,7 @@ float Panel::DrawExtraEqualizer(float y, ExtraEqualizer which) {
                 }});
     }
     const float inner = y + 60.0f;
-    canvas_.Text(hint, {32.0f, inner, kWidth - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,
+    canvas_.Text(hint, {32.0f, inner, width_ - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,
                  TextAlign::Leading, true);
     DrawBandSliders(inner + hintHeight, ActiveExtraCurve(which), eq.range, true, ids,
                     [this, which](const EqCurve& next) { SetExtraCurve(which, next); });
@@ -537,7 +539,7 @@ float Panel::DrawExtraEqualizer(float y, ExtraEqualizer which) {
 }
 
 float Panel::HeadsetPresetToolsHeight() {
-    const float gameHint = HintHeight(T(Text::GamePresetsHint), kWidth - 64.0f);
+    const float gameHint = HintHeight(T(Text::GamePresetsHint), width_ - 64.0f);
     const float gameHeight = 44.0f + gameHint;
     // Saved presets: one row each, applied by a click, renamed, copied and deleted in place.
     const size_t saved = userPresets_.size();
@@ -550,22 +552,22 @@ void Panel::DrawHeadsetPresetTools(float actions) {
     const Palette& p = P();
     const EqualizerSpec& eq = features_->equalizer;
     const int custom = eq.CustomIndex();
-    const float gameHint = HintHeight(T(Text::GamePresetsHint), kWidth - 64.0f);
+    const float gameHint = HintHeight(T(Text::GamePresetsHint), width_ - 64.0f);
     const float gameHeight = 44.0f + gameHint;
     const size_t saved = userPresets_.size();
 
     // Preset file actions.
-    const float actionWidth = (kWidth - 64.0f) / 3.0f;
+    const float actionWidth = (width_ - 64.0f) / 3.0f;
     TextButton(kIdEqSave, {32.0f, actions, 32.0f + actionWidth, actions + 32.0f}, kGlyphSave, T(Text::EqSave), false,
                [this] { RunFileDialog(FileDialog::SavePreset); });
     TextButton(kIdEqImport, {32.0f + actionWidth, actions, 32.0f + 2.0f * actionWidth, actions + 32.0f}, kGlyphImport,
                T(Text::EqImport), false, [this] { RunFileDialog(FileDialog::ImportPreset); });
-    TextButton(kIdEqFolder, {32.0f + 2.0f * actionWidth, actions, kWidth - 32.0f, actions + 32.0f}, kGlyphFolder,
+    TextButton(kIdEqFolder, {32.0f + 2.0f * actionWidth, actions, width_ - 32.0f, actions + 32.0f}, kGlyphFolder,
                T(Text::EqFolder), false, [] { OpenWithExplorer(PresetDirectory()); });
 
     // Game presets of every source, converted to the headset's bands; the headset's own presets sit above.
     const float gameTop = actions + 44.0f;
-    const D2D1_RECT_F gameButton{32.0f, gameTop, kWidth - 32.0f, gameTop + 36.0f};
+    const D2D1_RECT_F gameButton{32.0f, gameTop, width_ - 32.0f, gameTop + 36.0f};
     TextButton(kIdGamePresets, gameButton, kGlyphGame, T(Text::GamePresets), true, [this, gameButton] {
         if (eqLibraryChannel_ != EqChannel::Game) {
             LoadEqLibrary(EqChannel::Game);
@@ -580,12 +582,12 @@ void Panel::DrawHeadsetPresetTools(float actions) {
             gameButton, std::move(items), -1,
             [this, chosen = std::move(chosen)](int index) { ApplyHeadsetGamePreset(chosen[index]); }, true);
     });
-    canvas_.Text(T(Text::GamePresetsHint), {32.0f, gameTop + 40.0f, kWidth - 32.0f, gameTop + 40.0f + gameHint},
+    canvas_.Text(T(Text::GamePresetsHint), {32.0f, gameTop + 40.0f, width_ - 32.0f, gameTop + 40.0f + gameHint},
                  TextStyle::BodySmall, p.onSurfaceVariant, TextAlign::Leading, true);
 
     if (saved > 0) {
         const float labelTop = actions + 44.0f + gameHeight;
-        canvas_.Text(T(Text::MyPresets), {32.0f, labelTop, kWidth - 32.0f, labelTop + 18.0f}, TextStyle::BodySmall,
+        canvas_.Text(T(Text::MyPresets), {32.0f, labelTop, width_ - 32.0f, labelTop + 18.0f}, TextStyle::BodySmall,
                      p.onSurfaceVariant);
         float rowTop = labelTop + 24.0f;
         const std::vector<UserPreset> presets = userPresets_;  // Actions below reload the list.
@@ -593,7 +595,7 @@ void Panel::DrawHeadsetPresetTools(float actions) {
         const EqCurve curve = ActiveCurve();
         const EqFilters filters = ActiveHeadsetFilters();
         for (const UserPreset& preset : presets) {
-            const D2D1_RECT_F row{24.0f, rowTop, kWidth - 24.0f, rowTop + kPresetRowHeight};
+            const D2D1_RECT_F row{24.0f, rowTop, width_ - 24.0f, rowTop + kPresetRowHeight};
             if (parametric) {
                 const EqFilters presetFilters = HeadsetFilters(PresetFilters(preset, eq.range), eq);
                 DrawPresetRow(preset, row, presetFilters == filters,
@@ -694,15 +696,15 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
 
     case SettingKind::Slider: {
         // No room for a second line above the slider, so long labels use the smaller style.
-        const D2D1_RECT_F labelRect{kInset, top + design::kHintBottomGap, kWidth - 110.0f, top + 34.0f};
+        const D2D1_RECT_F labelRect{kInset, top + design::kHintBottomGap, width_ - 110.0f, top + 34.0f};
         const bool fits = canvas_.Measure(T(spec.label), TextStyle::BodyLarge) <= labelRect.right - labelRect.left;
         canvas_.Text(T(spec.label), labelRect, fits ? TextStyle::BodyLarge : TextStyle::BodyMedium, p.onSurface);
         const bool off = value == 0 && (spec.wire == SettingWire::SwitchedLevel || spec.wire == SettingWire::PaddedLevel);
         canvas_.Text(value < 0 ? L"—" : off ? std::wstring(T(Text::OptOff)) : std::to_wstring(value),
-                     {kWidth - 110.0f, labelRect.top, kWidth - kInset, labelRect.bottom}, TextStyle::LabelLarge,
+                     {width_ - 110.0f, labelRect.top, width_ - kInset, labelRect.bottom}, TextStyle::LabelLarge,
                      p.onSurfaceVariant, TextAlign::Trailing);
         const float left = kInset + design::kSpace1;
-        const float right = kWidth - kInset - design::kSpace1;
+        const float right = width_ - kInset - design::kSpace1;
         const float centerY = controlBottom - design::kControlHeight / 2.0f;
         const float t = value >= 0 ? static_cast<float>(value - spec.min) / (spec.max - spec.min) : 0.0f;
         const float shown = Animate(AnimKey(id, 0), t, design::kSpringDefaultSpatial);
@@ -727,7 +729,7 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
         const int selected = OptionIndex(spec, value);
         if (spec.options.size() <= kMaxSegments) {
             // A few short options: all in view as a button group.
-            canvas_.Text(T(spec.label), {kInset, top + design::kHintBottomGap, kWidth - kInset, top + 34.0f},
+            canvas_.Text(T(spec.label), {kInset, top + design::kHintBottomGap, width_ - kInset, top + 34.0f},
                          TextStyle::BodyLarge, p.onSurface);
             std::vector<std::wstring> texts;
             for (const auto& option : spec.options) {
@@ -737,7 +739,7 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
             for (const auto& text : texts) {
                 labels.push_back(text.c_str());
             }
-            DrawSegmented({kInset, controlBottom - design::kControlHeight, kWidth - kInset, controlBottom}, id, labels,
+            DrawSegmented({kInset, controlBottom - design::kControlHeight, width_ - kInset, controlBottom}, id, labels,
                           selected, p.primary, p.onPrimary, [this, setting](int index) {
                               host_.OnHeadsetSetting(setting->command, setting->options[index].value);
                           });
@@ -748,7 +750,7 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
                     rgb == 0xFFFFFFu ||
                     std::find(std::begin(kAccentPresets), std::end(kAccentPresets), rgb) != std::end(kAccentPresets);
                 const float swatchTop = controlBottom + design::kSpace2;
-                const float spacing = (kWidth - 2.0f * kInset) / 5.0f;
+                const float spacing = (width_ - 2.0f * kInset) / 5.0f;
                 const uint32_t firstSwatchId = id + 100;
                 for (size_t i = 0; i < 10; ++i) {
                     const float cx = kInset + spacing * (i % 5 + 0.5f);
@@ -789,13 +791,13 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
                 const float captionTop = swatchTop + 2.0f * kLightSwatchRow;
                 const std::wstring caption =
                     !isPreset ? std::wstring(T(Text::CustomColor)) + L" · " + HexColor(rgb) : HexColor(rgb);
-                canvas_.Text(caption, {kInset, captionTop, kWidth - kInset, captionTop + kLightCaptionHeight - 4.0f},
+                canvas_.Text(caption, {kInset, captionTop, width_ - kInset, captionTop + kLightCaptionHeight - 4.0f},
                              TextStyle::BodySmall, p.onSurfaceVariant, TextAlign::Center);
             }
         } else {
             // More options: a dropdown with the whole list.
             const D2D1_RECT_F field = DrawDropdown(
-                id, kWidth - kInset, top + kRowHeight / 2.0f,
+                id, width_ - kInset, top + kRowHeight / 2.0f,
                 selected >= 0 ? OptionLabel(spec.options[selected]) : L"—", 200.0f,
                 [this, setting, selected](const D2D1_RECT_F& anchor) {
                     std::vector<MenuItem> items;
@@ -832,7 +834,7 @@ float Panel::DrawVisualizer(float y) {
 float Panel::DrawIdleScreen(float y) {
     const Palette& p = P();
     if (idle_.showing) {
-        canvas_.Text(T(Text::IdleShowing), {kInset, y, kWidth - kInset, y + design::kSpace5}, TextStyle::BodySmall,
+        canvas_.Text(T(Text::IdleShowing), {kInset, y, width_ - kInset, y + design::kSpace5}, TextStyle::BodySmall,
                      p.primary, TextAlign::Trailing);
     }
     y = SectionTitle(T(Text::IdleScreen), y);
@@ -880,7 +882,7 @@ float Panel::DrawIdleScreen(float y) {
     }
     if (image) {
         rows.push_back({design::kTwoLineRowHeight, [this, &p](float top) {
-                            const float right = kWidth - kInset;
+                            const float right = width_ - kInset;
                             const float buttonTop = top + (design::kTwoLineRowHeight - design::kControlHeight) / 2.0f;
                             canvas_.Text(T(Text::IdleFile), {kInset, top + 9.0f, right - 120.0f, top + 31.0f},
                                          TextStyle::BodyLarge, p.onSurface);
@@ -896,7 +898,7 @@ float Panel::DrawIdleScreen(float y) {
     if (on) {
         // Choosing an animation only saves it; this shows it on the headset to try.
         rows.push_back({design::kTwoLineRowHeight, [this, &p](float top) {
-                            const float right = kWidth - kInset;
+                            const float right = width_ - kInset;
                             const float buttonTop = top + (design::kTwoLineRowHeight - design::kControlHeight) / 2.0f;
                             canvas_.Text(T(Text::IdleTest), {kInset, top + 9.0f, right - 120.0f, top + 31.0f},
                                          TextStyle::BodyLarge, p.onSurface);
@@ -967,7 +969,7 @@ float Panel::DrawRoutingSettings(float y) {
         if (!routing_.status.empty()) {
             const float height = HintHeight(routing_.status.c_str()) + design::kHintBottomGap;
             rows.push_back({height, [this, &p, height](float top) {
-                                canvas_.Text(routing_.status, {kInset, top + design::kHintBottomGap, kWidth - kInset,
+                                canvas_.Text(routing_.status, {kInset, top + design::kHintBottomGap, width_ - kInset,
                                                                top + height - design::kHintBottomGap},
                                              TextStyle::BodySmall, routing_.error ? p.error : p.onSurfaceVariant,
                                              TextAlign::Leading, true);
@@ -1093,7 +1095,7 @@ void Panel::DrawChannelOutput(int channel) {
     }
     // Right of the name: a check on the device the channel plays on, then the button that moves the row to the other
     // list.
-    const float buttonX = design::kTrailingIconCenter - 32.0f;
+    const float buttonX = TrailingIconCenter() - 32.0f;
     const float checkX = buttonX - design::kIconButtonSize;
     const float nameRight = checkX - design::kSmallIconSize / 2.0f - design::kSpace2;
     if (allowed.empty()) {
@@ -1235,7 +1237,7 @@ void Panel::DrawPickDevice() {
                                 : cables ? Text::DisabledDevicesHint
                                          : Text::HiddenDevicesHint);
     const float listTop = PageHint(hintText, kHeaderHeight);
-    const D2D1_RECT_F list{kGutter, listTop, kWidth - kGutter, ContentBottom() - design::kGroupGap};
+    const D2D1_RECT_F list{kGutter, listTop, width_ - kGutter, ContentBottom() - design::kGroupGap};
     if (items.empty()) {
         DrawCard(listTop, {HintItem(T(Text::NoPlaybackDevices))});
         return;
@@ -1255,10 +1257,10 @@ void Panel::DrawPickDevice() {
                                chosen ? p.primary : p.onSurfaceVariant);
                  canvas_.Text(
                      item.name,
-                     {design::kLeadingTextInset, top, design::kTrailingIconCenter - design::kSpace4, top + kRowHeight},
+                     {design::kLeadingTextInset, top, TrailingIconCenter() - design::kSpace4, top + kRowHeight},
                      TextStyle::BodyLarge, chosen ? p.primary : p.onSurface);
                  if (chosen) {
-                     canvas_.Glyph(kGlyphCheck, {design::kTrailingIconCenter, middle}, 16.0f, p.primary);
+                     canvas_.Glyph(kGlyphCheck, {TrailingIconCenter(), middle}, 16.0f, p.primary);
                  }
                  AddHit({TileRect(top, kRowHeight), idOf(index), [this, id = item.id] {
                              if (pickSlot_ == RoutingSlot::MicInput) {

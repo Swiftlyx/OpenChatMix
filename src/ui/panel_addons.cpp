@@ -130,7 +130,7 @@ void Panel::DrawAddOns() {
     DrawHeader(T(Text::AddOns), nullptr, 104.0f);
     const float buttonTop = (kHeaderHeight - design::kButtonHeight) / 2.0f;
     TextButton(kIdAddAddOn,
-               {kWidth - kGutter - 104.0f, buttonTop, kWidth - kGutter, buttonTop + design::kButtonHeight}, kGlyphAdd,
+               {width_ - kGutter - 104.0f, buttonTop, width_ - kGutter, buttonTop + design::kButtonHeight}, kGlyphAdd,
                T(Text::Add), true, [this] { RunFileDialog(FileDialog::AddOn); });
     float y = BeginScroll(Page::AddOns, kHeaderHeight);
     y = PageHint(T(Text::AddOnsHint), y);
@@ -155,13 +155,13 @@ void Panel::DrawAddOns() {
                             const float iconTop = top + (design::kTwoLineRowHeight - 32.0f) / 2.0f;
                             DrawAppIcon(app, {kInset, iconTop, kInset + 32.0f, iconTop + 32.0f});
                             const float textLeft = kInset + 32.0f + design::kSpace3;
-                            const float textRight = design::kTrailingIconCenter - design::kSpace4;
+                            const float textRight = TrailingIconCenter() - design::kSpace4;
                             canvas_.Text(app.name, {textLeft, top + 9.0f, textRight, top + 31.0f}, TextStyle::BodyLarge,
                                          p.onSurface);
                             canvas_.Text(AddOnStatus(index), {textLeft, top + 31.0f, textRight, top + 50.0f},
                                          TextStyle::BodySmall, p.onSurfaceVariant);
                             canvas_.Glyph(kGlyphChevronRight,
-                                          {design::kTrailingIconCenter, top + design::kTwoLineRowHeight / 2.0f},
+                                          {TrailingIconCenter(), top + design::kTwoLineRowHeight / 2.0f},
                                           design::kSmallIconSize, p.onSurfaceVariant);
                             AddHit({TileRect(top, design::kTwoLineRowHeight), id, [this, path] {
                                         addOnPath_ = path;
@@ -190,54 +190,12 @@ void Panel::DrawAddOnEdit() {
     const std::wstring stem = file.substr(0, file.find_last_of(L'.'));
     const bool named = _wcsicmp(name.c_str(), file.c_str()) != 0 && _wcsicmp(name.c_str(), stem.c_str()) != 0;
     DrawHeader(name.c_str(), named ? file.c_str() : nullptr);
-    float y = BeginScroll(Page::AddOnEdit, kHeaderHeight);
-    y = DrawCard(y, {SwitchItem(kIdAddOnEnabled, T(Text::AddOnEnabled), addOn->enabled,
-                                [this] { EditAddOn([](AddOnSettings& item) { item.enabled = !item.enabled; }); },
-                                T(Text::AddOnEnabledHint))}) +
-        design::kSectionGap;
-
-    if (AddOnKindOf(path) == AddOnKind::Discord) {
-        y = SectionTitle(T(Text::AddOnEvents), y);
-        y = PageHint(T(Text::AddOnEventsHint), y);
-        std::vector<CardRow> rows;
-        for (const AddOnEventSpec& spec : DiscordEvents()) {
-            const uint32_t id = HashId(kKindAddOn, spec.event);
-            rows.push_back({design::kTwoLineRowHeight,
-                            [this, &p, addOn, &spec, id](float top) {
-                                const AddOnEventScreen screen = ScreenFor(*addOn, spec.event);
-                                const float middle = top + design::kTwoLineRowHeight / 2.0f;
-                                const int icon = screen.displays.empty() ? 0 : screen.displays.front().icon;
-                                DrawPixelIcon(icon, {design::kLeadingIconCenter, middle}, kRowIconPixel,
-                                              screen.enabled ? p.primary : p.onSurfaceVariant);
-                                const float textRight = design::kTrailingIconCenter - design::kSpace4;
-                                canvas_.Text(T(spec.name), {design::kLeadingTextInset, top + 9.0f, textRight, top + 31.0f},
-                                             TextStyle::BodyLarge, screen.enabled ? p.onSurface : p.onSurfaceVariant);
-                                canvas_.Text(ScreenSummary(screen),
-                                             {design::kLeadingTextInset, top + 31.0f, textRight, top + 50.0f},
-                                             TextStyle::BodySmall, p.onSurfaceVariant);
-                                canvas_.Glyph(kGlyphChevronRight, {design::kTrailingIconCenter, middle},
-                                              design::kSmallIconSize, p.onSurfaceVariant);
-                                AddHit({TileRect(top, design::kTwoLineRowHeight), id, [this, event = spec.event] {
-                                            addOnEvent_ = event;
-                                            GoTo(Page::AddOnEvent);
-                                        }});
-                            },
-                            id});
-        }
-        y = DrawCard(y, rows) + design::kSectionGap;
-    } else if (!AddOnOptions(path).empty()) {
-        y = DrawAddOnOptions(*addOn, y);
-    } else {
-        y = PageHint(T(Text::AddOnGenericHint), y);
-    }
-
-    y = PageHint(path.c_str(), y);
     CardRow remove{kRowHeight,
                    [this, &p, path](float top) {
                        canvas_.Glyph(kGlyphDelete, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
                                      design::kIconSize - 2.0f, p.error);
                        canvas_.Text(T(Text::AddOnRemove),
-                                    {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
+                                    {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
                                     TextStyle::BodyLarge, p.error);
                        AddHit({TileRect(top, kRowHeight), kIdRemoveAddOn, [this, path] {
                                    Edit([path](Settings& s) {
@@ -249,8 +207,73 @@ void Panel::DrawAddOnEdit() {
                                }});
                    },
                    kIdRemoveAddOn};
-    y = DrawCard(y, {remove});
-    EndScroll(Page::AddOnEdit, kHeaderHeight, y);
+    CardRow enabled = SwitchItem(kIdAddOnEnabled, T(Text::AddOnEnabled), addOn->enabled,
+                                 [this] { EditAddOn([](AddOnSettings& item) { item.enabled = !item.enabled; }); },
+                                 T(Text::AddOnEnabledHint));
+
+    // One column for the Add-on card, one for each section of the add-on's own, so no column stays empty.
+    const AddOnKind kind = AddOnKindOf(path);
+    const std::vector<AddOnOption>& options = AddOnOptions(path);
+    int sections = 1;
+    if (kind == AddOnKind::Discord) {
+        sections = 2;
+    } else {
+        for (const AddOnOption& option : options) {
+            sections += option.kind == AddOnOption::Kind::Section && AddOnOptionShown(*addOn, options, option);
+        }
+    }
+    // In columns the Add-on card also removes it, with the file under it; the panel keeps both at the end. Asked before
+    // the sections begin, while the width is still the page's.
+    const bool columns = SectionColumns() > 1 && sections > 1;
+    float y = BeginSections(BeginScroll(Page::AddOnEdit, kHeaderHeight), sections);
+    y = SectionHeading(T(Text::AddOnSection), y);
+    if (columns) {
+        y = DrawCard(y, {enabled, remove});
+        y = PageHint(path.c_str(), y) + design::kSectionGap;
+    } else {
+        y = DrawCard(y, {enabled}) + design::kSectionGap;
+    }
+
+    if (kind == AddOnKind::Discord) {
+        y = SectionTitle(T(Text::AddOnEvents), NextSection(y));
+        y = PageHint(T(Text::AddOnEventsHint), y);
+        std::vector<CardRow> rows;
+        for (const AddOnEventSpec& spec : DiscordEvents()) {
+            const uint32_t id = HashId(kKindAddOn, spec.event);
+            rows.push_back({design::kTwoLineRowHeight,
+                            [this, &p, addOn, &spec, id](float top) {
+                                const AddOnEventScreen screen = ScreenFor(*addOn, spec.event);
+                                const float middle = top + design::kTwoLineRowHeight / 2.0f;
+                                const int icon = screen.displays.empty() ? 0 : screen.displays.front().icon;
+                                DrawPixelIcon(icon, {design::kLeadingIconCenter, middle}, kRowIconPixel,
+                                              screen.enabled ? p.primary : p.onSurfaceVariant);
+                                const float textRight = TrailingIconCenter() - design::kSpace4;
+                                canvas_.Text(T(spec.name), {design::kLeadingTextInset, top + 9.0f, textRight, top + 31.0f},
+                                             TextStyle::BodyLarge, screen.enabled ? p.onSurface : p.onSurfaceVariant);
+                                canvas_.Text(ScreenSummary(screen),
+                                             {design::kLeadingTextInset, top + 31.0f, textRight, top + 50.0f},
+                                             TextStyle::BodySmall, p.onSurfaceVariant);
+                                canvas_.Glyph(kGlyphChevronRight, {TrailingIconCenter(), middle},
+                                              design::kSmallIconSize, p.onSurfaceVariant);
+                                AddHit({TileRect(top, design::kTwoLineRowHeight), id, [this, event = spec.event] {
+                                            addOnEvent_ = event;
+                                            GoTo(Page::AddOnEvent);
+                                        }});
+                            },
+                            id});
+        }
+        y = DrawCard(y, rows) + design::kSectionGap;
+    } else if (!options.empty()) {
+        y = DrawAddOnOptions(*addOn, y);
+    } else {
+        y = PageHint(T(Text::AddOnGenericHint), y);
+    }
+
+    if (!columns) {
+        y = PageHint(path.c_str(), y);
+        y = DrawCard(y, {remove});
+    }
+    EndScroll(Page::AddOnEdit, kHeaderHeight, EndSections(y));
 }
 
 float Panel::DrawAddOnOptions(const AddOnSettings& addOn, float y) {
@@ -276,7 +299,7 @@ float Panel::DrawAddOnOptions(const AddOnSettings& addOn, float y) {
         switch (option.kind) {
         case AddOnOption::Kind::Section:
             flush();
-            y = SectionTitle(option.label.c_str(), y);
+            y = SectionTitle(option.label.c_str(), NextSection(y));
             if (hint) {
                 y = PageHint(hint, y);
             }
@@ -331,7 +354,7 @@ float Panel::DrawAddOnOptions(const AddOnSettings& addOn, float y) {
             rows.push_back({hint ? design::kHintTopInRow + hintHeight : kRowHeight,
                             [this, &option, id, shown, ticked, hint, hintHeight, path, stateKey](float top) {
                                 const D2D1_RECT_F field = DrawDropdown(
-                                    id, kWidth - kInset, top + kRowHeight / 2.0f, shown, 200.0f,
+                                    id, width_ - kInset, top + kRowHeight / 2.0f, shown, 200.0f,
                                     [this, option, ticked, path, stateKey](const D2D1_RECT_F& anchor) {
                                         AddOnQueryState& state = addOnQueries_[stateKey];
                                         if (option.query && !state.pending &&
@@ -416,10 +439,10 @@ float Panel::DrawAddOnOptions(const AddOnSettings& addOn, float y) {
             rows.push_back({kRowHeight - 8.0f + kFieldHeight + design::kSpace3 +
                                 (below.empty() ? 0.0f : belowHeight + design::kSpace1),
                             [this, &p, &option, id, picked, below, belowHeight, path](float top) {
-                                canvas_.Text(option.label.c_str(), {kInset, top, kWidth - kInset, top + kRowHeight - 8.0f},
+                                canvas_.Text(option.label.c_str(), {kInset, top, width_ - kInset, top + kRowHeight - 8.0f},
                                              TextStyle::BodyLarge, p.onSurface);
                                 const float fieldTop = top + kRowHeight - 8.0f;
-                                const D2D1_RECT_F field{kInset, fieldTop, kWidth - kInset, fieldTop + kFieldHeight};
+                                const D2D1_RECT_F field{kInset, fieldTop, width_ - kInset, fieldTop + kFieldHeight};
                                 addOnFields_[option.key] = field;
                                 DrawEditableValue(id, field, picked,
                                                   [this, path, key = option.key, picked](const std::wstring& text) {
@@ -441,10 +464,10 @@ float Panel::DrawAddOnOptions(const AddOnSettings& addOn, float y) {
             const float hintHeight = hint ? HintHeight(hint) : 0.0f;
             rows.push_back({kRowHeight - 8.0f + kFieldHeight + design::kSpace3 + (hint ? hintHeight + design::kSpace1 : 0.0f),
                             [this, &p, &option, id, value, hint, hintHeight, set](float top) {
-                                canvas_.Text(option.label.c_str(), {kInset, top, kWidth - kInset, top + kRowHeight - 8.0f},
+                                canvas_.Text(option.label.c_str(), {kInset, top, width_ - kInset, top + kRowHeight - 8.0f},
                                              TextStyle::BodyLarge, p.onSurface);
                                 const float fieldTop = top + kRowHeight - 8.0f;
-                                DrawEditableValue(id, {kInset, fieldTop, kWidth - kInset, fieldTop + kFieldHeight}, value,
+                                DrawEditableValue(id, {kInset, fieldTop, width_ - kInset, fieldTop + kFieldHeight}, value,
                                                   [set, key = option.key](const std::wstring& text) {
                                                       set(key, text);
                                                       return true;
@@ -463,10 +486,10 @@ float Panel::DrawAddOnOptions(const AddOnSettings& addOn, float y) {
             const float hintHeight = hint ? HintHeight(hint) : 0.0f;
             rows.push_back({kRowHeight - 8.0f + kFieldHeight + design::kSpace3 + (hint ? hintHeight + design::kSpace1 : 0.0f),
                             [this, &p, &option, id, value, hint, hintHeight, set](float top) {
-                                canvas_.Text(option.label.c_str(), {kInset, top, kWidth - kInset, top + kRowHeight - 8.0f},
+                                canvas_.Text(option.label.c_str(), {kInset, top, width_ - kInset, top + kRowHeight - 8.0f},
                                              TextStyle::BodyLarge, p.onSurface);
                                 const float fieldTop = top + kRowHeight - 8.0f;
-                                const D2D1_RECT_F field{kInset, fieldTop, kWidth - kInset, fieldTop + kFieldHeight};
+                                const D2D1_RECT_F field{kInset, fieldTop, width_ - kInset, fieldTop + kFieldHeight};
                                 if (field_.id == id) {
                                     DrawEditableValue(id, field, {}, nullptr, false);
                                 } else {
@@ -657,7 +680,7 @@ void Panel::DrawAddOnEvent() {
                         DrawPixelIcon(display.image.empty() ? display.icon : kIconNone,
                                       {design::kLeadingIconCenter, middle}, kRowIconPixel,
                                       lifted ? p.primary : p.onSurface);
-                        const float textRight = design::kTrailingIconCenter - design::kSpace4;
+                        const float textRight = TrailingIconCenter() - design::kSpace4;
                         canvas_.Text(std::wstring(T(Text::AddOnDisplay)) + L" " + std::to_wstring(place + 1) +
                                          L" · " + Seconds(display.lengthMs),
                                      {design::kLeadingTextInset, row.top + 9.0f, textRight, row.top + 31.0f},
@@ -681,7 +704,7 @@ void Panel::DrawAddOnEvent() {
                         canvas_.Glyph(kGlyphAdd, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
                                       design::kIconSize - 2.0f, p.primary);
                         canvas_.Text(T(Text::AddOnAddDisplay),
-                                     {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
+                                     {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
                                      TextStyle::BodyLarge, p.primary);
                         AddHit({TileRect(top, kRowHeight), kIdAddOnAddDisplay, [this, fields, count] {
                                     EditAddOnScreen([fields](AddOnEventScreen& s) {
@@ -703,7 +726,7 @@ void Panel::DrawAddOnEvent() {
                               canvas_.Glyph(kGlyphHeadphones, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
                                             design::kIconSize - 2.0f, color);
                               canvas_.Text(T(Text::AddOnPreview),
-                                           {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
+                                           {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
                                            TextStyle::BodyLarge, color);
                               if (running) {
                                   AddHit({TileRect(top, kRowHeight), kIdAddOnPreview,
@@ -720,7 +743,7 @@ void Panel::DrawAddOnEvent() {
                   [this, &p](float top) {
                       canvas_.Glyph(kGlyphReset, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
                                     design::kIconSize - 2.0f, p.onSurfaceVariant);
-                      canvas_.Text(T(Text::AddOnReset), {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
+                      canvas_.Text(T(Text::AddOnReset), {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
                                    TextStyle::BodyLarge, p.onSurface);
                       AddHit({TileRect(top, kRowHeight), kIdAddOnReset, [this] {
                                   EditAddOn([event = addOnEvent_](AddOnSettings& item) { item.screens.erase(event); });
@@ -784,7 +807,7 @@ void Panel::DrawAddOnDisplay() {
     if (image) {
         y = SectionTitle(T(Text::AddOnKindImage), y);
         y = DrawCard(y, {{design::kTwoLineRowHeight, [this, &p, display](float top) {
-                              const float right = kWidth - kInset;
+                              const float right = width_ - kInset;
                               const float buttonTop = top + (design::kTwoLineRowHeight - design::kControlHeight) / 2.0f;
                               canvas_.Text(T(Text::AddOnImageFile), {kInset, top + 9.0f, right - 120.0f, top + 31.0f},
                                            TextStyle::BodyLarge, p.onSurface);
@@ -804,7 +827,7 @@ void Panel::DrawAddOnDisplay() {
         const float gridHeight = rowsOfIcons * kIconCell + 2.0f * design::kSpace2;
         y = DrawCard(y, {{gridHeight, [this, &p, display, editDisplay](float top) {
                               const float gridWidth = kColumns * kIconCell;
-                              const float left = (kWidth - gridWidth) / 2.0f;
+                              const float left = (width_ - gridWidth) / 2.0f;
                               for (int icon = 0; icon < kAddOnIconCount; ++icon) {
                                   const float cellLeft = left + (icon % kColumns) * kIconCell;
                                   const float cellTop = top + design::kSpace2 + (icon / kColumns) * kIconCell;
@@ -836,10 +859,10 @@ void Panel::DrawAddOnDisplay() {
         auto templateRow = [&](uint32_t id, Text label, const std::wstring& value, bool heading) {
             return CardRow{kRowHeight + kFieldHeight + kChipHeight + design::kSpace3,
                            [this, &p, id, label, value, heading, editDisplay, spec](float top) {
-                               canvas_.Text(T(label), {kInset, top, kWidth - kInset, top + kRowHeight - 8.0f},
+                               canvas_.Text(T(label), {kInset, top, width_ - kInset, top + kRowHeight - 8.0f},
                                             TextStyle::BodyLarge, p.onSurface);
                                const float fieldTop = top + kRowHeight - 8.0f;
-                               DrawEditableValue(id, {kInset, fieldTop, kWidth - kInset, fieldTop + kFieldHeight}, value,
+                               DrawEditableValue(id, {kInset, fieldTop, width_ - kInset, fieldTop + kFieldHeight}, value,
                                                  [editDisplay, heading](const std::wstring& text) {
                                                      editDisplay([&](AddOnDisplay& d) {
                                                          (heading ? d.heading : d.text) = text;
@@ -876,7 +899,7 @@ void Panel::DrawAddOnDisplay() {
                        canvas_.Glyph(kGlyphDelete, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
                                      design::kIconSize - 2.0f, p.error);
                        canvas_.Text(T(Text::AddOnRemoveDisplay),
-                                    {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
+                                    {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
                                     TextStyle::BodyLarge, p.error);
                        AddHit({TileRect(top, kRowHeight), kIdAddOnRemoveDisplay, [this, index] {
                                    EditAddOnScreen([index](AddOnEventScreen& s) {

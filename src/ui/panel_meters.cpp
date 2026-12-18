@@ -123,15 +123,15 @@ Panel::CardRow Panel::MicLevelItem() {
                 } else {
                     swprintf_s(text, L"%s%.1f dB", holdDb < -0.05f ? L"−" : L"", std::fabs(holdDb));
                 }
-                canvas_.Text(T(Text::MicLevel), {kInset, top + design::kHintBottomGap, kWidth - 120.0f, top + 34.0f},
+                canvas_.Text(T(Text::MicLevel), {kInset, top + design::kHintBottomGap, width_ - 120.0f, top + 34.0f},
                              TextStyle::BodyLarge, p.onSurface);
-                canvas_.Text(text, {kWidth - 120.0f, top + design::kHintBottomGap, kWidth - kInset, top + 34.0f},
+                canvas_.Text(text, {width_ - 120.0f, top + design::kHintBottomGap, width_ - kInset, top + 34.0f},
                              TextStyle::LabelLarge, holdDb > kHotDb && micHold_ >= 0.001f ? p.error : p.onSurfaceVariant,
                              TextAlign::Trailing);
 
                 // A dB scale up to 0 dBFS: speech zone, loud zone and the last few dB before distortion.
                 const float left = kInset;
-                const float width = kWidth - 2.0f * kInset;
+                const float width = width_ - 2.0f * kInset;
                 const float barTop = top + 42.0f;
                 const D2D1_RECT_F bar{left, barTop, left + width, barTop + kMicBarHeight};
                 canvas_.FillRound(bar, design::kRadiusExtraSmall / 2.0f, p.surfaceContainerHighest);

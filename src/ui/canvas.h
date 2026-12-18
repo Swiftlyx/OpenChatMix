@@ -86,6 +86,10 @@ public:
     float MeasureHeight(std::wstring_view text, TextStyle style, float width);
     void Glyph(wchar_t glyph, D2D1_POINT_2F center, float size, D2D1_COLOR_F color);
     void Bitmap(ID2D1Bitmap* bitmap, const D2D1_RECT_F& rect, float opacity = 1.0f);
+    // Moves what is drawn next by origin, until Begin or the next call.
+    void SetOrigin(D2D1_POINT_2F origin);
+    // The window moved to a monitor with another scale.
+    void SetDpi(float dpi);
     Microsoft::WRL::ComPtr<ID2D1Bitmap> BitmapFromIcon(HICON icon);
 
     void PushClip(const D2D1_RECT_F& rect);

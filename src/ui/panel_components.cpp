@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "../app.h"
 #include "panel.h"
 #include "panel_internal.h"
 
@@ -73,7 +74,7 @@ float Panel::DrawCard(float y, const std::vector<CardRow>& rows) {
     float top = y;
     for (size_t i = 0; i < rows.size(); ++i) {
         const CardRow& row = rows[i];
-        if (!inPage || (top + row.height >= view.top - kHeight && top <= view.bottom + kHeight)) {
+        if (!inPage || (top + row.height >= view.top - height_ && top <= view.bottom + height_)) {
             DrawTile(TileRect(top, row.height), row.id, i == 0, i + 1 == rows.size());
             row.draw(top);
         }
@@ -113,14 +114,14 @@ Panel::CardRow Panel::ChoiceItem(uint32_t id, const wchar_t* label, std::vector<
             [this, id, label, options = std::move(options), selected, select = std::move(select), hint,
              controlBottom, hintHeight](float top) {
                 const Palette& p = P();
-                canvas_.Text(label, {kInset, top + design::kHintBottomGap, kWidth - kInset, top + 34.0f},
+                canvas_.Text(label, {kInset, top + design::kHintBottomGap, width_ - kInset, top + 34.0f},
                              TextStyle::BodyLarge, p.onSurface);
                 std::vector<const wchar_t*> labels;
                 for (const std::wstring& option : options) {
                     labels.push_back(option.c_str());
                 }
                 DrawSegmented(
-                    {kInset, top + controlBottom - design::kControlHeight, kWidth - kInset, top + controlBottom}, id,
+                    {kInset, top + controlBottom - design::kControlHeight, width_ - kInset, top + controlBottom}, id,
                     labels, selected, p.primary, p.onPrimary, select);
                 if (hint) {
                     // Supporting text starts 8 DIP below the button group.
@@ -134,7 +135,7 @@ Panel::CardRow Panel::ValueItem(uint32_t id, const wchar_t* label, const std::ws
     // The value sits beside the label while both fit; otherwise it goes below the label, as a subtitle that
     // wraps when it needs to.
     const float valueLeft = kInset + canvas_.Measure(label, TextStyle::BodyLarge) + design::kSpace4;
-    const float valueRight = design::kTrailingIconCenter - design::kSpace4;
+    const float valueRight = TrailingIconCenter() - design::kSpace4;
     const bool beside = canvas_.Measure(value, TextStyle::BodyMedium) <= valueRight - valueLeft;
     const float height = beside ? kRowHeight : NavRowHeight(0, value);
     return {height,
@@ -154,7 +155,7 @@ Panel::CardRow Panel::ValueItem(uint32_t id, const wchar_t* label, const std::ws
                                  TextStyle::BodySmall, p.onSurfaceVariant, TextAlign::Leading,
                                  height > design::kTwoLineRowHeight);
                 }
-                canvas_.Glyph(kGlyphChevronRight, {design::kTrailingIconCenter, top + height / 2.0f},
+                canvas_.Glyph(kGlyphChevronRight, {TrailingIconCenter(), top + height / 2.0f},
                               design::kSmallIconSize, p.onSurfaceVariant);
                 AddHit({TileRect(top, height), id, click});
             },
@@ -169,7 +170,7 @@ Panel::CardRow Panel::DropdownItem(uint32_t id, const wchar_t* label, int index,
             [this, id, label, index, count, labelOf = std::move(labelOf), select = std::move(select), hint,
              hintHeight, fieldWidth](float top) {
                 const D2D1_RECT_F field = DrawDropdown(
-                    id, kWidth - kInset, top + kRowHeight / 2.0f, labelOf(index), fieldWidth,
+                    id, width_ - kInset, top + kRowHeight / 2.0f, labelOf(index), fieldWidth,
                     [this, index, count, labelOf, select](const D2D1_RECT_F& anchor) {
                         std::vector<MenuItem> items;
                         for (int i = 0; i < count; ++i) {
@@ -191,7 +192,7 @@ Panel::CardRow Panel::NumberItem(uint32_t id, const wchar_t* label, const std::w
     return {hint ? design::kHintTopInRow + hintHeight : kRowHeight,
             [this, id, label, value, canDecrease, canIncrease, decrease = std::move(decrease),
              increase = std::move(increase), edit = std::move(edit), hint, hintHeight](float top) {
-                const float right = kWidth - kInset + design::kSpace1;
+                const float right = width_ - kInset + design::kSpace1;
                 DrawRowLabel(label, {kInset, top, right - NumberControlWidth() - design::kSpace3, top + kRowHeight},
                              P().onSurface);
                 DrawNumberControl(id, right, top + kRowHeight / 2.0f, value, canDecrease, canIncrease, decrease,
@@ -280,7 +281,7 @@ float Panel::DrawDragCard(float y, uint32_t listId, const std::vector<uint32_t>&
         if (!(dragging && i == drag_.index)) {
             DrawTile(row, ids[i], slot == 0, slot + 1 == count);
             drawRow(i, slot, row, false);
-            canvas_.Glyph(kGlyphDragHandle, {design::kTrailingIconCenter, top + rowHeight / 2.0f},
+            canvas_.Glyph(kGlyphDragHandle, {TrailingIconCenter(), top + rowHeight / 2.0f},
                           design::kIconSize - 2.0f, p.onSurfaceVariant);
         }
     }
@@ -291,7 +292,7 @@ float Panel::DrawDragCard(float y, uint32_t listId, const std::vector<uint32_t>&
         const D2D1_RECT_F row = TileRect(top, rowHeight);
         DrawTile(row, ids[drag_.index], true, true, true);
         drawRow(drag_.index, landing, row, true);
-        canvas_.Glyph(kGlyphDragHandle, {design::kTrailingIconCenter, top + rowHeight / 2.0f}, design::kIconSize - 2.0f,
+        canvas_.Glyph(kGlyphDragHandle, {TrailingIconCenter(), top + rowHeight / 2.0f}, design::kIconSize - 2.0f,
                       p.primary);
         animating_ = true;
     }
@@ -576,9 +577,28 @@ void Panel::CancelField() {
     }
 }
 
-void Panel::DrawPinButton() {
+bool Panel::HeaderActionsShown() const {
+    // In the panel only the Mixer and Settings tabs carry them: the equalizer's channels and the headset's name get
+    // the room elsewhere. The window has neither.
+    return mode_ == PanelMode::Panel && (page_ == Page::Mixer || page_ == Page::Settings);
+}
+
+float Panel::HeaderActionsWidth() const {
+    // The window button and the pin, a small gap apart.
+    return HeaderActionsShown() ? 2.0f * design::kIconButtonSize + design::kSpace1 : 0.0f;
+}
+
+void Panel::DrawHeaderActions() {
+    if (!HeaderActionsShown()) {
+        return;
+    }
     const Palette& p = P();
-    const D2D1_POINT_2F center{kWidth - kGutter - design::kIconButtonSize / 2.0f, kHeaderHeight / 2.0f};
+    const D2D1_POINT_2F center{width_ - kGutter - design::kIconButtonSize / 2.0f, kHeaderHeight / 2.0f};
+    // Posted, so the panel is not destroyed while its own click runs.
+    IconButton(kIdOpenWindow, {center.x - design::kIconButtonSize - design::kSpace1, center.y}, kGlyphOpenWindow,
+               p.onSurfaceVariant,
+               [this] { PostMessageW(window_, WM_APP_SWITCH_MODE, static_cast<WPARAM>(PanelMode::Window), 0); });
+    Tooltip(kIdOpenWindow, T(Text::TipOpenWindow));
     if (pinned_) {
         canvas_.FillCircle(center, design::kIconButtonSize / 2.0f, p.secondaryContainer);
     }

@@ -181,6 +181,16 @@ void Canvas::Begin() {
     target_->SetTransform(D2D1::Matrix3x2F::Identity());
 }
 
+void Canvas::SetOrigin(D2D1_POINT_2F origin) {
+    target_->SetTransform(D2D1::Matrix3x2F::Translation(origin.x, origin.y));
+}
+
+void Canvas::SetDpi(float dpi) {
+    if (target_) {
+        target_->SetDpi(dpi, dpi);
+    }
+}
+
 HRESULT Canvas::End() {
     return target_->EndDraw();
 }

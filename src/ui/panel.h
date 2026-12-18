@@ -276,10 +276,19 @@ public:
     void SetTrayAnchor(HWND window, UINT id);
     void SetAutoHide(bool autoHide) { autoHide_ = autoHide; }
 
+    // Opens on the page: in the form that is open, or the one a tray click opens.
     void Show(Page page = Page::Mixer);
+    // Opens that form on the page; the other form, when open, closes first.
+    void ShowAs(Page page, PanelMode mode);
+    // The form a click on the tray icon opens now.
+    PanelMode TrayMode() const;
     void Hide();
+    // A click on the tray icon: hides what is open, brings a window that is not in front forward, or opens.
     void Toggle();
     bool IsVisible() const { return window_ != nullptr; }
+    // For the preview: lays the window out as on a monitor at this DPI (96 = 100%), its work area included; 0 for the
+    // monitor's own.
+    void SetDpiOverride(UINT dpi) { dpiOverride_ = dpi; }
     HWND Handle() const { return window_; }
 
     void SetLevels(Levels levels);
@@ -288,6 +297,8 @@ public:
     // The headset mixes Game and Chat by a dial the app cannot read, and plays the sound: the mixer card shows a hint
     // instead of the balance.
     void SetBalanceOnHeadset(bool onHeadset);
+    // The connected headset mixes by a dial the app cannot read: Settings → Audio offers to balance in the app.
+    void SetDialUnread(bool unread);
     // Chat silenced by the mute hotkey; the balance itself is unchanged.
     void SetChatMuted(bool muted);
     void SetGameMuted(bool muted);
@@ -335,6 +346,7 @@ private:
         std::function<void()> doubleClick;
         std::function<void()> release;  // When the button goes up after a press on this hit, wherever it is.
         const wchar_t* tooltip = nullptr;  // Shown after the pointer rests on the hit, or on keyboard focus.
+        D2D1_POINT_2F origin{};  // Where the drawing that made it sat in the client area.
     };
 
     // A row of a card: how tall it is and how to draw it at a given top.
@@ -352,7 +364,37 @@ private:
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     void CreatePanelWindow();
+    // The window form: a resizable top-level window with its own frame, rail and top bar.
+    void CreateMainWindow();
+    // The window's scale: its monitor's, uniformly smaller when the work area is below the minimum size.
+    void UpdateWindowDpi();
+    // Sizes of the client area and of the pages from the window.
+    void UpdateLayout();
+    // WM_NCHITTEST for the window: resize edges, the maximize button and the empty parts of the rail and top bar.
+    LRESULT HitTestFrame(LPARAM screenPoint);
+    // Keeps the window's normal place and whether it is maximized in the settings.
+    void SavePlacement();
+    void ToggleMaximize();
     void ApplyWindowTheme();
+    // Moves the drawing that follows: pages and menus sit at contentOrigin_, the window's chrome at the corner.
+    void SetOrigin(D2D1_POINT_2F origin);
+    // Draws part of a page as a column from left, width wide, in the page's coordinates. The components inside take
+    // it for the whole width, as they take the panel.
+    void InColumn(float left, float width, const std::function<void()>& draw);
+    // Sections in columns: in a wide window the sections of a page, each a title with its card or a card alone, flow
+    // into as many columns as fit, each into the one that ends highest; in the panel they stay one under another.
+    // BeginSections starts at top, NextSection ends a section at y and returns where the next starts, WideSection
+    // gives the section after it the page's whole width, and EndSections returns the bottom of the tallest column.
+    // A page with fewer sections than columns caps them with maxColumns, so no column stays empty.
+    float BeginSections(float top, int maxColumns = 3);
+    float NextSection(float y);
+    float WideSection(float y);
+    float EndSections(float y);
+    int SectionColumns() const;
+    // A title over a section that has none in the panel, so the columns of a wide window start level.
+    float SectionHeading(const wchar_t* title, float y);
+    void EnterColumn(int column);
+    void LeaveColumns();
     void Invalidate();
     void Render();
     void GoTo(Page page);
@@ -414,11 +456,25 @@ private:
     // Caret position for a pointer x inside the field.
     size_t FieldCaretAt(float x);
     void CancelField();
-    // The pin in the title row of the top-level pages: a pinned panel stays open when focus leaves it.
-    void DrawPinButton();
+    // The buttons in the title row of the top-level pages: in the panel, opening the window and the pin, which keeps
+    // the panel open when focus leaves it; none in the window.
+    void DrawHeaderActions();
+    // Room those buttons take at the right of the title row.
+    float HeaderActionsWidth() const;
+    bool HeaderActionsShown() const;
 
     // Shared pieces.
+    struct NavDestination {
+        Page page;
+        wchar_t glyph;
+        Text label;
+    };
+    // The tabs of the navigation bar and the rail.
+    std::vector<NavDestination> NavDestinations() const;
     void DrawNavigationBar();
+    // The window's frame: the rail at the left and the top bar with the status and the window buttons.
+    void DrawRail();
+    void DrawTopBar();
     // trailing keeps room on the right for an action button.
     void DrawHeader(const wchar_t* title, const wchar_t* subtitle = nullptr, float trailing = 0.0f);
     void DrawTitle(const wchar_t* title);
@@ -518,6 +574,13 @@ private:
 
     // Mixer and groups (panel_mixer.cpp).
     void DrawMixer();
+    // The ChatMix card and the groups: the whole Mixer tab in the panel, its left part in a wide window.
+    void DrawMixerMain();
+    // The right part of the Mixer tab in a wide window: quick actions from the settings pages, the microphone's
+    // processing and the devices, the last two leading to their pages.
+    void DrawMixerSummary();
+    // The headset's battery as one line: the percent or off, charging, and the spare battery or the case.
+    std::wstring BatteryLine() const;
     void DrawMixCard(const D2D1_RECT_F& card);
     void DrawSlider(float left, float right, float centerY);
     // Moves the balance by positions of a grid with steps per side (the dial's grid when there is one).
@@ -559,6 +622,8 @@ private:
     void EditEffects(const std::function<void(EqEffects&)>& edit);
     void ApplyEqPreset(const NamedEq& preset);
     float DrawEqEffects(float top, const ParametricEq& eq);
+    // The channel's plugins, sectionGap below top, and the hint naming the device the settings are for.
+    float DrawEqExtras(float top, float sectionGap);
     // Built-in, Sonar and own presets of a channel, kept while the pages that list them are open.
     void LoadEqLibrary(EqChannel channel);
     // The library as menu items under section titles; presets[i] is the preset of item i. Built-in and Sonar
@@ -685,9 +750,12 @@ private:
     // Plugin list of a chain (panel_plugins.cpp).
     float DrawPlugins(float top, EqChannel channel);
     void DrawDevices();
-    // The Mixer tab's header: the app's name and the status line, or two status lines with a second pair of
-    // headphones; returns how much taller than kHeaderHeight it is.
-    float DrawMixerHeader();
+    // A list of the devices page: its switches, the order and the devices never switched to.
+    float DrawDeviceList(float y, DeviceList list);
+    // The status header: the app's name and the status line, or two status lines with a second pair of headphones,
+    // between textLeft and textRight from top; the mark beside it is drawn when mark is set. It heads the Mixer tab in
+    // the panel and sits in the window's top bar. Returns how much taller than kHeaderHeight it is.
+    float DrawMixerHeader(float textLeft, float textRight, float top, bool mark);
     // The app mark beside the name in that header, centered at center: the Game and Chat levels as bars that turn
     // into the balanced mark, rendered by the tray icon's own code so both look and move alike. The battery mark
     // gives way to DrawHeaderBattery as it forms; returns how far that has faded in, 0..1.
@@ -727,14 +795,44 @@ private:
     bool backdrop_ = false;
     bool autoHide_ = true;
     float dpi_ = 96.0f;
+    // The surface the pages draw on, in DIP: the whole panel, or the content area of the window.
+    float width_ = design::kPanelWidth;
+    float height_ = design::kPanelHeight;
+    // Center of a row's trailing icon, such as a chevron, at the right edge of the page.
+    float TrailingIconCenter() const { return width_ - design::kContentInset - design::kIconSize / 2.0f; }
     ULONGLONG hiddenAt_ = 0;
+    PanelMode mode_ = PanelMode::Panel;
+    // Where the drawing at hand sits in the client area; hits are kept in client coordinates.
+    D2D1_POINT_2F origin_{};
+    // Top left of the pages in the client area: the panel's corner, or below the top bar beside the rail.
+    D2D1_POINT_2F contentOrigin_{};
+    float clientWidth_ = design::kPanelWidth;  // The whole client area in DIP.
+    float clientHeight_ = design::kPanelHeight;
+    bool windowActive_ = true;      // The window has the focus; an inactive one dims its title.
+    ULONGLONG deactivatedAt_ = 0;   // When the window last lost the focus, which a click on the tray icon does too.
+    D2D1_RECT_F maximizeRect_{};    // The maximize button in client coordinates, for WM_NCHITTEST.
+    float markBatteryShown_ = 0.0f; // How far the header mark shows the charge, which the status then leaves out.
+    // The origin of the hit a click or a key is acting on, so a menu it opens sits by its button in a column too.
+    D2D1_POINT_2F clickOrigin_{};
+    float eqColumnsHeight_ = 0.0f;  // The equalizer's columns in the window, as last drawn, to size the graph.
+    struct SectionFlow {
+        int columns = 1;  // 1 while no flow runs.
+        int current = 0;  // The column the section at hand is in; -1 for a section of the whole width.
+        std::array<float, 3> bottoms{};
+        float pageWidth = 0.0f;
+        D2D1_POINT_2F pageOrigin{};
+        std::optional<D2D1_RECT_F> clip;  // The scrolling area's clip, in the page's coordinates.
+    };
+    SectionFlow flow_;
 
     Page page_ = Page::Mixer;
+    UINT dpiOverride_ = 0;
     int tourStep_ = 0;  // The step of the tour on Page::Welcome.
     std::map<Page, float> scroll_;  // Scroll offset per page.
     Levels levels_;
     bool balanceDial_ = false;
     bool balanceOnHeadset_ = false;
+    bool dialUnread_ = false;
     bool chatMuted_ = false;
     bool gameMuted_ = false;
     std::wstring device_;
@@ -873,6 +971,7 @@ private:
         bool inMenu = false;
         std::function<void()> click;
         std::function<void(int notches)> wheel;
+        D2D1_POINT_2F origin{};
     };
     std::vector<Focusable> focusables_;
     uint32_t focusId_ = 0;

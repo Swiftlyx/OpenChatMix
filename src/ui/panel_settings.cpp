@@ -125,7 +125,7 @@ void Panel::DrawSettings() {
         }
         const float buttonWidth =
             action ? canvas_.Measure(action, TextStyle::LabelLarge) + 2.0f * design::kSpace5 : 0.0f;
-        const float right = kWidth - design::kContentInset;
+        const float right = width_ - design::kContentInset;
         canvas_.Text(text, {design::kContentInset, top, right - buttonWidth - design::kSpace2, top + kRowHeight},
                      TextStyle::BodyLarge, color);
         if (action) {
@@ -139,13 +139,28 @@ void Panel::DrawSettings() {
                    [this] { Edit([](Settings& s) { s.checkUpdates = !s.checkUpdates; }); }, T(Text::CheckUpdatesHint)),
         status,
     });
+    // Support for the project: a quiet link at the end, a heart and the words in the primary color. Explorer opens
+    // it, so the browser does not start with the app's rights.
+    constexpr float kLinkHeight = 32.0f;
+    constexpr float kHeartWidth = 20.0f;
+    y += design::kSpace2;
+    const wchar_t* support = T(Text::SupportKofi);
+    const float textWidth = std::ceil(canvas_.Measure(support, TextStyle::LabelLarge));
+    const D2D1_RECT_F link{kInset - design::kSpace2, y, kInset + kHeartWidth + textWidth + design::kSpace2,
+                           y + kLinkHeight};
+    StateLayer(kIdKofi, link, kLinkHeight / 2.0f, P().primary);
+    canvas_.Glyph(kGlyphHeart, {kInset + 7.0f, y + kLinkHeight / 2.0f}, 14.0f, P().primary);
+    canvas_.Text(support, {kInset + kHeartWidth, y, link.right, y + kLinkHeight}, TextStyle::LabelLarge, P().primary);
+    AddHit({link, kIdKofi, [] { OpenWithExplorer(L"https://ko-fi.com/swiftlyx"); }});
+    Tooltip(kIdKofi, L"ko-fi.com/swiftlyx");
+    y += kLinkHeight;
     EndScroll(Page::Settings, kHeaderHeight, y);
 }
 
 void Panel::DrawGeneral() {
     const Palette& p = P();
     DrawHeader(T(Text::General));
-    float y = BeginScroll(Page::General, kHeaderHeight);
+    float y = BeginSections(BeginScroll(Page::General, kHeaderHeight));
 
     // A list, so more languages fit later; each is named in its own language.
     const int languages = static_cast<int>(std::size(kLanguages));
@@ -160,8 +175,15 @@ void Panel::DrawGeneral() {
             }
         },
         nullptr);
+    y = SectionHeading(T(Text::SectionBasics), y);
     y = DrawCard(y, {
         language,
+        ChoiceItem(kIdTrayOpens, T(Text::OpenFromTray), {T(Text::OpenLast), T(Text::OpenPanel), T(Text::OpenWindow)},
+                   static_cast<int>(settings_.window.trayOpens),
+                   [this](int index) {
+                       Edit([index](Settings& s) { s.window.trayOpens = static_cast<TrayOpens>(index); });
+                   },
+                   T(Text::OpenFromTrayHint)),
         SwitchItem(kIdAutostart, T(Text::StartWithWindows), autostart_, [this] {
             autostart_ = !autostart_;
             host_.OnAutostartChanged(autostart_);
@@ -172,19 +194,21 @@ void Panel::DrawGeneral() {
             [this] { Edit([](Settings& s) { s.allowSleep = !s.allowSleep; }); }, T(Text::AllowSleepHint)),
     }) + design::kGroupGap;
 
+    y = SectionHeading(T(Text::SectionHelp), NextSection(y));
     y = DrawCard(y, {NavItem(kIdTourShow, kGlyphInfo, p.primary, T(Text::TourShow), T(Text::TourShowHint),
                              [this] { GoTo(Page::Welcome); })}) +
         design::kSectionGap;
 
     // Every setting in one file, and back: two buttons with what they do, or how the last one went.
+    y = NextSection(y);
     y = SectionTitle(T(Text::SettingsBackup), y);
     CardRow transfer{kRowHeight, [this](float top) {
-                         const float width = (kWidth - 2.0f * kInset - design::kSpace2) / 2.0f;
+                         const float width = (width_ - 2.0f * kInset - design::kSpace2) / 2.0f;
                          const float buttonTop = top + (kRowHeight - design::kControlHeight) / 2.0f;
                          const float bottom = buttonTop + design::kControlHeight;
                          TextButton(kIdSettingsExport, {kInset, buttonTop, kInset + width, bottom}, kGlyphSave,
                                     T(Text::SettingsExport), true, [this] { RunFileDialog(FileDialog::ExportSettings); });
-                         TextButton(kIdSettingsImport, {kWidth - kInset - width, buttonTop, kWidth - kInset, bottom},
+                         TextButton(kIdSettingsImport, {width_ - kInset - width, buttonTop, width_ - kInset, bottom},
                                     kGlyphImport, T(Text::SettingsImport), true,
                                     [this] { RunFileDialog(FileDialog::ImportSettings); });
                      }};
@@ -200,11 +224,12 @@ void Panel::DrawGeneral() {
         design::kSectionGap;
 
     // The log for bug reports, without editing the settings file.
+    y = NextSection(y);
     y = SectionTitle(T(Text::LogSection), y);
     CardRow folder{kRowHeight, [this](float top) {
                        const float buttonTop = top + (kRowHeight - design::kControlHeight) / 2.0f;
                        TextButton(kIdLogFolder,
-                                  {kInset, buttonTop, kWidth - kInset, buttonTop + design::kControlHeight},
+                                  {kInset, buttonTop, width_ - kInset, buttonTop + design::kControlHeight},
                                   kGlyphFolder, T(Text::LogFolder), true, [] { OpenWithExplorer(ConfigDirectory()); });
                    }};
     y = DrawCard(y, {SwitchItem(kIdLog, T(Text::LogEnabled), settings_.log,
@@ -216,26 +241,28 @@ void Panel::DrawGeneral() {
                  [this, &p](float top) {
                      canvas_.Glyph(kGlyphPower, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
                                    design::kIconSize - 2.0f, p.error);
-                     canvas_.Text(T(Text::Quit), {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
+                     canvas_.Text(T(Text::Quit), {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
                                   TextStyle::BodyLarge, p.error);
                      AddHit({TileRect(top, kRowHeight), kIdQuit, [this] { host_.OnQuit(); }});
                  },
                  kIdQuit};
     y = DrawCard(y, {quit}) + design::kGroupGap;
 
+    y = WideSection(y);
     y = PageHint(T(Text::SupportFooter), y);
-    canvas_.Text(std::wstring(kAppName) + L" " + APP_VERSION_WSTRING, {kInset, y, kWidth - kInset, y + design::kSpace5},
+    canvas_.Text(std::wstring(kAppName) + L" " + APP_VERSION_WSTRING, {kInset, y, width_ - kInset, y + design::kSpace5},
                  TextStyle::BodySmall, Alpha(p.onSurfaceVariant, 0.7f));
     y += design::kSpace5;
-    EndScroll(Page::General, kHeaderHeight, y);
+    EndScroll(Page::General, kHeaderHeight, EndSections(y));
 }
 
 void Panel::DrawAppearance() {
     const Palette& p = P();
     const AppearanceSettings& appearance = settings_.appearance;
     DrawHeader(T(Text::Appearance));
-    float y = BeginScroll(Page::Appearance, kHeaderHeight);
+    float y = BeginSections(BeginScroll(Page::Appearance, kHeaderHeight));
 
+    y = SectionHeading(T(Text::SectionStyle), y);
     y = DrawCard(
             y,
             {
@@ -260,6 +287,7 @@ void Panel::DrawAppearance() {
 
     // Swatches for each side: Game takes the Windows accent, a preset or a custom color; Chat is paired
     // automatically or takes a preset or a custom color, within the limits the theme sets.
+    y = NextSection(y);
     y = SectionTitle(T(Text::Color), y);
     const bool dark = palette_->dark;
     const uint32_t windowsAccent = WindowsAccentColor();
@@ -282,9 +310,9 @@ void Panel::DrawAppearance() {
                                 std::wstring caption) {
         return CardRow{kLabelHeight + 2.0f * kSwatchRow + design::kSpace2 + kCaptionHeight,
                        [this, &p, label, firstId, swatches = std::move(swatches), caption = std::move(caption)](float top) {
-            canvas_.Text(label, {kInset, top + design::kHintBottomGap, kWidth - kInset, top + kLabelHeight + 6.0f},
+            canvas_.Text(label, {kInset, top + design::kHintBottomGap, width_ - kInset, top + kLabelHeight + 6.0f},
                          TextStyle::BodyLarge, p.onSurface);
-            const float spacing = (kWidth - 2.0f * kInset) / 5.0f;
+            const float spacing = (width_ - 2.0f * kInset) / 5.0f;
             for (size_t i = 0; i < swatches.size(); ++i) {
                 const float cx = kInset + spacing * (i % 5 + 0.5f);
                 const float cy = top + kLabelHeight + design::kSpace2 + kSwatchRow / 2.0f + kSwatchRow * (i / 5);
@@ -332,7 +360,7 @@ void Panel::DrawAppearance() {
                 AddHit({hover, id, swatch.click});
             }
             const float captionTop = top + kLabelHeight + design::kSpace2 + 2.0f * kSwatchRow;
-            canvas_.Text(caption, {kInset, captionTop, kWidth - kInset, captionTop + kCaptionHeight - 4.0f},
+            canvas_.Text(caption, {kInset, captionTop, width_ - kInset, captionTop + kCaptionHeight - 4.0f},
                          TextStyle::BodySmall, p.onSurfaceVariant, TextAlign::Center);
         }};
     };
@@ -396,9 +424,13 @@ void Panel::DrawAppearance() {
     // The hint sits close under the group; with its own gap below that makes a section gap.
     y = PageHint(T(Text::ColorsHint), y + design::kSpace2) + design::kSectionGap - design::kPageHintGap;
 
+    y = NextSection(y);
     y = SectionTitle(T(Text::TrayIcon), y);
     // The battery mark is offered only with a headset that reports one, or while it is the choice.
     std::vector<CardRow> trayRows{
+        SwitchItem(kIdTrayShown, T(Text::TrayIconShown), appearance.trayIcon,
+                   [this] { Edit([](Settings& s) { s.appearance.trayIcon = !s.appearance.trayIcon; }); },
+                   T(Text::TrayIconShownHint)),
         ChoiceItem(kIdTray, T(Text::TrayIconColors), {T(Text::TrayColor), T(Text::TrayMono)},
                    static_cast<int>(appearance.tray),
                    [this](int index) { Edit([index](Settings& s) { s.appearance.tray = static_cast<TrayStyle>(index); }); }),
@@ -423,6 +455,7 @@ void Panel::DrawAppearance() {
     }) + design::kSectionGap;
 
     // The icon at the top of the Mixer tab: the tray icon's mark, or one of its own.
+    y = NextSection(y);
     y = SectionTitle(T(Text::PanelIcon), y);
     std::vector<CardRow> panelRows{
         SwitchItem(kIdPanelIconLikeTray, T(Text::PanelIconLikeTray), appearance.panelIconLikeTray,
@@ -443,8 +476,14 @@ void Panel::DrawAppearance() {
             [this](int index) { Edit([index](Settings& s) { s.appearance.panelBatteryAndroid = index == 0; }); },
             T(appearance.panelBatteryAndroid ? Text::PanelBatteryAndroidHint : Text::PanelBatteryThemeHint)));
     }
-    y = DrawCard(y, panelRows);
-    EndScroll(Page::Appearance, kHeaderHeight, y);
+    y = DrawCard(y, panelRows) + design::kSectionGap;
+
+    // The window: the Mixer's column beside ChatMix and the groups.
+    y = SectionTitle(T(Text::OpenWindow), NextSection(y));
+    y = DrawCard(y, {SwitchItem(kIdMixerColumn, T(Text::MixerColumn), settings_.window.mixerColumn,
+                                [this] { Edit([](Settings& s) { s.window.mixerColumn = !s.window.mixerColumn; }); },
+                                T(Text::MixerColumnHint))});
+    EndScroll(Page::Appearance, kHeaderHeight, EndSections(y));
 }
 
 Panel::CardRow Panel::BalancedIconItem(uint32_t id, BalancedIcon icon, bool battery,
@@ -452,12 +491,12 @@ Panel::CardRow Panel::BalancedIconItem(uint32_t id, BalancedIcon icon, bool batt
     // Each choice shows the mark itself, in the Game and Chat colors.
     return {design::kChoiceRowHeight, [this, id, icon, battery, edit = std::move(edit)](float top) {
         const Palette& p = P();
-        canvas_.Text(T(Text::TrayBalancedIcon), {kInset, top + design::kHintBottomGap, kWidth - kInset, top + 34.0f},
+        canvas_.Text(T(Text::TrayBalancedIcon), {kInset, top + design::kHintBottomGap, width_ - kInset, top + 34.0f},
                      TextStyle::BodyLarge, p.onSurface);
         const wchar_t* marks[] = {L"", L"", L"", L"", L""};
         const int markCount = static_cast<int>(std::size(marks)) - (battery ? 0 : 1);
         const float bottom = top + design::kChoiceRowHeight - design::kHintBottomGap;
-        const D2D1_RECT_F choices{kInset, bottom - design::kControlHeight, kWidth - kInset, bottom};
+        const D2D1_RECT_F choices{kInset, bottom - design::kControlHeight, width_ - kInset, bottom};
         DrawSegmented(choices, id, std::span(marks, markCount), static_cast<int>(icon), p.secondaryContainer,
                       p.onSecondaryContainer, [this, edit](int index) {
                           Edit([edit, index](Settings& s) { edit(s, static_cast<BalancedIcon>(index)); });
@@ -540,7 +579,7 @@ void Panel::DrawColorPicker() {
         const uint32_t rgb = headset_.lightColors[*pickerLightZone_];
         canvas_.FillCircle({60.0f, card.top + 48.0f}, 28.0f, D2D1::ColorF(rgb));
         canvas_.StrokeCircle({60.0f, card.top + 48.0f}, 28.0f, p.outlineVariant, 1.0f);
-        canvas_.Text(HexColor(rgb), {108.0f, card.top, kWidth - kInset, card.bottom}, TextStyle::BodyLarge, p.onSurface);
+        canvas_.Text(HexColor(rgb), {108.0f, card.top, width_ - kInset, card.bottom}, TextStyle::BodyLarge, p.onSurface);
     } else {
         canvas_.FillCircle({60.0f, card.top + 48.0f}, 28.0f,
                            pickerChat_ ? ChatSwatch(accent, appearance.chatAccent, dark) : SeedSwatch(accent, dark));
@@ -570,11 +609,11 @@ void Panel::DrawColorPicker() {
     };
     card = Card(y, 2.0f * 80.0f + 16.0f);
     const float left = 40.0f;
-    const float right = kWidth - 40.0f;
+    const float right = width_ - 40.0f;
     auto slider = [&](float top, const wchar_t* label, const std::wstring& value, uint32_t id, float t,
                       const std::function<D2D1_COLOR_F(float)>& colorAt, const std::function<void(float)>& set) {
-        canvas_.Text(label, {kInset, top + 8.0f, kWidth - 110.0f, top + 32.0f}, TextStyle::BodyLarge, p.onSurface);
-        canvas_.Text(value, {kWidth - 110.0f, top + 8.0f, kWidth - kInset, top + 32.0f}, TextStyle::LabelLarge,
+        canvas_.Text(label, {kInset, top + 8.0f, width_ - 110.0f, top + 32.0f}, TextStyle::BodyLarge, p.onSurface);
+        canvas_.Text(value, {width_ - 110.0f, top + 8.0f, width_ - kInset, top + 32.0f}, TextStyle::LabelLarge,
                      p.onSurfaceVariant, TextAlign::Trailing);
         const float centerY = top + 54.0f;
         constexpr int kStops = 13;
@@ -626,11 +665,11 @@ void Panel::DrawColorPicker() {
     y = card.bottom + design::kGroupGap;
 
     // HEX field: typing a complete code applies it.
-    const D2D1_RECT_F field{kGutter, y, kWidth - kGutter, y + kRowHeight};
+    const D2D1_RECT_F field{kGutter, y, width_ - kGutter, y + kRowHeight};
     canvas_.FillRound(field, design::kRadiusGroup, Alpha(p.surfaceContainer, p.tileAlpha));
     canvas_.StrokeRound(Inset(field, 1.0f, 1.0f), design::kRadiusGroup - 1.0f, p.primary, 2.0f);
     canvas_.Text(L"HEX", {kInset, field.top, kInset + 52.0f, field.bottom}, TextStyle::LabelLarge, p.onSurfaceVariant);
-    canvas_.Text(hexInput_, {kInset + 52.0f, field.top, kWidth - kInset, field.bottom}, TextStyle::BodyLarge,
+    canvas_.Text(hexInput_, {kInset + 52.0f, field.top, width_ - kInset, field.bottom}, TextStyle::BodyLarge,
                  p.onSurface);
     const float caret = kInset + 52.0f + canvas_.Measure(hexInput_, TextStyle::BodyLarge) + 1.0f;
     canvas_.FillRect({caret, field.top + 14.0f, caret + 1.5f, field.bottom - 14.0f}, p.primary);
@@ -667,7 +706,7 @@ void Panel::SetPickedColor(uint32_t rgb) {
 
 void Panel::DrawAudio() {
     DrawHeader(T(Text::AudioSection));
-    float y = BeginScroll(Page::Audio, kHeaderHeight);
+    float y = BeginSections(BeginScroll(Page::Audio, kHeaderHeight));
 
     y = SectionTitle(T(Text::Groups), y);
     std::vector<CardRow> groups{
@@ -678,6 +717,13 @@ void Panel::DrawAudio() {
         SwitchItem(kIdDucking, T(Text::Ducking), settings_.ducking.enabled,
                    [this] { Edit([](Settings& s) { s.ducking.enabled = !s.ducking.enabled; }); }, T(Text::DuckingHint)),
     };
+    // Only for a headset whose dial the app cannot read, or while it is on.
+    if (dialUnread_ || settings_.balanceInApp) {
+        groups.insert(groups.begin(),
+                      SwitchItem(kIdBalanceInApp, T(Text::BalanceInApp), settings_.balanceInApp,
+                                 [this] { Edit([](Settings& s) { s.balanceInApp = !s.balanceInApp; }); },
+                                 T(Text::BalanceInAppHint)));
+    }
     if (settings_.ducking.enabled) {
         const int amount = settings_.ducking.amount;
         groups.push_back(NumberItem(
@@ -694,20 +740,22 @@ void Panel::DrawAudio() {
             }));
     }
     y = DrawCard(y, groups) + design::kSectionGap;
+    y = NextSection(y);
     y = DrawRoutingSettings(y) + design::kSectionGap - design::kGroupGap;
 
+    y = NextSection(y);
     y = SectionTitle(T(Text::Equalizers), y);
     y = DrawCard(y, {
         SwitchItem(kIdEqFeature, T(Text::Equalizers), settings_.equalizer,
                    [this] { Edit([](Settings& s) { s.equalizer = !s.equalizer; }); }, T(Text::EqFeatureHint)),
     });
-    EndScroll(Page::Audio, kHeaderHeight, y);
+    EndScroll(Page::Audio, kHeaderHeight, EndSections(y));
 }
 
 void Panel::DrawHotkeys() {
     const Palette& p = P();
     DrawHeader(T(Text::Hotkeys));
-    float y = BeginScroll(Page::Hotkeys, kHeaderHeight);
+    float y = BeginSections(BeginScroll(Page::Hotkeys, kHeaderHeight));
     static_assert(kIdHotkeyRow + static_cast<uint32_t>(kHotkeyCount) <= kIdAddGroup,
                   "The hotkey rows run into the next IDs");
     const Text labels[kHotkeyCount] = {
@@ -757,7 +805,7 @@ void Panel::DrawHotkeys() {
                                 const float chipWidth =
                                     canvas_.Measure(text, TextStyle::LabelLarge) + 2.0f * design::kSpace3;
                                 const float chipTop = top + (kRowHeight - design::kControlHeight) / 2.0f;
-                                const D2D1_RECT_F chip{kWidth - kInset - chipWidth, chipTop, kWidth - kInset,
+                                const D2D1_RECT_F chip{width_ - kInset - chipWidth, chipTop, width_ - kInset,
                                                        chipTop + design::kControlHeight};
                                 DrawRowLabel(T(label), {kInset, top, chip.left - design::kSpace3, top + kRowHeight},
                                              p.onSurface);
@@ -789,6 +837,7 @@ void Panel::DrawHotkeys() {
         y = PageHint(T(hint), y, !anyRecording && anyFailed ? std::optional(p.error) : std::nullopt) +
             design::kSpace1;
     };
+    y = SectionHeading(T(Text::SectionActions), y);
     drawKeys({kHotkeyTowardGame, kHotkeyTowardChat, kHotkeyCenter, kHotkeyMuteGame, kHotkeyMuteChat, kHotkeyMuteMedia,
               kHotkeyMuteAux, kHotkeyNextOutput, kHotkeyNextMicrophone, kHotkeyScreensaver},
              Text::HotkeyHintIdle);
@@ -812,16 +861,17 @@ void Panel::DrawHotkeys() {
 
     // The volume of each group in use and of the microphone a step at a time, e.g. from the dials of a
     // Stream Deck + (issue #22).
-    y = SectionTitle(T(Text::VolumeHotkeys), y + design::kSectionGap);
+    y = NextSection(y + design::kSectionGap);
+    y = SectionTitle(T(Text::VolumeHotkeys), y);
     drawKeys({kHotkeyGameLouder, kHotkeyGameQuieter, kHotkeyChatLouder, kHotkeyChatQuieter, kHotkeyMediaLouder,
               kHotkeyMediaQuieter, kHotkeyAuxLouder, kHotkeyAuxQuieter, kHotkeyMicLouder, kHotkeyMicQuieter},
              Text::VolumeHotkeysHint);
-    EndScroll(Page::Hotkeys, kHeaderHeight, y);
+    EndScroll(Page::Hotkeys, kHeaderHeight, EndSections(y));
 }
 
 void Panel::DrawNotifications() {
     DrawHeader(T(Text::Notifications));
-    float y = BeginScroll(Page::Notifications, kHeaderHeight);
+    float y = BeginSections(BeginScroll(Page::Notifications, kHeaderHeight));
 
     // Popups: one switch for all, their corner, and a switch for each thing that shows one.
     std::vector<CardRow> popups{
@@ -858,6 +908,7 @@ void Panel::DrawNotifications() {
                                         T(Text::VolumePopupHint)));
         }
     }
+    y = SectionHeading(T(Text::SectionPopups), y);
     y = DrawCard(y, popups) + design::kGroupGap;
 
     // The base station screen shows the new mode too, where it has a display the app can draw on.
@@ -895,14 +946,16 @@ void Panel::DrawNotifications() {
                     return true;
                 }));
         }
+        y = SectionHeading(T(Text::Battery), NextSection(y));
         y = DrawCard(y, battery) + design::kGroupGap;
     }
 
+    y = SectionHeading(L"SteelSeries GG", NextSection(y));
     y = DrawCard(y, {
                         SwitchItem(kIdWarnGg, T(Text::WarnGg), settings_.warnGg,
                                    [this] { Edit([](Settings& s) { s.warnGg = !s.warnGg; }); }),
                     });
-    EndScroll(Page::Notifications, kHeaderHeight, y);
+    EndScroll(Page::Notifications, kHeaderHeight, EndSections(y));
 }
 
 void Panel::DrawProfiles() {
@@ -910,7 +963,7 @@ void Panel::DrawProfiles() {
     DrawHeader(T(Text::Profiles), nullptr, 104.0f);
     const float buttonTop = (kHeaderHeight - design::kButtonHeight) / 2.0f;
     TextButton(kIdAddProfile,
-               {kWidth - kGutter - 104.0f, buttonTop, kWidth - kGutter, buttonTop + design::kButtonHeight}, kGlyphAdd,
+               {width_ - kGutter - 104.0f, buttonTop, width_ - kGutter, buttonTop + design::kButtonHeight}, kGlyphAdd,
                T(Text::Add), true, [this] { OpenAddApp(AddTarget::Profile); });
     float y = BeginScroll(Page::Profiles, kHeaderHeight);
     y = PageHint(T(Text::NoProfiles), y);
@@ -941,14 +994,14 @@ void Panel::DrawProfiles() {
                                                             : features_->equalizer.presets[sound.headsetEq].name);
                             }
                             const float textLeft = kInset + 32.0f + design::kSpace3;
-                            const float textRight = design::kTrailingIconCenter - design::kSpace4;
+                            const float textRight = TrailingIconCenter() - design::kSpace4;
                             canvas_.Text(app.name, {textLeft, top + 9.0f, textRight, top + 31.0f}, TextStyle::BodyLarge,
                                          p.onSurface);
                             canvas_.Text(summary.empty() ? T(Text::Unchanged) : summary,
                                          {textLeft, top + 31.0f, textRight, top + 50.0f}, TextStyle::BodySmall,
                                          p.onSurfaceVariant);
                             canvas_.Glyph(kGlyphChevronRight,
-                                          {design::kTrailingIconCenter, top + design::kTwoLineRowHeight / 2.0f},
+                                          {TrailingIconCenter(), top + design::kTwoLineRowHeight / 2.0f},
                                           design::kSmallIconSize, p.onSurfaceVariant);
                             AddHit({TileRect(top, design::kTwoLineRowHeight), id,
                                     [this, exe = profile.exe] { OpenProfile(exe); }});
@@ -970,7 +1023,9 @@ void Panel::DrawProfileEdit() {
     }
     const std::wstring name = profile->path.empty() ? profile->exe : host_.AppName(profile->path);
     DrawHeader(name.c_str(), _wcsicmp(name.c_str(), profile->exe.c_str()) == 0 ? nullptr : profile->exe.c_str());
-    float y = BeginScroll(Page::ProfileEdit, kHeaderHeight);
+    // In a wide window the balance and the removal take one column, the equalizers the other.
+    const bool columns = SectionColumns() > 1;
+    float y = BeginSections(BeginScroll(Page::ProfileEdit, kHeaderHeight), 2);
     const std::wstring exe = profile->exe;
     auto editProfile = [this, exe](std::function<void(GameProfile&)> change) {
         Edit([exe, change](Settings& s) {
@@ -997,6 +1052,30 @@ void Panel::DrawProfileEdit() {
         [editProfile, balanceAt](int index) {
             editProfile([&](GameProfile& item) { item.balance = balanceAt(index); });
         }));
+
+    CardRow remove{kRowHeight,
+                   [this, &p, exe](float top) {
+                       canvas_.Glyph(kGlyphDelete, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
+                                     design::kIconSize - 2.0f, p.error);
+                       canvas_.Text(T(Text::RemoveProfile),
+                                    {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
+                                    TextStyle::BodyLarge, p.error);
+                       AddHit({TileRect(top, kRowHeight), kIdRemoveProfile, [this, exe] {
+                                   Edit([exe](Settings& s) {
+                                       std::erase_if(s.profiles, [&](const GameProfile& item) {
+                                           return _wcsicmp(item.exe.c_str(), exe.c_str()) == 0;
+                                       });
+                                   });
+                                   GoTo(Page::Profiles);
+                               }});
+                   },
+                   kIdRemoveProfile};
+    if (columns) {
+        y = DrawCard(SectionHeading(T(Text::ProfileBalance), y), rows) + design::kGroupGap;
+        rows.clear();
+        y = DrawCard(y, {remove});
+        y = SectionHeading(T(Text::Equalizers), NextSection(y));
+    }
 
     // Devices the profile can keep equalizers of their own for: the one in use first, then the others seen, by name.
     auto nameOf = [this](const std::wstring& device) {
@@ -1031,8 +1110,10 @@ void Panel::DrawProfileEdit() {
     const bool own = profile->devices.contains(device);
     const ProfileSound& sound = profile->SoundFor(device);
     if (devices.size() > 1) {
-        y = DrawCard(y, rows) + design::kGroupGap;
-        rows.clear();
+        if (!rows.empty()) {
+            y = DrawCard(y, rows) + design::kGroupGap;
+            rows.clear();
+        }
         const auto shown = std::find(devices.begin(), devices.end(), device);
         rows.push_back(DropdownItem(
             kIdProfileDevice, T(Text::ProfileDevice), static_cast<int>(shown - devices.begin()),
@@ -1061,7 +1142,7 @@ void Panel::DrawProfileEdit() {
         };
         return CardRow{kRowHeight, [this, &p, id, label, channel, current, set, path, name](float top) {
                            const D2D1_RECT_F dropdown = DrawDropdown(
-                               id, kWidth - kInset, top + kRowHeight / 2.0f,
+                               id, width_ - kInset, top + kRowHeight / 2.0f,
                                current.empty() ? std::wstring(T(Text::Unchanged)) : current, 200.0f,
                                [this, channel, current, set, path, name](const D2D1_RECT_F& anchor) {
                                    LoadEqLibrary(channel);
@@ -1141,7 +1222,7 @@ void Panel::DrawProfileEdit() {
                             canvas_.Glyph(kGlyphReset, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
                                           design::kIconSize - 2.0f, p.onSurfaceVariant);
                             canvas_.Text(T(Text::ProfileUseAllDevices),
-                                         {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
+                                         {design::kLeadingTextInset, top, width_ - kInset, top + kRowHeight},
                                          TextStyle::BodyLarge, p.onSurface);
                             AddHit({TileRect(top, kRowHeight), kIdProfileForget, [editProfile, device] {
                                         editProfile([&](GameProfile& item) { item.devices.erase(device); });
@@ -1150,26 +1231,10 @@ void Panel::DrawProfileEdit() {
                         kIdProfileForget});
     }
     y = DrawCard(y, rows) + design::kGroupGap;
-
-    CardRow remove{kRowHeight,
-                   [this, &p, exe](float top) {
-                       canvas_.Glyph(kGlyphDelete, {design::kLeadingIconCenter, top + kRowHeight / 2.0f},
-                                     design::kIconSize - 2.0f, p.error);
-                       canvas_.Text(T(Text::RemoveProfile),
-                                    {design::kLeadingTextInset, top, kWidth - kInset, top + kRowHeight},
-                                    TextStyle::BodyLarge, p.error);
-                       AddHit({TileRect(top, kRowHeight), kIdRemoveProfile, [this, exe] {
-                                   Edit([exe](Settings& s) {
-                                       std::erase_if(s.profiles, [&](const GameProfile& item) {
-                                           return _wcsicmp(item.exe.c_str(), exe.c_str()) == 0;
-                                       });
-                                   });
-                                   GoTo(Page::Profiles);
-                               }});
-                   },
-                   kIdRemoveProfile};
-    y = DrawCard(y, {remove});
-    EndScroll(Page::ProfileEdit, kHeaderHeight, y);
+    if (!columns) {
+        y = DrawCard(y, {remove});
+    }
+    EndScroll(Page::ProfileEdit, kHeaderHeight, EndSections(y));
 }
 
 }  // namespace ui

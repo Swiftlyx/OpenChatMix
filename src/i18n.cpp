@@ -629,7 +629,40 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"Android",  // BatteryAndroid
     L"As in Android: green while charging, red at 20% or less.",  // PanelBatteryAndroidHint
     L"In the battery color chosen above, with the theme's softer green while charging and red at 20% or less.",  // PanelBatteryThemeHint
-    L"The ChatMix dial sets the balance on this headset. Chat apps play on its Chat device, the others on Game.",  // BalanceOnHeadset
+    L"The ChatMix dial sets the balance on this headset. Chat apps play on its Chat device, the others on Game. To balance in OpenChatMix instead, turn it on in Settings → Audio.",  // BalanceOnHeadset
+    L"Open in a window",  // TipOpenWindow
+    L"Back to the panel",  // TipDockPanel
+    L"Minimize",  // TipMinimize
+    L"Maximize",  // TipMaximize
+    L"Restore",  // TipRestore
+    L"Close",  // TipClose
+    L"Open the panel",  // TrayOpenPanel
+    L"Open from the tray",  // OpenFromTray
+    L"Last used",  // OpenLast
+    L"Panel",  // OpenPanel
+    L"Window",  // OpenWindow
+    L"A click on the tray icon opens this. The other one is in the tray menu and in a button at the top.",  // OpenFromTrayHint
+    L"Balance in OpenChatMix",  // BalanceInApp
+    L"OpenChatMix can't read this headset's ChatMix dial. With this on, its slider and hotkeys balance Game and Chat as on other headphones; leave the dial in the middle.",  // BalanceInAppHint
+    L"Support on Ko-fi",  // SupportKofi
+    L"Bands",  // EqBands
+    L"Basics",  // SectionBasics
+    L"Help",  // SectionHelp
+    L"Style",  // SectionStyle
+    L"Actions",  // SectionActions
+    L"Popups",  // SectionPopups
+    L"Listening",  // SectionListening
+    L"Processing",  // SectionProcessing
+    L"Add-on",  // AddOnSection
+    L"Choose what shows here",  // MixerCardsTip
+    L"Nothing is chosen for this column.",  // MixerCardsEmpty
+    L"Show in the tray",  // TrayIconShown
+    L"Without the icon OpenChatMix keeps working, hotkeys and popups included: start it again to open it.",  // TrayIconShownHint
+    L"Quick actions",  // QuickActions
+    L"Cards",  // MixerCardsSection
+    L"On",  // OptOn
+    L"Quick actions on the Mixer",  // MixerColumn
+    L"In a wide window: switches from the settings, the microphone and the devices beside ChatMix and the groups.",  // MixerColumnHint
 };
 
 constexpr std::array<const wchar_t*, kCount> kUkrainian = {
@@ -1253,7 +1286,40 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Android",
     L"Як в Android: зелена під час заряджання, червона при 20% і менше.",
     L"Колір батареї, обраний вище, а під час заряджання й при 20% і менше — м'якші зелений і червоний з теми.",
-    L"На цій гарнітурі баланс задає коліщатко ChatMix. Програми з групи «Чат» грають на її пристрої Chat, решта — на Game.",
+    L"На цій гарнітурі баланс задає коліщатко ChatMix. Програми з групи «Чат» грають на її пристрої Chat, решта — на Game. Щоб балансувати в OpenChatMix, увімкніть це в Налаштування → Звук.",
+    L"Відкрити у вікні",
+    L"Згорнути в панель",
+    L"Згорнути",
+    L"Розгорнути",
+    L"Відновити",
+    L"Закрити",
+    L"Відкрити панель",
+    L"Відкривати з трею",
+    L"Останнє",
+    L"Панель",
+    L"Вікно",
+    L"Клік по значку в треї відкриває обране. Інше є в меню трею і кнопкою вгорі.",
+    L"Баланс в OpenChatMix",
+    L"OpenChatMix не може прочитати коліщатко ChatMix цієї гарнітури. Коли це ввімкнено, баланс гри й чату задають повзунок і гарячі клавіші, як для інших навушників; залиште коліщатко посередині.",
+    L"Підтримати на Ko-fi",
+    L"Смуги",
+    L"Основне",
+    L"Довідка",
+    L"Стиль",
+    L"Дії",
+    L"Спливаючі вікна",
+    L"Прослуховування",
+    L"Обробка",
+    L"Доповнення",
+    L"Обрати, що тут показувати",
+    L"Для цієї колонки нічого не обрано.",
+    L"Показувати в треї",
+    L"Без значка OpenChatMix працює далі, разом із гарячими клавішами та спливаючими вікнами: щоб відкрити його, запустіть його ще раз.",
+    L"Швидкі дії",
+    L"Картки",
+    L"Увімк.",
+    L"Швидкі дії на Мікшері",
+    L"У широкому вікні: перемикачі з налаштувань, мікрофон і пристрої поруч із ChatMix і групами.",
 };
 
 constexpr std::array<const wchar_t*, kCount> kTurkish = {
@@ -1877,7 +1943,40 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Android",
     L"Android'deki gibi: şarj olurken yeşil, %20 ve altında kırmızı.",
     L"Yukarıda seçilen pil renginde; şarj olurken temanın daha yumuşak yeşili, %20 ve altında kırmızısı.",
-    L"Bu kulaklıkta dengeyi ChatMix çarkı ayarlar. Sohbet uygulamaları Chat cihazında, diğerleri Game'de çalar.",
+    L"Bu kulaklıkta dengeyi ChatMix çarkı ayarlar. Sohbet uygulamaları Chat cihazında, diğerleri Game'de çalar. Dengeyi OpenChatMix'te ayarlamak için Ayarlar → Ses'ten açın.",
+    L"Pencerede aç",
+    L"Panele dön",
+    L"Simge durumuna küçült",
+    L"Ekranı kapla",
+    L"Önceki boyutuna getir",
+    L"Kapat",
+    L"Paneli aç",
+    L"Tepsiden açılış",
+    L"Son kullanılan",
+    L"Panel",
+    L"Pencere",
+    L"Tepsi simgesine tıklamak bunu açar. Diğeri tepsi menüsünde ve üstteki bir düğmededir.",
+    L"Denge OpenChatMix'te",
+    L"OpenChatMix bu kulaklığın ChatMix çarkını okuyamaz. Bu açıkken Oyun ve Sohbet dengesini diğer kulaklıklarda olduğu gibi kaydırıcı ve kısayollar ayarlar; çarkı ortada bırakın.",
+    L"Ko-fi'da destekle",
+    L"Bantlar",
+    L"Temel",
+    L"Yardım",
+    L"Stil",
+    L"Eylemler",
+    L"Açılır pencereler",
+    L"Dinleme",
+    L"İşleme",
+    L"Eklenti",
+    L"Burada ne görüneceğini seç",
+    L"Bu sütun için hiçbir şey seçilmedi.",
+    L"Sistem tepsisinde göster",
+    L"Simge olmadan OpenChatMix kısayollar ve açılır pencerelerle birlikte çalışmaya devam eder: açmak için yeniden başlatın.",
+    L"Hızlı işlemler",
+    L"Kartlar",
+    L"Açık",
+    L"Mikserde hızlı işlemler",
+    L"Geniş pencerede: ayarlardaki anahtarlar, mikrofon ve cihazlar ChatMix ile grupların yanında.",
 };
 
 constexpr std::array<const wchar_t*, kCount> kGerman = {
@@ -2501,7 +2600,40 @@ constexpr std::array<const wchar_t*, kCount> kGerman = {
     L"Android",
     L"Wie bei Android: grün beim Laden, rot bei 20% oder weniger.",
     L"In der oben gewählten Akkufarbe, mit dem sanfteren Grün des Designs beim Laden und Rot bei 20% oder weniger.",
-    L"Bei diesem Headset regelt das ChatMix-Rad die Balance. Chat-Apps spielen auf seinem Chat-Gerät, alles andere auf Game.",
+    L"Bei diesem Headset regelt das ChatMix-Rad die Balance. Chat-Apps spielen auf seinem Chat-Gerät, alles andere auf Game. Um sie in OpenChatMix zu regeln, schalte das unter Einstellungen → Audio ein.",
+    L"Im Fenster öffnen",
+    L"Zurück ins Panel",
+    L"Minimieren",
+    L"Maximieren",
+    L"Wiederherstellen",
+    L"Schließen",
+    L"Panel öffnen",
+    L"Aus dem Infobereich öffnen",
+    L"Zuletzt genutzt",
+    L"Panel",
+    L"Fenster",
+    L"Ein Klick auf das Infobereichssymbol öffnet das. Das andere gibt es im Menü des Infobereichs und oben als Schaltfläche.",
+    L"Balance in OpenChatMix",
+    L"OpenChatMix kann das ChatMix-Rad dieses Headsets nicht auslesen. Ist das an, regeln Regler und Tastenkürzel die Balance zwischen Spiel und Chat wie bei anderen Kopfhörern; lass das Rad in der Mitte.",
+    L"Auf Ko-fi unterstützen",
+    L"Bänder",
+    L"Grundlegendes",
+    L"Hilfe",
+    L"Stil",
+    L"Aktionen",
+    L"Einblendungen",
+    L"Mithören",
+    L"Verarbeitung",
+    L"Add-on",
+    L"Wählen, was hier erscheint",
+    L"Für diese Spalte ist nichts ausgewählt.",
+    L"Im Infobereich anzeigen",
+    L"Ohne das Symbol läuft OpenChatMix weiter, Tastenkürzel und Einblendungen eingeschlossen: Starte es erneut, um es zu öffnen.",
+    L"Schnellaktionen",
+    L"Karten",
+    L"An",
+    L"Schnellaktionen im Mixer",
+    L"Im breiten Fenster: Schalter aus den Einstellungen, Mikrofon und Geräte neben ChatMix und den Gruppen.",
 };
 
 constexpr bool IsComplete(const std::array<const wchar_t*, kCount>& table) {

@@ -30,7 +30,7 @@ void Panel::DrawMicrophone() {
     const Palette& p = P();
     const MicSettings& mic = settings_.mic;
     DrawHeader(T(Text::Microphone));
-    float y = BeginScroll(Page::Microphone, kHeaderHeight);
+    float y = BeginSections(BeginScroll(Page::Microphone, kHeaderHeight));
 
     // The switch, the devices and how the chain runs.
     std::vector<CardRow> chain{
@@ -49,19 +49,19 @@ void Panel::DrawMicrophone() {
             const float height = HintHeight(mic_.status.c_str()) + design::kHintBottomGap;
             chain.push_back({height, [this, &p, height](float top) {
                                  canvas_.Text(mic_.status,
-                                              {kInset, top + design::kHintBottomGap, kWidth - kInset,
+                                              {kInset, top + design::kHintBottomGap, width_ - kInset,
                                                top + height - design::kHintBottomGap},
                                               TextStyle::BodySmall, mic_.error ? p.error : p.onSurfaceVariant,
                                               TextAlign::Leading, true);
                              }});
         }
     }
-    y = DrawCard(y, chain);
+    y = DrawCard(SectionHeading(T(Text::SectionBasics), y), chain);
     if (!mic.enabled) {
-        EndScroll(Page::Microphone, kHeaderHeight, y);
+        EndScroll(Page::Microphone, kHeaderHeight, EndSections(y));
         return;
     }
-    y += design::kGroupGap;
+    y = SectionHeading(T(Text::SectionListening), NextSection(y + design::kGroupGap));
 
     // Listening shows the level of what apps hear, against 0 dBFS.
     std::vector<CardRow> listening{
@@ -77,6 +77,7 @@ void Panel::DrawMicrophone() {
     y = DrawCard(y, listening) + design::kGroupGap;
 
     // The built-in steps.
+    y = SectionHeading(T(Text::SectionProcessing), NextSection(y));
     const EqChannelSettings& eq = settings_.micEq;
     const std::wstring eqState = !eq.enabled || !settings_.equalizer ? std::wstring(T(Text::OptOff))
                                  : eq.preset.empty()                 ? std::wstring(T(Text::EqCustom))
@@ -117,6 +118,7 @@ void Panel::DrawMicrophone() {
     }
 
     // The order of the steps, dragged into place.
+    y = NextSection(y);
     y = SectionTitle(T(Text::ProcessingOrder), y);
     y = PageHint(T(Text::ProcessingOrderHint), y);
     std::vector<uint32_t> stageIds;
@@ -132,15 +134,16 @@ void Panel::DrawMicrophone() {
                              lifted ? p.primary : p.onSurfaceVariant, TextAlign::Center);
                 canvas_.Text(T(kStageLabels[static_cast<int>(order[index])]),
                              {design::kLeadingTextInset - design::kSpace3, row.top,
-                              design::kTrailingIconCenter - design::kSpace4, row.bottom},
+                              TrailingIconCenter() - design::kSpace4, row.bottom},
                              TextStyle::BodyLarge, p.onSurface);
             },
             [this](size_t from, size_t to) { Edit([from, to](Settings& s) { MoveItem(s.mic.order, from, to); }); },
             [](size_t) {}) +
         design::kSectionGap;
 
+    y = NextSection(y);
     y = DrawPlugins(y, EqChannel::Mic);
-    EndScroll(Page::Microphone, kHeaderHeight, y);
+    EndScroll(Page::Microphone, kHeaderHeight, EndSections(y));
 }
 
 }  // namespace ui

@@ -152,13 +152,11 @@ std::wstring Panel::HotkeyHint() const {
     return text;
 }
 
-float Panel::DrawMixerHeader() {
+float Panel::DrawMixerHeader(float textLeft, float textRight, float top, bool mark) {
     const Palette& p = P();
 
-    const float inMark = DrawHeaderMark({kInset + 4.0f, 28.0f});
-    const float textLeft = kInset + 24.0f;
-    const float textRight = kWidth - kGutter - design::kIconButtonSize;
-    canvas_.Text(kAppName, {textLeft, 9.0f, textRight, 29.0f}, TextStyle::TitleMedium, p.onSurface);
+    const float inMark = mark ? DrawHeaderMark({kInset + 4.0f, top + 28.0f}) : markBatteryShown_;
+    canvas_.Text(kAppName, {textLeft, top + 9.0f, textRight, top + 29.0f}, TextStyle::TitleMedium, p.onSurface);
     constexpr float kBatteryIconWidth = 14.0f;
     const bool companion = !companion_.name.empty();
     // A single wireless headset's battery follows the app's name: the icon as in the tray, then the percent. It
@@ -170,9 +168,10 @@ float Panel::DrawMixerHeader() {
         const float opacity = 1.0f - inMark;
         Palette faded = p;
         faded.surface = Alpha(p.surface, opacity);
-        DrawBatteryIcon(canvas_, faded, {iconLeft + kBatteryIconWidth / 2.0f, 19.0f}, 7.5f, charge, headset_.charging,
-                        Alpha(BatteryTintColor(settings_.appearance.battery, charge), opacity));
-        canvas_.Text(Percent(headset_.battery), {iconLeft + kBatteryIconWidth + design::kSpace1, 10.0f, textRight, 28.0f},
+        DrawBatteryIcon(canvas_, faded, {iconLeft + kBatteryIconWidth / 2.0f, top + 19.0f}, 7.5f, charge,
+                        headset_.charging, Alpha(BatteryTintColor(settings_.appearance.battery, charge), opacity));
+        canvas_.Text(Percent(headset_.battery),
+                     {iconLeft + kBatteryIconWidth + design::kSpace1, top + 10.0f, textRight, top + 28.0f},
                      TextStyle::BodySmall, Alpha(p.onSurfaceVariant, opacity));
     }
     // A status line: the dot, the name, how the device is connected as an outlined chip, its battery when two
@@ -181,9 +180,9 @@ float Panel::DrawMixerHeader() {
     constexpr float kChipPadding = 6.0f;
     constexpr float kLineHeight = 18.0f;
     const float statusLeft = textLeft + 11.0f;
-    auto statusLine = [&](float top, const std::wstring& device, const std::wstring& connection, int battery,
+    auto statusLine = [&](float lineTop, const std::wstring& device, const std::wstring& connection, int battery,
                           bool charging, const std::wstring& detail, bool lit) {
-        canvas_.FillCircle({textLeft + 3.0f, top + kLineHeight / 2.0f}, 3.0f, lit ? p.primary : p.outline);
+        canvas_.FillCircle({textLeft + 3.0f, lineTop + kLineHeight / 2.0f}, 3.0f, lit ? p.primary : p.outline);
         const float chipWidth =
             connection.empty() ? 0.0f
                                : std::ceil(canvas_.Measure(connection, TextStyle::LabelSmall)) + 2.0f * kChipPadding;
@@ -198,10 +197,10 @@ float Panel::DrawMixerHeader() {
         const std::wstring name = Elide(canvas_, device, TextStyle::BodySmall,
                                         std::max(0.0f, textRight - statusLeft - chipSpace - batterySpace), nameWidth);
         float right = statusLeft + nameWidth;
-        canvas_.Text(name, {statusLeft, top, right + 1.0f, top + kLineHeight}, TextStyle::BodySmall,
+        canvas_.Text(name, {statusLeft, lineTop, right + 1.0f, lineTop + kLineHeight}, TextStyle::BodySmall,
                      p.onSurfaceVariant);
         if (chipWidth > 0.0f) {
-            const D2D1_RECT_F chip{right + design::kSpace2, top + 1.0f, right + chipSpace, top + kLineHeight - 1.0f};
+            const D2D1_RECT_F chip{right + design::kSpace2, lineTop + 1.0f, right + chipSpace, lineTop + kLineHeight - 1.0f};
             canvas_.StrokeRound({chip.left + 0.5f, chip.top + 0.5f, chip.right - 0.5f, chip.bottom - 0.5f}, 7.5f,
                                 p.outlineVariant, 1.0f);
             canvas_.Text(connection, chip, TextStyle::LabelSmall, p.onSurfaceVariant, TextAlign::Center);
@@ -210,25 +209,25 @@ float Panel::DrawMixerHeader() {
         if (battery >= 0) {
             const float iconLeft = right + design::kSpace2;
             const float charge = battery / 100.0f;
-            DrawBatteryIcon(canvas_, p, {iconLeft + kBatteryIconWidth / 2.0f, top + kLineHeight / 2.0f}, 7.5f, charge,
+            DrawBatteryIcon(canvas_, p, {iconLeft + kBatteryIconWidth / 2.0f, lineTop + kLineHeight / 2.0f}, 7.5f, charge,
                             charging, BatteryTintColor(settings_.appearance.battery, charge));
-            canvas_.Text(percent, {iconLeft + kBatteryIconWidth + design::kSpace1, top, textRight, top + kLineHeight},
+            canvas_.Text(percent, {iconLeft + kBatteryIconWidth + design::kSpace1, lineTop, textRight, lineTop + kLineHeight},
                          TextStyle::BodySmall, p.onSurfaceVariant);
             right = iconLeft + batteryWidth;
         }
         const std::wstring tail = detail.empty() ? L"" : L" · " + detail;
         if (!tail.empty() && right + canvas_.Measure(tail, TextStyle::BodySmall) <= textRight) {
-            canvas_.Text(tail, {right, top, textRight, top + kLineHeight}, TextStyle::BodySmall, p.onSurfaceVariant);
+            canvas_.Text(tail, {right, lineTop, textRight, lineTop + kLineHeight}, TextStyle::BodySmall, p.onSurfaceVariant);
         }
     };
     const int battery = companion && !headset_.headsetOff ? headset_.battery : -1;
-    statusLine(29.0f, device_, connection_, battery, headset_.charging, deviceDetail_,
+    statusLine(top + 29.0f, device_, connection_, battery, headset_.charging, deviceDetail_,
                companion ? companion_.headsetInUse : deviceConnected_);
     if (companion) {
-        statusLine(29.0f + kLineHeight, companion_.name, companion_.connection, companion_.battery, false, L"",
+        statusLine(top + 29.0f + kLineHeight, companion_.name, companion_.connection, companion_.battery, false, L"",
                    companion_.inUse);
     }
-    DrawPinButton();
+    DrawHeaderActions();
     return companion ? kLineHeight : 0.0f;
 }
 
@@ -400,26 +399,237 @@ void Panel::DrawHeaderBattery(D2D1_POINT_2F center, int level, bool charging, fl
 }
 
 void Panel::DrawMixer() {
+    // A wide window keeps the mixer at the left and, unless turned off, a column of quick actions at the right.
+    if (mode_ == PanelMode::Window && settings_.window.mixerColumn && width_ >= 2.0f * design::kPanelWidth) {
+        const float side = std::clamp(std::floor(width_ * 0.38f), design::kPanelWidth - 40.0f, 480.0f);
+        InColumn(0.0f, width_ - side, [this] { DrawMixerMain(); });
+        InColumn(width_ - side, side, [this] { DrawMixerSummary(); });
+        return;
+    }
+    DrawMixerMain();
+}
+
+void Panel::DrawMixerSummary() {
     const Palette& p = P();
-    const float headerHeight = kHeaderHeight + DrawMixerHeader();
-    DrawMixCard({kGutter, headerHeight, kWidth - kGutter, headerHeight + 148.0f});
+    const uint32_t cards = settings_.window.mixerCards;
+    float y = design::kSpace3 - design::kSpace1;
+    bool shown = false;
+
+    // Switches from the settings pages, toggled here as there. Offered only where they apply; the microphone's
+    // processing is left to its own card below.
+    struct Quick {
+        const wchar_t* key;
+        Text label;
+        bool on;
+        bool fresh;  // As a fresh start has it.
+        bool offered;
+        std::function<void()> toggle;
+    };
+    const std::vector<Quick> quick{
+        {L"routing", Text::RoutingMode, routing_.enabled, false, true,
+         [this] { host_.OnRoutingEnabled(!routing_.enabled); }},
+        {L"equalizer", Text::Equalizers, settings_.equalizer, false, true,
+         [this] { Edit([](Settings& s) { s.equalizer = !s.equalizer; }); }},
+        {L"balance", Text::BalanceInApp, settings_.balanceInApp, false, dialUnread_ || settings_.balanceInApp,
+         [this] { Edit([](Settings& s) { s.balanceInApp = !s.balanceInApp; }); }},
+        {L"media", Text::MediaGroupToggle, settings_.mediaGroup, false, true,
+         [this] { Edit([](Settings& s) { s.mediaGroup = !s.mediaGroup; }); }},
+        {L"aux", Text::AuxGroupToggle, settings_.auxGroup, false, true,
+         [this] { Edit([](Settings& s) { s.auxGroup = !s.auxGroup; }); }},
+        {L"ducking", Text::Ducking, settings_.ducking.enabled, false, true,
+         [this] { Edit([](Settings& s) { s.ducking.enabled = !s.ducking.enabled; }); }},
+        {L"monitor", Text::MicMonitor, settings_.mic.monitor, false, settings_.mic.enabled,
+         [this] { Edit([](Settings& s) { s.mic.monitor = !s.mic.monitor; }); }},
+        {L"popups", Text::ShowPopups, settings_.popups, true, true,
+         [this] { Edit([](Settings& s) { s.popups = !s.popups; }); }},
+        {L"battery", Text::BatteryAlert, settings_.battery.enabled, true,
+         (features_ && features_->batteryQuery) || headset_.battery >= 0,
+         [this] { Edit([](Settings& s) { s.battery.enabled = !s.battery.enabled; }); }},
+        {L"autostart", Text::StartWithWindows, autostart_, true, true,
+         [this] {
+             autostart_ = !autostart_;
+             host_.OnAutostartChanged(autostart_);
+             Invalidate();
+         }},
+        {L"sleep", Text::AllowSleep, settings_.allowSleep, false, true,
+         [this] { Edit([](Settings& s) { s.allowSleep = !s.allowSleep; }); }},
+        {L"motion", Text::ReduceMotion, settings_.appearance.reduceMotion, false, true,
+         [this] { Edit([](Settings& s) { s.appearance.reduceMotion = !s.appearance.reduceMotion; }); }},
+    };
+    const WindowSettings& window = settings_.window;
+    auto picked = [&window](const wchar_t* key) {
+        return std::find(window.quickActions.begin(), window.quickActions.end(), key) != window.quickActions.end();
+    };
+    // Until chosen, the quick actions are the switches set otherwise than on a fresh start.
+    std::vector<std::wstring> visible;
+    for (const Quick& action : quick) {
+        if (action.offered && (window.quickAuto ? action.on != action.fresh : picked(action.key))) {
+            visible.push_back(action.key);
+        }
+    }
+
+    // The menu that picks what shows: the quick actions, then the cards; a menu of checks, open for several.
+    auto openPicker = [this, quick, visible](const D2D1_RECT_F& anchor) {
+        static constexpr std::pair<uint32_t, Text> kCards[] = {
+            {kMixerCardMicrophone, Text::Microphone},
+            {kMixerCardDevices, Text::DevicesTitle},
+        };
+        std::vector<MenuItem> items;
+        std::vector<std::function<void(Settings&)>> edits;
+        items.push_back({T(Text::QuickActions), true});
+        edits.emplace_back();
+        for (const Quick& action : quick) {
+            if (!action.offered) {
+                continue;
+            }
+            MenuItem item{T(action.label)};
+            item.checked = std::find(visible.begin(), visible.end(), action.key) != visible.end();
+            items.push_back(std::move(item));
+            // The first change keeps what showed until then and goes on from there.
+            edits.push_back([visible, key = std::wstring(action.key)](Settings& s) {
+                if (s.window.quickAuto) {
+                    s.window.quickActions = visible;
+                    s.window.quickAuto = false;
+                }
+                std::vector<std::wstring>& keys = s.window.quickActions;
+                const auto found = std::find(keys.begin(), keys.end(), key);
+                if (found == keys.end()) {
+                    keys.push_back(key);
+                } else {
+                    keys.erase(found);
+                }
+                s.window.mixerCards |= kMixerCardsChosen;
+            });
+        }
+        items.push_back({T(Text::MixerCardsSection), true});
+        edits.emplace_back();
+        for (const auto& [bit, text] : kCards) {
+            MenuItem item{T(text)};
+            item.checked = (settings_.window.mixerCards & bit) != 0;
+            items.push_back(std::move(item));
+            edits.push_back([bit](Settings& s) { s.window.mixerCards = (s.window.mixerCards ^ bit) | kMixerCardsChosen; });
+        }
+        OpenCheckMenu(anchor, std::move(items), [this, edits](int index) {
+            if (const auto& edit = edits[static_cast<size_t>(index)]) {
+                Edit(edit);
+            }
+        });
+    };
+    // Once chosen, a quiet edit button beside the first title opens the menu again.
+    bool buttonDrawn = false;
+    auto title = [&](const wchar_t* text, float top) {
+        const float next = SectionTitle(text, top);
+        if (!buttonDrawn && (cards & kMixerCardsChosen)) {
+            constexpr float kButtonSize = 32.0f;
+            const D2D1_POINT_2F center{TrailingIconCenter(), top + design::kSpace5 / 2.0f};
+            const D2D1_RECT_F button{center.x - kButtonSize / 2.0f, center.y - kButtonSize / 2.0f,
+                                     center.x + kButtonSize / 2.0f, center.y + kButtonSize / 2.0f};
+            StateLayer(kIdMixerCards, button, kButtonSize / 2.0f, P().onSurfaceVariant);
+            canvas_.Glyph(kGlyphEdit, center, design::kSmallIconSize + 2.0f, P().onSurfaceVariant);
+            AddHit({button, kIdMixerCards, [openPicker, button] { openPicker(button); }});
+            Tooltip(kIdMixerCards, T(Text::MixerCardsTip));
+            buttonDrawn = true;
+        }
+        return next;
+    };
+
+    // The quick actions, as switches.
+    if ((cards & kMixerCardQuickActions) && !visible.empty()) {
+        std::vector<CardRow> rows;
+        for (const Quick& action : quick) {
+            if (std::find(visible.begin(), visible.end(), action.key) != visible.end()) {
+                rows.push_back(SwitchItem(HashId(kKindNav, std::wstring(L"quick-") + action.key), T(action.label),
+                                          action.on, action.toggle));
+            }
+        }
+        y = title(T(Text::QuickActions), y);
+        y = DrawCard(y, rows) + design::kSectionGap;
+        shown = true;
+    }
+
+    // The microphone's processing: on with the microphone it takes, or off.
+    if (cards & kMixerCardMicrophone) {
+        const std::wstring state =
+            settings_.mic.enabled
+                ? std::wstring(T(Text::OptOn)) + L" · " +
+                      (mic_.inputName.empty() ? std::wstring(T(Text::MicDefaultInput)) : mic_.inputName)
+                : std::wstring(T(Text::OptOff));
+        y = title(T(Text::Microphone), y);
+        y = DrawCard(y, {NavItem(HashId(kKindNav, L"summary-mic"), kGlyphMicrophone, p.primary,
+                                 T(Text::MicProcessing), state, [this] { GoTo(Page::Microphone); })}) +
+            design::kSectionGap;
+        shown = true;
+    }
+
+    // Where the sound plays and what records it: one row, as the devices page shows both.
+    if (cards & kMixerCardDevices) {
+        const std::wstring none = L"—";
+        y = title(T(Text::DevicesTitle), y);
+        y = DrawCard(y, {NavItem(HashId(kKindNav, L"summary-devices"), kGlyphSpeakers, p.primary,
+                                 settings_.outputDeviceName.empty() ? none : settings_.outputDeviceName,
+                                 settings_.micDeviceName.empty() ? none : settings_.micDeviceName,
+                                 [this] { GoTo(Page::Outputs); })}) +
+            design::kSectionGap;
+        shown = true;
+    }
+
+    if (!shown) {
+        y = PageHint(T(Text::MixerCardsEmpty), y + design::kSpace2);
+    }
+    if (buttonDrawn) {
+        return;
+    }
+
+    // Until the cards are chosen once, or while none shows, a link under them offers the choice.
+    constexpr float kLinkHeight = 32.0f;
+    constexpr float kGlyphWidth = 20.0f;
+    const wchar_t* choose = T(Text::MixerCardsTip);
+    const float textWidth = std::ceil(canvas_.Measure(choose, TextStyle::LabelLarge));
+    const D2D1_RECT_F link{kInset - design::kSpace2, y, kInset + kGlyphWidth + textWidth + design::kSpace2,
+                           y + kLinkHeight};
+    StateLayer(kIdMixerCards, link, kLinkHeight / 2.0f, p.primary);
+    canvas_.Glyph(kGlyphEdit, {kInset + 7.0f, y + kLinkHeight / 2.0f}, 14.0f, p.primary);
+    canvas_.Text(choose, {kInset + kGlyphWidth, y, link.right, y + kLinkHeight}, TextStyle::LabelLarge, p.primary);
+    AddHit({link, kIdMixerCards, [openPicker, link] { openPicker(link); }});
+}
+
+void Panel::DrawMixerMain() {
+    const Palette& p = P();
+    // In the window the status sits in the top bar, and the ChatMix card starts the page.
+    const float headerHeight =
+        mode_ == PanelMode::Window
+            ? design::kSpace3
+            : kHeaderHeight + DrawMixerHeader(kInset + 24.0f, width_ - kGutter - HeaderActionsWidth(), 0.0f, true);
+    DrawMixCard({kGutter, headerHeight, width_ - kGutter, headerHeight + 148.0f});
 
     // The ChatMix card stays in place; the groups below it scroll when they don't fit.
     const float scrollTop = headerHeight + 148.0f;
     const float start = BeginScroll(Page::Mixer, scrollTop);
     float y = SectionTitle(T(Text::Groups), start - 4.0f + design::kSectionGap);
     const std::vector<AppGroup> groups = AvailableGroups();
+    // In a wide window the groups form a grid, each in a card of its own, as many to a line as fit at the panel's
+    // width each, up to three; four groups go two by two, so none is left alone on a line.
+    int columns = 1;
+    if (mode_ == PanelMode::Window && !groups.empty()) {
+        columns = std::clamp(static_cast<int>(width_ / design::kPanelWidth), 1,
+                             std::min(3, static_cast<int>(groups.size())));
+        if (groups.size() == 4 && columns == 3) {
+            columns = 2;
+        }
+    }
+    const int lines = (static_cast<int>(groups.size()) + columns - 1) / columns;
+    const float lineGap = columns > 1 ? design::kGroupGap : design::kSegmentGap;
     // Groups that would run past the bottom of the page take compact rows, so all of them show without scrolling;
     // the virtual device mode card below them may still need it. The page ends kSpace3 below its content.
     const float groupsTop = scrollTop + 4.0f + (y - start);
-    const float rowGaps = design::kSegmentGap * static_cast<float>(groups.size() - 1);
+    const float rowGaps = lineGap * static_cast<float>(std::max(0, lines - 1));
     const bool compact =
-        groupsTop + kGroupVolumeRowHeight * static_cast<float>(groups.size()) + rowGaps + design::kSpace3 > ContentBottom();
-    // The text of a row ends before the volume, which sits on the chevron's line, beside it.
-    const float percentRight = design::kTrailingIconCenter - design::kSpace4;
-    const float namesRight = percentRight - kGroupPercentWidth - design::kSpace3;
-    std::vector<CardRow> rows;
-    for (const AppGroup group : groups) {
+        groupsTop + kGroupVolumeRowHeight * static_cast<float>(lines) + rowGaps + design::kSpace3 > ContentBottom();
+    const float rowHeight = compact ? kGroupCompactRowHeight : kGroupVolumeRowHeight;
+    // A group's row at the current width: the text ends before the volume, which sits on the chevron's line.
+    auto groupRow = [&](AppGroup group) -> CardRow {
+        const float percentRight = TrailingIconCenter() - design::kSpace4;
+        const float namesRight = percentRight - kGroupPercentWidth - design::kSpace3;
         // A compact row has the names beside the group's name, a regular one below it.
         const float namesLeft =
             design::kLeadingTextInset +
@@ -432,63 +642,80 @@ void Panel::DrawMixer() {
         const uint32_t id = HashId(kKindGroup, std::wstring(L"group") + GroupName(group));
         const std::wstring subtitle = names.empty() ? std::wstring(T(Text::GroupEmpty)) : names;
         // Each group carries its own volume, with what plays in it shown inside the slider.
-        rows.push_back({compact ? kGroupCompactRowHeight : kGroupVolumeRowHeight,
-                        [this, &p, group, id, color, subtitle, compact, namesLeft, percentRight,
-                         namesRight](float top) {
-                            const bool chat = group == AppGroup::Chat;
-                            const bool media = group == AppGroup::Media;
-                            const bool aux = group == AppGroup::Aux;
-                            const int volume = aux     ? settings_.auxVolume
-                                               : media ? settings_.mediaVolume
-                                               : chat  ? settings_.chatVolume
-                                                       : settings_.gameVolume;
-                            const float lineHeight = compact ? kGroupCompactLineHeight : design::kTwoLineRowHeight;
-                            if (compact) {
-                                const float middle = top + lineHeight / 2.0f;
-                                canvas_.Glyph(GroupGlyph(group), {design::kLeadingIconCenter, middle},
-                                              design::kIconSize - 2.0f, color);
-                                canvas_.Text(GroupName(group), {design::kLeadingTextInset, middle - 11.0f, namesLeft,
-                                                                middle + 11.0f},
-                                             TextStyle::BodyLarge, p.onSurface);
-                                // One DIP lower, so the smaller text shares the name's baseline.
-                                canvas_.Text(subtitle, {namesLeft, middle - 9.0f, namesRight, middle + 11.0f},
-                                             TextStyle::BodySmall, p.onSurfaceVariant);
-                                canvas_.Glyph(kGlyphChevronRight, {design::kTrailingIconCenter, middle},
-                                              design::kSmallIconSize, p.onSurfaceVariant);
-                                AddHit({TileRect(top, lineHeight), id, [this, group] { OpenGroup(group); }});
-                            } else {
-                                DrawNavRow(id, top, GroupGlyph(group), color, GroupName(group), subtitle,
-                                           [this, group] { OpenGroup(group); }, kGroupPercentWidth + design::kSpace3);
-                            }
-                            canvas_.Text(Percent(volume),
-                                         {percentRight - kGroupPercentWidth, top, percentRight, top + lineHeight},
-                                         TextStyle::LabelLarge, p.onSurfaceVariant, TextAlign::Trailing);
-                            DrawVolumeSlider(aux     ? kIdAuxVolume
-                                             : media ? kIdMediaVolume
-                                             : chat  ? kIdChatVolume
-                                                     : kIdGameVolume,
-                                             design::kLeadingTextInset, kWidth - kInset,
-                                             top + (compact ? kGroupCompactSliderY : kGroupSliderY), volume,
-                                             aux     ? meters_.aux
-                                             : media ? meters_.media
-                                             : chat  ? meters_.chat
-                                                     : meters_.game,
-                                             color,
-                                             media || aux ? p.secondaryContainer
-                                             : chat       ? p.tertiaryContainer
-                                                          : p.primaryContainer,
-                                             [this, group](int value) {
-                                                 Edit([group, value](Settings& s) {
-                                                     (group == AppGroup::Aux     ? s.auxVolume
-                                                      : group == AppGroup::Media ? s.mediaVolume
-                                                      : group == AppGroup::Chat  ? s.chatVolume
-                                                                                 : s.gameVolume) = value;
-                                                 });
-                                             });
-                        },
-                        id});
+        return {rowHeight,
+                [this, &p, group, id, color, subtitle, compact, namesLeft, percentRight, namesRight](float top) {
+                    const bool chat = group == AppGroup::Chat;
+                    const bool media = group == AppGroup::Media;
+                    const bool aux = group == AppGroup::Aux;
+                    const int volume = aux     ? settings_.auxVolume
+                                       : media ? settings_.mediaVolume
+                                       : chat  ? settings_.chatVolume
+                                               : settings_.gameVolume;
+                    const float lineHeight = compact ? kGroupCompactLineHeight : design::kTwoLineRowHeight;
+                    if (compact) {
+                        const float middle = top + lineHeight / 2.0f;
+                        canvas_.Glyph(GroupGlyph(group), {design::kLeadingIconCenter, middle}, design::kIconSize - 2.0f,
+                                      color);
+                        canvas_.Text(GroupName(group),
+                                     {design::kLeadingTextInset, middle - 11.0f, namesLeft, middle + 11.0f},
+                                     TextStyle::BodyLarge, p.onSurface);
+                        // One DIP lower, so the smaller text shares the name's baseline.
+                        canvas_.Text(subtitle, {namesLeft, middle - 9.0f, namesRight, middle + 11.0f},
+                                     TextStyle::BodySmall, p.onSurfaceVariant);
+                        canvas_.Glyph(kGlyphChevronRight, {TrailingIconCenter(), middle}, design::kSmallIconSize,
+                                      p.onSurfaceVariant);
+                        AddHit({TileRect(top, lineHeight), id, [this, group] { OpenGroup(group); }});
+                    } else {
+                        DrawNavRow(id, top, GroupGlyph(group), color, GroupName(group), subtitle,
+                                   [this, group] { OpenGroup(group); }, kGroupPercentWidth + design::kSpace3);
+                    }
+                    canvas_.Text(Percent(volume), {percentRight - kGroupPercentWidth, top, percentRight, top + lineHeight},
+                                 TextStyle::LabelLarge, p.onSurfaceVariant, TextAlign::Trailing);
+                    DrawVolumeSlider(aux     ? kIdAuxVolume
+                                     : media ? kIdMediaVolume
+                                     : chat  ? kIdChatVolume
+                                             : kIdGameVolume,
+                                     design::kLeadingTextInset, width_ - kInset,
+                                     top + (compact ? kGroupCompactSliderY : kGroupSliderY), volume,
+                                     aux     ? meters_.aux
+                                     : media ? meters_.media
+                                     : chat  ? meters_.chat
+                                             : meters_.game,
+                                     color,
+                                     media || aux ? p.secondaryContainer
+                                     : chat       ? p.tertiaryContainer
+                                                  : p.primaryContainer,
+                                     [this, group](int value) {
+                                         Edit([group, value](Settings& s) {
+                                             (group == AppGroup::Aux     ? s.auxVolume
+                                              : group == AppGroup::Media ? s.mediaVolume
+                                              : group == AppGroup::Chat  ? s.chatVolume
+                                                                         : s.gameVolume) = value;
+                                         });
+                                     });
+                },
+                id};
+    };
+    if (columns == 1) {
+        std::vector<CardRow> rows;
+        for (const AppGroup group : groups) {
+            rows.push_back(groupRow(group));
+        }
+        y = DrawCard(y, rows);
+    } else {
+        // Cards of equal width, the same gap between them across and down.
+        const float gap = design::kGroupGap;
+        const float tile = std::floor((width_ - 2.0f * kGutter - gap * static_cast<float>(columns - 1)) / columns);
+        float bottom = y;
+        for (size_t i = 0; i < groups.size(); ++i) {
+            const int column = static_cast<int>(i) % columns;
+            const int line = static_cast<int>(i) / columns;
+            const float top = y + static_cast<float>(line) * (rowHeight + gap);
+            InColumn(static_cast<float>(column) * (tile + gap), tile + 2.0f * kGutter,
+                     [&] { bottom = std::max(bottom, DrawCard(top, {groupRow(groups[i])})); });
+        }
+        y = bottom;
     }
-    y = DrawCard(y, rows);
 
     if (routing_.enabled) {
         y = DrawCard(y + design::kGroupGap,
@@ -588,7 +815,7 @@ void Panel::DrawGroup() {
         subtitle = playsOn + (device.empty() ? T(Text::NotSelected) : device.c_str());
         // A device name ends with its driver's in parentheses; without room for it the endpoint's own name
         // stays, and the Audio page shows the whole.
-        const float room = kWidth - 2.0f * kGutter - design::kIconButtonSize - design::kSpace1 - kAddWidth;
+        const float room = width_ - 2.0f * kGutter - design::kIconButtonSize - design::kSpace1 - kAddWidth;
         const size_t driver = device.rfind(L" (");
         if (canvas_.Measure(subtitle, TextStyle::BodySmall) > room && driver != std::wstring::npos && driver > 0 &&
             device.back() == L')') {
@@ -597,7 +824,7 @@ void Panel::DrawGroup() {
     }
     DrawHeader(GroupName(group_), subtitle.c_str(), kAddWidth);
     const float buttonTop = (kHeaderHeight - design::kButtonHeight) / 2.0f;
-    TextButton(kIdGroupAdd, {kWidth - kGutter - 104.0f, buttonTop, kWidth - kGutter, buttonTop + design::kButtonHeight},
+    TextButton(kIdGroupAdd, {width_ - kGutter - 104.0f, buttonTop, width_ - kGutter, buttonTop + design::kButtonHeight},
                kGlyphAdd, T(Text::Add), true, [this] { OpenAddApp(AddTarget::Group); });
 
     const Text hint = group_ == AppGroup::Chat    ? Text::GroupChatHint
@@ -607,7 +834,7 @@ void Panel::DrawGroup() {
     const float listTop = PageHint(T(hint), kHeaderHeight);
 
     const std::vector<AppItem> members = AppsInGroup(group_);
-    const D2D1_RECT_F list{kGutter, listTop, kWidth - kGutter, ContentBottom() - design::kGroupGap};
+    const D2D1_RECT_F list{kGutter, listTop, width_ - kGutter, ContentBottom() - design::kGroupGap};
     if (members.empty()) {
         DrawCard(listTop, {HintItem(T(Text::AppsEmpty))});
         return;
@@ -643,13 +870,13 @@ void Panel::DrawAppRow(const AppItem& app, float top) {
     const bool removable = true;
     const float removeWidth = removable ? design::kSmallIconButtonSize + design::kSpace1 : 0.0f;
     if (removable) {
-        const float centerX = kWidth - kInset - design::kSmallIconButtonSize / 2.0f + design::kSpace1;
+        const float centerX = width_ - kInset - design::kSmallIconButtonSize / 2.0f + design::kSpace1;
         IconButton(HashId(kKindAppRemove, app.exe), {centerX, middle}, kGlyphDelete, p.onSurfaceVariant,
                    [this, app] { host_.OnAppRemoved(app); });
         Tooltip(HashId(kKindAppRemove, app.exe),
                 T(app.group == AppGroup::Game ? Text::TipLeaveOutOfChatMix : Text::TipRemoveFromGroup));
     }
-    const float segmentsRight = kWidth - kInset + design::kSpace1 - removeWidth;
+    const float segmentsRight = width_ - kInset + design::kSpace1 - removeWidth;
     const D2D1_RECT_F segments{segmentsRight - groups.size() * segmentWidth, middle - design::kControlHeight / 2.0f,
                                segmentsRight, middle + design::kControlHeight / 2.0f};
     const float textLeft = kInset + 32.0f + design::kSpace3;
@@ -690,11 +917,11 @@ void Panel::DrawAddApp() {
     DrawHeader(profile ? T(Text::AddGame) : T(Text::AddApp));
 
     // Search field: a fully rounded bar, as Material 3 search bars are.
-    const D2D1_RECT_F search{kGutter, kHeaderHeight, kWidth - kGutter, kHeaderHeight + kRowHeight};
+    const D2D1_RECT_F search{kGutter, kHeaderHeight, width_ - kGutter, kHeaderHeight + kRowHeight};
     canvas_.FillRound(search, kRowHeight / 2.0f, Alpha(p.surfaceContainerHigh, p.tileAlpha));
     const float middle = (search.top + search.bottom) / 2.0f;
     canvas_.Glyph(kGlyphSearch, {design::kLeadingIconCenter, middle}, 16.0f, p.onSurfaceVariant);
-    const D2D1_RECT_F field{design::kLeadingTextInset, search.top, kWidth - kInset, search.bottom};
+    const D2D1_RECT_F field{design::kLeadingTextInset, search.top, width_ - kInset, search.bottom};
     float caret = field.left - 2.0f;
     if (filter_.empty()) {
         canvas_.Text(T(Text::SearchApps), Inset(field, 2.0f, 0.0f), TextStyle::BodyLarge, p.onSurfaceVariant);
@@ -721,7 +948,7 @@ void Panel::DrawAddApp() {
                                     : aside                     ? p.onSecondaryContainer
                                                                 : p.onPrimary;
         const float groupsLeft = labelRight + design::kSpace3;
-        DrawSegmented({groupsLeft, top, std::min(kWidth - kInset, groupsLeft + 84.0f * groups.size()),
+        DrawSegmented({groupsLeft, top, std::min(width_ - kInset, groupsLeft + 84.0f * groups.size()),
                        top + design::kControlHeight},
                       kIdAddGroup, labels, selected, fill, onFill, [this, groups](int index) {
                           addGroup_ = groups[index];
@@ -731,11 +958,11 @@ void Panel::DrawAddApp() {
     }
     // Apps that are not running are picked by file under the list.
     const float bottom = ContentBottom() - design::kGroupGap;
-    TextButton(kIdBrowse, {kGutter, bottom - design::kButtonHeight, kWidth - kGutter, bottom}, kGlyphFolder,
+    TextButton(kIdBrowse, {kGutter, bottom - design::kButtonHeight, width_ - kGutter, bottom}, kGlyphFolder,
                T(Text::BrowseExe), true, [this] { RunFileDialog(FileDialog::BrowseExe); });
 
     const std::vector<AppItem> items = FilteredRunningApps();
-    const D2D1_RECT_F list{kGutter, top, kWidth - kGutter, bottom - design::kButtonHeight - design::kGroupGap};
+    const D2D1_RECT_F list{kGutter, top, width_ - kGutter, bottom - design::kButtonHeight - design::kGroupGap};
     if (items.empty()) {
         DrawCard(top, {HintItem(T(filter_.empty() ? Text::NoRunningApps : Text::NothingFound))});
         return;
@@ -753,7 +980,7 @@ void Panel::DrawRunningRow(const AppItem& app, float top) {
     const float middle = top + kAppRowHeight / 2.0f;
     DrawAppIcon(app, {kInset, middle - 16.0f, kInset + 32.0f, middle + 16.0f});
     const float textLeft = kInset + 32.0f + design::kSpace3;
-    const float textRight = design::kTrailingIconCenter - design::kSpace4;
+    const float textRight = TrailingIconCenter() - design::kSpace4;
     canvas_.Text(app.name, {textLeft, middle - 19.0f, textRight, middle + 1.0f}, TextStyle::BodyLarge, p.onSurface);
     std::wstring detail = app.exe;
     if (!profile && app.ignored) {
@@ -768,7 +995,7 @@ void Panel::DrawRunningRow(const AppItem& app, float top) {
                                                  return _wcsicmp(item.exe.c_str(), app.exe.c_str()) == 0;
                                              })
                                : !app.ignored && app.group == addGroup_;
-    canvas_.Glyph(added ? kGlyphCheck : kGlyphAdd, {design::kTrailingIconCenter, middle}, 16.0f,
+    canvas_.Glyph(added ? kGlyphCheck : kGlyphAdd, {TrailingIconCenter(), middle}, 16.0f,
                   added ? p.primary : p.onSurfaceVariant);
     AddHit({TileRect(top, kAppRowHeight), id, [this, app, profile] {
                 if (profile) {

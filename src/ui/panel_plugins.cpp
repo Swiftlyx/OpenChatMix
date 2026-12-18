@@ -64,7 +64,7 @@ float Panel::DrawPlugins(float y, EqChannel channel) {
                                   {design::kLeadingIconCenter, middle}, design::kIconSize,
                                   view.loaded ? p.primary : p.error);
                     // Remove and the on/off switch left of the drag handle.
-                    const float switchRight = design::kTrailingIconCenter - design::kIconSize / 2.0f - design::kSpace3;
+                    const float switchRight = TrailingIconCenter() - design::kIconSize / 2.0f - design::kSpace3;
                     const float switchLeft = switchRight - design::kSwitchWidth;
                     const float textRight = switchLeft - design::kIconButtonSize - design::kSpace2;
                     const std::wstring name = view.name.empty() ? FileNameOfPath(plugin.path) : view.name;
@@ -100,7 +100,7 @@ float Panel::DrawPlugins(float y, EqChannel channel) {
             design::kGroupGap;
     }
     TextButton(mic ? static_cast<uint32_t>(kIdAddPlugin) : HashId(kKindPlugin, chainKey + L"/add"),
-               {design::kPageGutter, y, kWidth - design::kPageGutter, y + design::kButtonHeight}, kGlyphAdd,
+               {design::kPageGutter, y, width_ - design::kPageGutter, y + design::kButtonHeight}, kGlyphAdd,
                T(Text::AddPlugin), true, [this, channel] {
                    pluginDialog_ = channel;
                    RunFileDialog(FileDialog::Plugin);

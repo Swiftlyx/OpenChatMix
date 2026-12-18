@@ -73,18 +73,18 @@ void Panel::DrawWelcome() {
     const float fade = std::clamp(1.0f - std::fabs(travel), 0.0f, 1.0f);
 
     if (!last) {
-        TextButton(kIdTourSkip, {kWidth - kGutter - 112.0f, design::kSpace3, kWidth - kGutter, design::kSpace3 + design::kButtonHeight},
+        TextButton(kIdTourSkip, {width_ - kGutter - 112.0f, design::kSpace3, width_ - kGutter, design::kSpace3 + design::kButtonHeight},
                    0, T(Text::TourSkip), false, finish);
     }
 
-    canvas_.FillCircle({kWidth / 2.0f + dx, kHeroCenterY}, kHeroRadius, Alpha(p.primaryContainer, fade));
-    canvas_.Glyph(step.glyph, {kWidth / 2.0f + dx, kHeroCenterY}, 34.0f, Alpha(p.onPrimaryContainer, fade));
+    canvas_.FillCircle({width_ / 2.0f + dx, kHeroCenterY}, kHeroRadius, Alpha(p.primaryContainer, fade));
+    canvas_.Glyph(step.glyph, {width_ / 2.0f + dx, kHeroCenterY}, 34.0f, Alpha(p.onPrimaryContainer, fade));
 
     // Every step lays out the same: the lead gets the room of the longest one and every point that
     // of the longest point, so the tiles stay in place from step to step.
-    const float textWidth = kWidth - 2.0f * kInset;
+    const float textWidth = width_ - 2.0f * kInset;
     const float pointTextLeft = design::kLeadingTextInset;
-    const float pointTextWidth = kWidth - kInset - pointTextLeft;
+    const float pointTextWidth = width_ - kInset - pointTextLeft;
     float leadArea = 0.0f;
     float pointTextArea = 0.0f;
     for (const TourStep& each : kTour) {
@@ -97,12 +97,12 @@ void Panel::DrawWelcome() {
     const float pointHeight = std::max(kPointMinHeight, pointTextArea + 2.0f * design::kSpace4);
 
     float y = kHeroCenterY + kHeroRadius + design::kSpace5;
-    canvas_.Text(T(step.title), {kInset + dx, y, kWidth - kInset + dx, y + 32.0f}, TextStyle::TitleLarge,
+    canvas_.Text(T(step.title), {kInset + dx, y, width_ - kInset + dx, y + 32.0f}, TextStyle::TitleLarge,
                  Alpha(p.onSurface, fade), TextAlign::Center);
     y += 32.0f + design::kSpace2;
     const float leadHeight = std::ceil(canvas_.MeasureHeight(T(step.lead), TextStyle::BodyMedium, textWidth));
     const float leadTop = y + (leadArea - leadHeight) / 2.0f;
-    canvas_.Text(T(step.lead), {kInset + dx, leadTop, kWidth - kInset + dx, leadTop + leadHeight},
+    canvas_.Text(T(step.lead), {kInset + dx, leadTop, width_ - kInset + dx, leadTop + leadHeight},
                  TextStyle::BodyMedium, Alpha(p.onSurfaceVariant, fade), TextAlign::Center, true);
     y += leadArea + design::kSpace5;
 
@@ -110,7 +110,7 @@ void Panel::DrawWelcome() {
     for (size_t index = 0; index < step.points.size(); ++index) {
         const TourPoint& point = step.points[index];
         const float textHeight = std::ceil(canvas_.MeasureHeight(T(point.text), TextStyle::BodyMedium, pointTextWidth));
-        const D2D1_RECT_F tile{kGutter + dx, y, kWidth - kGutter + dx, y + pointHeight};
+        const D2D1_RECT_F tile{kGutter + dx, y, width_ - kGutter + dx, y + pointHeight};
         const float top = index == 0 ? design::kRadiusGroup : design::kRadiusTile;
         const float bottom = index + 1 == step.points.size() ? design::kRadiusGroup : design::kRadiusTile;
         canvas_.FillShape(tile, Corners::Vertical(top, bottom), Alpha(p.surfaceContainer, p.tileAlpha * fade));
@@ -124,7 +124,7 @@ void Panel::DrawWelcome() {
     }
 
     // Page indicator: the current step is a wider pill; the pills spring between their widths.
-    const float footerTop = kHeight - kFooterHeight;
+    const float footerTop = height_ - kFooterHeight;
     constexpr float kDot = 8.0f;
     constexpr float kActiveDot = 24.0f;
     float dotsWidth = (kTourSteps - 1) * design::kSpace2;
@@ -134,7 +134,7 @@ void Panel::DrawWelcome() {
                                 design::kSpringFastSpatial);
         dotsWidth += widths[index];
     }
-    float x = (kWidth - dotsWidth) / 2.0f;
+    float x = (width_ - dotsWidth) / 2.0f;
     for (int index = 0; index < kTourSteps; ++index) {
         const bool current = index == tourStep_;
         canvas_.FillRound({x, footerTop + design::kSpace3, x + widths[index], footerTop + design::kSpace3 + kDot}, kDot / 2.0f,
@@ -142,7 +142,7 @@ void Panel::DrawWelcome() {
         x += widths[index] + design::kSpace2;
     }
 
-    const float buttonTop = kHeight - design::kSpace5 - design::kButtonHeight;
+    const float buttonTop = height_ - design::kSpace5 - design::kButtonHeight;
     if (tourStep_ > 0) {
         TextButton(kIdTourBack, {kGutter, buttonTop, kGutter + 120.0f, buttonTop + design::kButtonHeight}, 0,
                    T(Text::TourBack), false, [this] {
@@ -151,7 +151,7 @@ void Panel::DrawWelcome() {
                    });
     }
     TextButton(kIdTourNext,
-               {kWidth - kGutter - 152.0f, buttonTop, kWidth - kGutter, buttonTop + design::kButtonHeight}, 0,
+               {width_ - kGutter - 152.0f, buttonTop, width_ - kGutter, buttonTop + design::kButtonHeight}, 0,
                T(last ? Text::TourDone : Text::TourNext), true, [this, last, finish] {
                    if (last) {
                        finish();

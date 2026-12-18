@@ -114,6 +114,8 @@ constexpr ULONGLONG kNoiseNoticeMs = 2500;  // How long the base station screen 
 constexpr ULONGLONG kNoiseButtonMs = 300;   // The longest gap between the level and the mode of a button press.
 constexpr wchar_t kGlyphBattery0 = 0xEBA0;  // EBA0..EBAA: battery 0-100% in steps of 10.
 constexpr wchar_t kGlyphTrayOpen = 0xF4C3;
+constexpr wchar_t kGlyphTrayWindow = 0xE8A7;  // OpenInNewWindow.
+constexpr wchar_t kGlyphTrayPanel = 0xE73F;   // BackToWindow.
 constexpr wchar_t kGlyphTraySettings = 0xE713;
 constexpr wchar_t kGlyphTrayReconnect = 0xE72C;
 constexpr wchar_t kGlyphTrayStartup = 0xE770;
@@ -264,6 +266,8 @@ struct App {
     UINT shellHook = 0;  // RegisterShellHookWindow messages: a window flashed on the taskbar.
     HDEVNOTIFY deviceNotify = nullptr;
     HICON trayIcon = nullptr;
+    // Whether OpenChatMix starts with Windows, once asked; see AutostartOn.
+    std::optional<bool> autostart;
     std::wstring iniPath;
     Settings settings;
     ChatMixDevice device;
@@ -703,7 +707,16 @@ void ShowTrayCard() {
     g_app.trayFlyout->ShowCard(TrayIconRect(), card);
 }
 
+void RemoveTray();
+
 void UpdateTray(DWORD action) {
+    // Switched off, the icon goes and stays away; a second start of OpenChatMix opens it instead.
+    if (!g_app.settings.appearance.trayIcon) {
+        if (g_app.trayIcon) {
+            RemoveTray();
+        }
+        return;
+    }
     NOTIFYICONDATAW data{};
     data.cbSize = sizeof(data);
     data.hWnd = g_app.window;
@@ -801,6 +814,7 @@ std::wstring ConnectionText() {
 }
 
 void PublishAddOnStatus();
+bool BalanceInApp();
 
 void UpdateStatus() {
     PublishAddOnStatus();
@@ -816,9 +830,10 @@ void UpdateStatus() {
         case DialMode::Unknown:
             break;
         }
-        // A headset without a dial (Arctis 1, 7X, 7P) takes the balance from the hotkeys and the panel.
+        // A headset without a dial (Arctis 1, 7X, 7P) takes the balance from the hotkeys and the panel, and so does one
+        // whose dial the app cannot read once its balance is set to come from the app.
         const DeviceModel& model = *g_app.device.Model();
-        if (!MixesInHeadset(model) && !ReportsDial(model)) {
+        if ((!MixesInHeadset(model) && !ReportsDial(model)) || BalanceInApp()) {
             detail = T(Text::HotkeysOnly);
         }
     }
@@ -1104,6 +1119,12 @@ bool HeadsetMixesNow() {
     return HeadsetMixes() && g_app.headsetMixing;
 }
 
+// A headset that mixes by a dial the app cannot read, whose balance is set to come from the app: the slider and the
+// hotkeys balance Game and Chat as on other headphones, while the apps still play on its Game and Chat devices.
+bool BalanceInApp() {
+    return g_app.settings.balanceInApp && HeadsetMixes() && !ReportsDial(*g_app.device.Model());
+}
+
 // The Game and Chat playback devices of a headset that mixes by its dial, such as "Arctis 7 Game" and
 // "Arctis 7 Chat"; both empty while it is not connected or shows only one.
 struct HeadsetSides {
@@ -1170,7 +1191,8 @@ bool HasBalanceDial();
 // The mixer card gives the balance over to the headset while it mixes by a dial the app cannot read and plays the
 // sound; there the app's balance would not be heard.
 void PushBalanceOnHeadset() {
-    g_app.panel->SetBalanceOnHeadset(HeadsetMixesNow() && !HasBalanceDial());
+    g_app.panel->SetBalanceOnHeadset(HeadsetMixesNow() && !HasBalanceDial() && !BalanceInApp());
+    g_app.panel->SetDialUnread(HeadsetMixes() && !HasBalanceDial());
 }
 
 // A Bluetooth output's battery while no SteelSeries headset is connected, and that of Bluetooth headphones beside it,
@@ -1269,7 +1291,9 @@ void RefreshOutputName() {
         g_app.headsetMixing = mixing;
         Log("the headset %s", mixing ? "mixes by its dial" : "does not play, the app mixes");
         if (mixing) {
-            g_app.levels = ReportsDial(*g_app.device.Model()) ? g_app.dialLevels.value_or(g_app.levels) : Levels{};
+            g_app.levels = ReportsDial(*g_app.device.Model()) ? g_app.dialLevels.value_or(g_app.levels)
+                           : BalanceInApp()                     ? g_app.levels
+                                                                : Levels{};
             g_app.panel->SetLevels(g_app.levels);
         }
         ApplyLevels();
@@ -1669,8 +1693,23 @@ void StartRouting() {
     UpdateStatus();
 }
 
+// Whether OpenChatMix starts with Windows. Elevated, the answer comes from the Task Scheduler, which takes tens of
+// milliseconds: too long for every settings edit, and a dragged equalizer band makes one each move. So it is kept,
+// and asked again after a change and when the tray menu opens.
+bool AutostartOn() {
+    if (!g_app.autostart) {
+        g_app.autostart = IsAutostartEnabled();
+    }
+    return *g_app.autostart;
+}
+
+void ChangeAutostart(bool enable) {
+    SetAutostart(enable);
+    g_app.autostart.reset();
+}
+
 void PushSettings() {
-    g_app.panel->SetAutostart(IsAutostartEnabled());
+    g_app.panel->SetAutostart(AutostartOn());
     g_app.panel->SetSettings(g_app.settings);
 }
 
@@ -1684,8 +1723,9 @@ void ApplyAppearance() {
     if (g_app.panel) {
         g_app.panel->Refresh();
     }
-    if (g_app.trayIcon) {
-        UpdateTray(NIM_MODIFY);
+    // Switched on, the icon comes back; once the main window is there, as at start it comes with it.
+    if (g_app.trayIcon || (g_app.window && appearance.trayIcon)) {
+        UpdateTray(g_app.trayIcon ? NIM_MODIFY : NIM_ADD);
     }
 }
 
@@ -2333,7 +2373,7 @@ Levels DialLevels(Levels levels) {
 // The balance with chat mute and ducking applied; the dial and the panel keep showing the balance itself.
 Levels EffectiveLevels() {
     // The dial of a headset that mixes by itself is already heard; the app's balance stays out of the way.
-    Levels levels = HeadsetMixesNow() ? Levels{} : g_app.levels;
+    Levels levels = HeadsetMixesNow() && !BalanceInApp() ? Levels{} : g_app.levels;
     // Each side's own volume scales its ChatMix level; Windows volumes stay at 100%.
     levels.game = static_cast<int>(std::lround(levels.game * g_app.settings.gameVolume / 100.0f));
     levels.chat = static_cast<int>(std::lround(levels.chat * g_app.settings.chatVolume / 100.0f));
@@ -2407,7 +2447,7 @@ void TickDucking() {
 // fromDevice: the change came from the headset dial and must not be echoed back to it.
 void SetLevels(Levels levels, bool fromDevice) {
     // Only the dial moves the balance of a headset that mixes by itself; the panel goes back to it.
-    if (!fromDevice && HeadsetMixesNow()) {
+    if (!fromDevice && HeadsetMixesNow() && !BalanceInApp()) {
         g_app.panel->SetLevels(g_app.levels);
         return;
     }
@@ -3203,7 +3243,9 @@ void ConnectDevice() {
         LoadHeadsetState(g_app.iniPath, model.productId, *g_app.features, g_app.headset);
         g_app.mixer.SetTarget(&model);
         // A knob that mixes in the headset and is not read leaves the panel at the middle.
-        g_app.levels = MixesInHeadset(model) && !ReportsDial(model) ? Levels{} : DialLevels(g_app.levels);
+        g_app.levels = MixesInHeadset(model) && !ReportsDial(model) && !g_app.settings.balanceInApp
+                           ? Levels{}
+                           : DialLevels(g_app.levels);
         g_app.panel->SetLevels(g_app.levels);
         g_app.device.Start(g_app.levels);
         RestoreChipEqualizer();
@@ -3574,11 +3616,16 @@ void WatchGg() {
 
 void ShowTrayMenu(int x, int y) {
     g_app.trayFlyout->HideCard();
+    // Open is what a click on the icon opens; the other form follows it.
+    const bool window = g_app.panel->TrayMode() == PanelMode::Window;
+    g_app.autostart.reset();
     std::vector<ui::TrayFlyout::MenuEntry> entries{
         {kGlyphTrayOpen, T(Text::TrayOpen), IDM_OPEN},
+        {window ? kGlyphTrayPanel : kGlyphTrayWindow, T(window ? Text::TrayOpenPanel : Text::TipOpenWindow),
+         IDM_OPEN_OTHER},
         {kGlyphTraySettings, T(Text::TraySettings), IDM_SETTINGS},
         {kGlyphTrayReconnect, T(Text::TrayReconnect), IDM_RECONNECT},
-        {kGlyphTrayStartup, T(Text::StartWithWindows), IDM_AUTOSTART, IsAutostartEnabled()},
+        {kGlyphTrayStartup, T(Text::StartWithWindows), IDM_AUTOSTART, AutostartOn()},
         {},
         {kGlyphTrayQuit, T(Text::TrayExit), IDM_EXIT, false, true},
     };
@@ -3750,7 +3797,7 @@ void Host::OnHotkeyChanged(int action, Hotkey hotkey) {
 }
 
 void Host::OnAutostartChanged(bool enabled) {
-    SetAutostart(enabled);
+    ChangeAutostart(enabled);
     PushSettings();
 }
 
@@ -4222,6 +4269,17 @@ void Host::OnSettingsEdit(const std::function<void(Settings&)>& edit) {
     const Settings& after = g_app.settings;
     if (!(before.appearance == after.appearance)) {
         ApplyAppearance();
+    }
+    if (before.balanceInApp != after.balanceInApp) {
+        // Given back to the dial, the app's balance returns to the middle; taken into the app, it starts from there.
+        if (!after.balanceInApp && HeadsetMixesNow() && !HasBalanceDial()) {
+            g_app.levels = Levels{};
+            g_app.panel->SetLevels(g_app.levels);
+        }
+        PushBalanceOnHeadset();
+        ApplyLevels();
+        UpdateStatus();
+        UpdateTray(NIM_MODIFY);
     }
     if (before.mediaGroup != after.mediaGroup || before.auxGroup != after.auxGroup) {
         // With a Media or Aux device the bridge for it starts or stops with the group.
@@ -5528,6 +5586,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         case IDM_OPEN:
             g_app.panel->Show(ui::Page::Mixer);
             break;
+        case IDM_OPEN_OTHER:
+            g_app.panel->ShowAs(ui::Page::Mixer, g_app.panel->TrayMode() == PanelMode::Window ? PanelMode::Panel
+                                                                                                : PanelMode::Window);
+            break;
         case IDM_SETTINGS:
             g_app.panel->Show(ui::Page::Settings);
             break;
@@ -5535,7 +5597,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             ReconnectDevice();
             break;
         case IDM_AUTOSTART:
-            SetAutostart(!IsAutostartEnabled());
+            ChangeAutostart(!AutostartOn());
             PushSettings();
             break;
         case IDM_EXIT:
@@ -5675,6 +5737,9 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
     }
 
     RegisterShellHookWindow(g_app.window);
+    // A second start, which opens the panel, may come from a process without administrator rights while this one
+    // has them; Windows passes its message only when allowed. Without the tray icon it is the way to open the app.
+    ChangeWindowMessageFilterEx(g_app.window, WM_APP_SHOW_PANEL, MSGFLT_ALLOW, nullptr);
     if (g_app.settings.log) {
         g_app.hangWatch.Start(g_app.window, configDirectory);
     }

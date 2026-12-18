@@ -29,22 +29,42 @@ void Panel::SetDevices(DeviceList list, std::vector<DeviceView> devices) {
 
 void Panel::DrawDevices() {
     const Palette& p = P();
-    const DeviceList list = deviceList_;
-    const bool microphones = list == DeviceList::Microphones;
-    const DevicePriority& priority = microphones ? settings_.microphones : settings_.outputs;
     DrawHeader(T(Text::DevicesTitle));
     float y = BeginScroll(Page::Outputs, kHeaderHeight);
+    // A wide window shows both lists side by side, each under its title.
+    if (SectionColumns() >= 2) {
+        const float half = std::floor(width_ / 2.0f);
+        float bottom = y;
+        InColumn(0.0f, half, [&] {
+            bottom = std::max(bottom, DrawDeviceList(SectionTitle(T(Text::OutputDevices), y), DeviceList::Outputs));
+        });
+        InColumn(half, width_ - half, [&] {
+            bottom = std::max(bottom,
+                              DrawDeviceList(SectionTitle(T(Text::MicrophonesTab), y), DeviceList::Microphones));
+        });
+        EndScroll(Page::Outputs, kHeaderHeight, bottom);
+        return;
+    }
 
     // The two lists share the page; the button group above them picks one.
+    const DeviceList list = deviceList_;
     const wchar_t* const lists[] = {T(Text::OutputDevices), T(Text::MicrophonesTab)};
-    DrawSegmented({kGutter, y, kWidth - kGutter, y + 36.0f}, kIdDeviceList, lists, static_cast<int>(list),
+    DrawSegmented({kGutter, y, width_ - kGutter, y + 36.0f}, kIdDeviceList, lists, static_cast<int>(list),
                   p.secondaryContainer, p.onSecondaryContainer, [this](int index) {
                       deviceList_ = static_cast<DeviceList>(index);
                       scroll_[Page::Outputs] = 0.0f;
                       Invalidate();
                   });
     y += 36.0f + design::kSpace2;
+    EndScroll(Page::Outputs, kHeaderHeight, DrawDeviceList(y, list));
+}
 
+float Panel::DrawDeviceList(float y, DeviceList list) {
+    const Palette& p = P();
+    const bool microphones = list == DeviceList::Microphones;
+    const DevicePriority& priority = microphones ? settings_.microphones : settings_.outputs;
+    // The two lists may show at once: the microphones' fixed controls take IDs of their own.
+    auto own = [microphones](uint32_t id) { return microphones ? PartId(id, 0x7Fu) : id; };
     auto edit = [this, microphones](bool DevicePriority::*flag) {
         return [this, microphones, flag] {
             Edit([microphones, flag](Settings& s) {
@@ -55,10 +75,10 @@ void Panel::DrawDevices() {
     };
     y = DrawCard(y,
                  {
-                     SwitchItem(kIdSwitchOnLoss, T(microphones ? Text::MicSwitchOnLoss : Text::SwitchOnLoss),
+                     SwitchItem(own(kIdSwitchOnLoss), T(microphones ? Text::MicSwitchOnLoss : Text::SwitchOnLoss),
                                 priority.switchOnLoss, edit(&DevicePriority::switchOnLoss),
                                 T(microphones ? Text::MicSwitchOnLossHint : Text::SwitchOnLossHint)),
-                     SwitchItem(kIdReturnToPreferred,
+                     SwitchItem(own(kIdReturnToPreferred),
                                 T(microphones ? Text::MicReturnToPreferred : Text::ReturnToPreferred),
                                 priority.returnToPreferred, edit(&DevicePriority::returnToPreferred),
                                 T(microphones ? Text::MicReturnToPreferredHint : Text::ReturnToPreferredHint)),
@@ -69,9 +89,7 @@ void Panel::DrawDevices() {
     y = PageHint(T(microphones ? Text::MicPriorityHint : Text::PriorityHint), y);
     const std::vector<DeviceView>& devices = devices_[static_cast<size_t>(list)];
     if (devices.empty()) {
-        y = DrawCard(y, {HintItem(T(microphones ? Text::NoMicrophones : Text::NoPlaybackDevices))});
-        EndScroll(Page::Outputs, kHeaderHeight, y);
-        return;
+        return DrawCard(y, {HintItem(T(microphones ? Text::NoMicrophones : Text::NoPlaybackDevices))});
     }
     // Excluded devices arrive last; the drag card holds the others, in their order.
     std::vector<const DeviceView*> allowed;
@@ -80,7 +98,7 @@ void Panel::DrawDevices() {
         (device.excluded ? excluded : allowed).push_back(&device);
     }
     // Right of the name: a check on the device in use, then the button that moves the row to the other list.
-    const float buttonX = design::kTrailingIconCenter - 32.0f;
+    const float buttonX = TrailingIconCenter() - 32.0f;
     const float checkX = buttonX - design::kIconButtonSize;
     const float nameRight = checkX - design::kSmallIconSize / 2.0f - design::kSpace2;
     if (allowed.empty()) {
@@ -92,7 +110,7 @@ void Panel::DrawDevices() {
         }
         // Place in the order, the name and the check; a click uses the device.
         y = DrawDragCard(
-            y, kIdOutputList, ids, kRowHeight,
+            y, own(kIdOutputList), ids, kRowHeight,
             [this, &p, &allowed, list, buttonX, checkX, nameRight](size_t index, size_t place, const D2D1_RECT_F& row,
                                                                    bool lifted) {
                 const DeviceView& device = *allowed[index];
@@ -147,7 +165,7 @@ void Panel::DrawDevices() {
         }
         y = DrawCard(y, rows);
     }
-    EndScroll(Page::Outputs, kHeaderHeight, y);
+    return y;
 }
 
 }  // namespace ui

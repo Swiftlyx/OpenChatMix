@@ -16,9 +16,8 @@
 namespace ui::detail {
 
 inline constexpr wchar_t kWindowClass[] = L"OpenChatMix.Panel";
+inline constexpr wchar_t kMainWindowClass[] = L"OpenChatMix.Window";
 // Short names for the design tokens used everywhere in the panel (see design.h).
-inline constexpr float kWidth = design::kPanelWidth;
-inline constexpr float kHeight = design::kPanelHeight;
 inline constexpr float kHeaderHeight = design::kHeaderHeight;
 inline constexpr float kNavHeight = design::kNavHeight;
 inline constexpr float kScreenMargin = design::kScreenMargin;
@@ -73,6 +72,12 @@ inline constexpr wchar_t kGlyphChevronUp = 0xE70E;
 inline constexpr wchar_t kGlyphRemove = 0xE738;  // Minus.
 inline constexpr wchar_t kGlyphMicrophone = 0xE720;
 inline constexpr wchar_t kGlyphOpenWindow = 0xE8A7;
+inline constexpr wchar_t kGlyphHeart = 0xEB51;
+inline constexpr wchar_t kGlyphDockPanel = 0xE73F;  // BackToWindow.
+inline constexpr wchar_t kGlyphChromeMinimize = 0xE921;
+inline constexpr wchar_t kGlyphChromeMaximize = 0xE922;
+inline constexpr wchar_t kGlyphChromeRestore = 0xE923;
+inline constexpr wchar_t kGlyphChromeClose = 0xE8BB;
 inline constexpr wchar_t kGlyphPlugin = 0xEA86;
 inline constexpr wchar_t kGlyphDragHandle = 0xE76F;  // GripperBarHorizontal.
 inline constexpr wchar_t kGlyphPin = 0xE718;
@@ -235,6 +240,17 @@ enum : uint32_t {
     kIdPanelIconLikeTray,
     kIdPanelBalanced,
     kIdPanelBatteryColors,
+    kIdOpenWindow,
+    kIdDockPanel,
+    kIdWinMinimize,
+    kIdWinMaximize,
+    kIdWinClose,
+    kIdTrayOpens,
+    kIdBalanceInApp,
+    kIdKofi,
+    kIdMixerCards,
+    kIdTrayShown,
+    kIdMixerColumn,
     kIdHotkeyRow = 40,
     kIdAddGroup = 60,
     kIdLanguage = 70,
@@ -290,6 +306,11 @@ inline uint32_t HashId(uint32_t kind, std::wstring_view key) {
 
 inline uint64_t AnimKey(uint32_t id, uint32_t channel) {
     return (static_cast<uint64_t>(id) << 8) | channel;
+}
+
+// The rectangle moved by offset.
+inline D2D1_RECT_F Moved(const D2D1_RECT_F& rect, D2D1_POINT_2F offset) {
+    return {rect.left + offset.x, rect.top + offset.y, rect.right + offset.x, rect.bottom + offset.y};
 }
 
 inline D2D1_RECT_F Inset(const D2D1_RECT_F& rect, float dx, float dy) {

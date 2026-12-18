@@ -64,6 +64,9 @@ constexpr const wchar_t* kNoiseButtonNames[] = {L"headset", L"transparency", L"n
 constexpr const wchar_t* kBackdropNames[] = {L"acrylic", L"mica", L"solid"};
 constexpr const wchar_t* kContrastNames[] = {L"standard", L"medium", L"high"};
 constexpr const wchar_t* kTrayNames[] = {L"color", L"monochrome"};
+constexpr const wchar_t* kTrayOpensNames[] = {L"last", L"panel", L"window"};
+constexpr const wchar_t* kPanelModeNames[] = {L"panel", L"window"};
+constexpr wchar_t kWindowSection[] = L"Window";
 constexpr const wchar_t* kBalancedIconNames[] = {L"bars", L"square", L"ring", L"equals", L"battery"};
 constexpr const wchar_t* kBatteryTintNames[] = {L"theme", L"charge"};
 // Indexed by IdleAnimationKind; the removed "bounce" reads as off.
@@ -1024,6 +1027,24 @@ Settings LoadSettings(const std::wstring& path) {
     settings.mediaGroup = ReadInt(path, L"MediaGroup", 0) != 0;
     settings.auxGroup = ReadInt(path, L"AuxGroup", 0) != 0;
     settings.equalizer = ReadInt(path, L"Equalizer", 0) != 0;
+    settings.balanceInApp = ReadInt(path, L"BalanceInApp", 0) != 0;
+
+    WindowSettings& window = settings.window;
+    window.trayOpens = ParseName(ReadString(path, kWindowSection, L"OpenFromTray", L"last"), kTrayOpensNames,
+                                 TrayOpens::Last);
+    window.lastMode = ParseName(ReadString(path, kWindowSection, L"LastMode", L"panel"), kPanelModeNames,
+                                PanelMode::Panel);
+    const std::wstring placement = ReadString(path, kWindowSection, L"Placement", L"");
+    if (swscanf_s(placement.c_str(), L"%d,%d,%d,%d", &window.left, &window.top, &window.right, &window.bottom) != 4 ||
+        window.right <= window.left || window.bottom <= window.top) {
+        window.left = window.top = window.right = window.bottom = 0;
+    }
+    window.maximized = ReadSectionInt(path, kWindowSection, L"Maximized", 0) != 0;
+    window.mixerColumn = ReadSectionInt(path, kWindowSection, L"MixerColumn", 1) != 0;
+    window.mixerCards = static_cast<uint32_t>(ReadSectionInt(path, kWindowSection, L"MixerCards", 0xF)) & 0x1F;
+    const std::wstring quick = ReadString(path, kWindowSection, L"QuickActions", L"auto");
+    window.quickAuto = quick == L"auto";
+    window.quickActions = window.quickAuto ? std::vector<std::wstring>{} : SplitList(quick);
 
     AppearanceSettings& appearance = settings.appearance;
     appearance.theme = ParseName(ReadString(path, kAppearanceSection, L"Theme", L"system"), kThemeNames,
@@ -1045,6 +1066,7 @@ Settings LoadSettings(const std::wstring& path) {
     appearance.contrast = ParseName(ReadString(path, kAppearanceSection, L"Contrast", L"standard"), kContrastNames,
                                     ContrastLevel::Standard);
     appearance.reduceMotion = ReadSectionInt(path, kAppearanceSection, L"ReduceMotion", 0) != 0;
+    appearance.trayIcon = ReadSectionInt(path, kAppearanceSection, L"ShowTrayIcon", 1) != 0;
     appearance.tray = ParseName(ReadString(path, kAppearanceSection, L"TrayIcon", L"color"), kTrayNames, TrayStyle::Color);
     appearance.balancedIcon = ParseName(ReadString(path, kAppearanceSection, L"TrayBalanced", L"bars"), kBalancedIconNames,
                                         BalancedIcon::Bars);
@@ -1162,7 +1184,25 @@ void SaveSettings(const std::wstring& path, const Settings& settings) {
     WriteString(path, L"MediaGroup", settings.mediaGroup ? L"1" : L"0");
     WriteString(path, L"AuxGroup", settings.auxGroup ? L"1" : L"0");
     WriteString(path, L"Equalizer", settings.equalizer ? L"1" : L"0");
+    WriteString(path, L"BalanceInApp", settings.balanceInApp ? L"1" : L"0");
     WriteString(path, L"Translucent", nullptr);
+
+    const WindowSettings& window = settings.window;
+    WriteSectionString(path, kWindowSection, L"OpenFromTray", kTrayOpensNames[static_cast<int>(window.trayOpens)]);
+    WriteSectionString(path, kWindowSection, L"LastMode", kPanelModeNames[static_cast<int>(window.lastMode)]);
+    if (window.right > window.left && window.bottom > window.top) {
+        WriteSectionString(path, kWindowSection, L"Placement",
+                           std::to_wstring(window.left) + L"," + std::to_wstring(window.top) + L"," +
+                               std::to_wstring(window.right) + L"," + std::to_wstring(window.bottom));
+    }
+    WriteSectionString(path, kWindowSection, L"Maximized", window.maximized ? L"1" : L"0");
+    WriteSectionString(path, kWindowSection, L"MixerColumn", window.mixerColumn ? L"1" : L"0");
+    WriteSectionString(path, kWindowSection, L"MixerCards", std::to_wstring(window.mixerCards));
+    std::wstring quick;
+    for (const std::wstring& key : window.quickActions) {
+        quick += (quick.empty() ? L"" : std::wstring(1, kPathSeparator)) + key;
+    }
+    WriteSectionString(path, kWindowSection, L"QuickActions", window.quickAuto ? L"auto" : quick.c_str());
 
     const AppearanceSettings& appearance = settings.appearance;
     WriteSectionString(path, kAppearanceSection, L"Theme", kThemeNames[static_cast<int>(appearance.theme)]);
@@ -1177,6 +1217,7 @@ void SaveSettings(const std::wstring& path, const Settings& settings) {
     WriteSectionString(path, kAppearanceSection, L"Backdrop", kBackdropNames[static_cast<int>(appearance.backdrop)]);
     WriteSectionString(path, kAppearanceSection, L"Contrast", kContrastNames[static_cast<int>(appearance.contrast)]);
     WriteSectionString(path, kAppearanceSection, L"ReduceMotion", appearance.reduceMotion ? L"1" : L"0");
+    WriteSectionString(path, kAppearanceSection, L"ShowTrayIcon", appearance.trayIcon ? L"1" : L"0");
     WriteSectionString(path, kAppearanceSection, L"TrayIcon", kTrayNames[static_cast<int>(appearance.tray)]);
     WriteSectionString(path, kAppearanceSection, L"TrayBalanced",
                        kBalancedIconNames[static_cast<int>(appearance.balancedIcon)]);
