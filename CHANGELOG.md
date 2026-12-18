@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0 — unreleased
+## 4.0.0 — 2026-12-18
 
 - **Window mode.** Besides the tray panel, OpenChatMix opens as a regular window that can be moved, resized,
   snapped and maximized, with a Material 3 frame of its own: a navigation rail at the left (*Mixer*, *Equalizer*,
