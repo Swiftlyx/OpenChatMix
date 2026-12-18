@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenChatMix</title>
-<meta name="description" content="A lightweight Windows tray app that balances game and chat on any headset, cleans up your microphone, and drives the ChatMix dial and settings of SteelSeries Arctis without GG or Sonar.">
+<meta name="description" content="A lightweight Windows app, in the tray or in a window, that balances game and chat on any headset, cleans up your microphone, and drives the ChatMix dial and settings of SteelSeries Arctis without GG or Sonar.">
 <meta property="og:title" content="OpenChatMix">
 <meta property="og:description" content="ChatMix and headset settings for SteelSeries Arctis, without GG or Sonar. Free and open source.">
 <meta property="og:image" content="https://swiftlyx.github.io/OpenChatMix/site/social-preview.png">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=balance,battery_full,bluetooth,category,chevron_left,chevron_right,code,desktop_windows,devices,download,equalizer,favorite,graphic_eq,headphones,keyboard,mic,open_in_new,speaker,tune,volume_up&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=balance,battery_full,bluetooth,category,chevron_left,chevron_right,code,dashboard,desktop_windows,devices,download,equalizer,favorite,graphic_eq,headphones,home,info,keyboard,mic,open_in_new,speaker,translate,tune,volume_up&display=block">
 <style>
   /* Tonal roles of the OpenChatMix design system: Game is the primary family (orange seed), Chat the
      tertiary one (blue), in soft tones. */
@@ -118,10 +118,11 @@
   .bar nav a:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); color: var(--on-surface); }
   @media (max-width: 760px) { .bar nav a.optional { display: none; } }
 
-  /* Buttons: full shape, square off a little while pressed */
+  /* Buttons: full shape, square off a little while pressed. The full radius is half the height, not a large
+     number: the springy curve overshoots past the pressed radius, and from 999px that overshoot reached 0. */
   .button {
     display: inline-flex; align-items: center; gap: 8px;
-    height: 48px; padding: 0 24px; border-radius: 999px;
+    height: 48px; padding: 0 24px; border-radius: 24px;
     font: 600 15px "Inter", sans-serif; text-decoration: none;
     transition: border-radius 0.2s cubic-bezier(0.3, 1.4, 0.6, 1), background-color 0.15s, filter 0.15s;
   }
@@ -133,6 +134,11 @@
   .button.tonal:hover { background: color-mix(in srgb, var(--secondary-container) 88%, var(--on-secondary-container)); }
   .button:focus-visible, .bar nav a:focus-visible, .brand:focus-visible {
     outline: 3px solid var(--primary); outline-offset: 2px;
+  }
+  /* With animations turned off in the system, buttons keep their shape and only change color. */
+  @media (prefers-reduced-motion: reduce) {
+    .button { transition: background-color 0.15s, filter 0.15s; }
+    .button:active { border-radius: 24px; }
   }
 
   /* Hero */
@@ -212,7 +218,7 @@
   @media (prefers-reduced-motion: reduce) { .strip { scroll-behavior: auto; } }
   .slide-button {
     position: absolute; top: 210px; z-index: 2;
-    width: 52px; height: 52px; border-radius: 999px; border: 0; cursor: pointer;
+    width: 52px; height: 52px; border-radius: 26px; border: 0; cursor: pointer;
     display: grid; place-items: center;
     background: var(--secondary-container); color: var(--on-secondary-container);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
@@ -223,6 +229,10 @@
   .slide-button:hover { background: color-mix(in srgb, var(--secondary-container) 88%, var(--on-secondary-container)); }
   .slide-button:active { border-radius: 16px; }
   .slide-button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .slide-button { transition: opacity 0.2s, background-color 0.15s; }
+    .slide-button:active { border-radius: 26px; }
+  }
   .slide-button .icon { font-size: 30px; }
   .slide-button.prev { left: -20px; }
   .slide-button.next { right: -20px; }
@@ -232,6 +242,16 @@
   @media (max-width: 600px) { .strip figure { width: 220px; } }
   .strip img { width: 100%; height: auto; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--on-surface) 10%, transparent); }
   .strip figcaption { font-size: 14px; color: var(--on-surface-variant); margin-top: 10px; padding-left: 4px; }
+  /* The window: one large picture, then two side by side */
+  .window-shot { margin-top: 32px; }
+  .window-shot img, .window-pair img {
+    width: 100%; height: auto; border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--on-surface) 10%, transparent);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  }
+  .window-shot figcaption, .window-pair figcaption { font-size: 14px; color: var(--on-surface-variant); margin-top: 10px; padding-left: 4px; }
+  .window-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 760px) { .window-pair { grid-template-columns: 1fr; } }
   .oled { margin-top: 24px; }
   .oled img { width: 100%; border-radius: 16px; background: #000; image-rendering: pixelated; }
   .oled figcaption { font-size: 14px; color: var(--on-surface-variant); margin-top: 10px; padding-left: 4px; }
@@ -289,9 +309,9 @@
   <div class="hero">
     <div class="wrap">
       <div>
-        <a class="eyebrow" href="https://github.com/Swiftlyx/OpenChatMix/releases/latest"><b>New</b> NVIDIA noise removal, knob popups and more</a>
+        <a class="eyebrow" href="https://github.com/Swiftlyx/OpenChatMix/releases/latest"><b>New in 4.0</b> A window of its own, quick actions and more</a>
         <h1>Your <span class="game">game</span> and <span class="chat">chat</span>, without GG.</h1>
-        <p class="lead">A lightweight tray app for Windows that balances game and chat on <strong>any headset</strong> and cleans up your microphone. With a SteelSeries Arctis, it also drives the ChatMix dial and the Engine settings, with GG and Sonar closed.</p>
+        <p class="lead">A lightweight app for Windows, in the tray or in a window of its own, that balances game and chat on <strong>any headset</strong> and cleans up your microphone. With a SteelSeries Arctis, it also drives the ChatMix dial and the Engine settings, with GG and Sonar closed.</p>
         <div class="actions">
           <a class="button filled" href="https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/OpenChatMix.exe"><span class="icon">download</span>Download for Windows</a>
           <a class="button tonal" href="https://github.com/Swiftlyx/OpenChatMix"><span class="icon">code</span>Source on GitHub</a>
@@ -309,7 +329,7 @@
   <section style="padding-top: 0">
     <div class="wrap">
       <div class="group stats">
-        <div class="tile stat"><strong class="game">~3 MB</strong><span>of RAM at idle. GG and Sonar took about 465 MB for the same dial.</span></div>
+        <div class="tile stat"><strong class="game">~4 MB</strong><span>of RAM on its own. GG and Sonar took about 465 MB for the same dial.</span></div>
         <div class="tile stat"><strong>1 file</strong><span>A portable .exe that updates itself. No installer and no audio driver.</span></div>
         <div class="tile stat"><strong class="chat">0 ms</strong><span>added to your game sound by default: the balance uses Windows' own app volumes.</span></div>
       </div>
@@ -322,14 +342,16 @@
       <h2>Wired, wireless, Bluetooth or speakers</h2>
       <p class="section-lead">No SteelSeries needed: all of this works with whatever you plug in, and each extra has its own switch.</p>
       <div class="group features">
-        <div class="tile feature"><div class="badge"><span class="icon">balance</span></div><div><h3>Game and chat balance</h3><p>Move the balance from the panel, with hotkeys or with the mouse wheel. A keyboard's volume knob can even work as a ChatMix wheel.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">balance</span></div><div><h3>Game and chat balance</h3><p>Move the balance from the panel or the window, with hotkeys or with the mouse wheel. A keyboard's volume knob can even work as a ChatMix wheel.</p></div></div>
         <div class="tile feature chat"><div class="badge"><span class="icon">category</span></div><div><h3>Game, Chat, Media and Aux groups</h3><p>Discord and the Xbox party chat land in Chat on their own, music and videos can stay untouched in Media with a volume of their own, Aux takes anything else as in Sonar, and any app can be moved or left out of ChatMix.</p></div></div>
-        <div class="tile feature chat"><div class="badge"><span class="icon">mic</span></div><div><h3>A cleaner microphone</h3><p>Noise suppression (RNNoise, DeepFilterNet, or NVIDIA's on RTX cards), a compressor, an EQ and your own VST plugins, into a virtual cable for Discord, OBS or a game.</p></div></div>
-        <div class="tile feature"><div class="badge"><span class="icon">equalizer</span></div><div><h3>Equalizer and plugins, like Sonar</h3><p>Virtual device mode gives Game, Chat, Media and Aux a 10-band parametric EQ with Sonar's presets, Bass Boost and Voice Clarity, plus your own VST plugins.</p></div></div>
-        <div class="tile feature"><div class="badge"><span class="icon">graphic_eq</span></div><div><h3>Ducking and app profiles</h3><p>Lower the game while someone talks in chat, and switch the balance and equalizers on their own when a game starts.</p></div></div>
-        <div class="tile feature chat"><div class="badge"><span class="icon">devices</span></div><div><h3>Output devices in your order</h3><p>The sound moves to the next device when one disconnects and comes back when it returns. Each group can also play on a device of its own.</p></div></div>
-        <div class="tile feature chat"><div class="badge"><span class="icon">keyboard</span></div><div><h3>Hotkeys and popups</h3><p>Mute game, chat or media, switch the output or the microphone from anywhere, with a small popup in the corner you choose.</p></div></div>
-        <div class="tile feature"><div class="badge"><span class="icon">bluetooth</span></div><div><h3>Bluetooth battery</h3><p>Bluetooth headphones show their battery in the tray too, whenever Windows gets the level from them.</p></div></div>
+        <div class="tile feature chat"><div class="badge"><span class="icon">mic</span></div><div><h3>A cleaner microphone</h3><p>Noise suppression (<a href="https://github.com/xiph/rnnoise">RNNoise</a>, <a href="https://github.com/Rikorose/DeepFilterNet">DeepFilterNet</a>, or NVIDIA's on RTX cards), a compressor, an EQ and your own VST plugins, into a virtual cable for Discord, OBS or a game, at the level you set.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">equalizer</span></div><div><h3>Equalizer and plugins, like Sonar</h3><p>Virtual device mode gives Game, Chat, Media and Aux a 10-band parametric EQ with Sonar's presets, Bass Boost and Voice Clarity, plus your own VST plugins. Each headset and microphone keeps its own.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">graphic_eq</span></div><div><h3>Ducking and app profiles</h3><p>Lower the game while someone talks in chat, and switch the balance and equalizers on their own when a game starts, with presets for each device.</p></div></div>
+        <div class="tile feature chat"><div class="badge"><span class="icon">devices</span></div><div><h3>Devices and microphones in your order</h3><p>The sound and the microphone move to the next device when one disconnects and come back when it returns. Each group can also play on devices of its own.</p></div></div>
+        <div class="tile feature chat"><div class="badge"><span class="icon">keyboard</span></div><div><h3>Hotkeys and popups</h3><p>Mute game, chat or media, change each group's volume, switch the output or the microphone from anywhere, with a small popup in the corner you choose.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">bluetooth</span></div><div><h3>Two pairs of headphones</h3><p>Bluetooth headphones beside the headset show with their battery in the tray card, and ChatMix works on whichever plays.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">dashboard</span></div><div><h3>A panel or a window</h3><p>The panel opens at the tray; the window can be moved, resized and maximized, and lays its pages out in columns, with quick actions beside the groups. The tray icon itself can go, too.</p></div></div>
+        <div class="tile feature chat"><div class="badge"><span class="icon">translate</span></div><div><h3>Four languages, one backup</h3><p>English, Ukrainian, Turkish and German. All settings, presets and plugins go into one ZIP, and a portable mode keeps them next to the app.</p></div></div>
       </div>
     </div>
   </section>
@@ -340,14 +362,16 @@
       <h2>Everything from GG's Engine, with GG closed</h2>
       <p class="section-lead">On a <a href="#headsets">supported Arctis</a> you set it all up in OpenChatMix instead of GG. The settings are stored in the headset itself, so they keep working with no app running at all.</p>
       <div class="group features">
-        <div class="tile feature"><div class="badge"><span class="icon">headphones</span></div><div><h3>The ChatMix dial</h3><p>Turn the dial on the GameDAC, the base station or the headset, and the balance moves between your game and chat apps.</p></div></div>
-        <div class="tile feature chat"><div class="badge"><span class="icon">tune</span></div><div><h3>Engine settings without GG</h3><p>Mic volume, sidetone, mic mute LED, gain, volume limiter, ANC and transparency, auto power-off, 2.4&nbsp;GHz and Bluetooth options.</p></div></div>
-        <div class="tile feature chat"><div class="badge"><span class="icon">equalizer</span></div><div><h3>The headset's own equalizer</h3><p>The hardware Engine EQ with the SteelSeries presets and your own curve. Any game preset, built-in or from Sonar, can go onto the headset too.</p></div></div>
-        <div class="tile feature"><div class="badge"><span class="icon">desktop_windows</span></div><div><h3>The GameDAC screen</h3><p>Brightness and dimming, a screensaver against burn-in, a visualizer and Discord notices from GameSense add-ons.</p></div></div>
-        <div class="tile feature"><div class="badge"><span class="icon">battery_full</span></div><div><h3>Battery everywhere</h3><p>In the tray tooltip and as the tray icon, with a warning before it runs out, and the spare battery of the Nova Elite's base station.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">headphones</span></div><div><h3>The ChatMix dial</h3><p>Turn the dial on the GameDAC, the base station or the headset, and the balance moves between your game and chat apps. Where the dial can't be read, OpenChatMix can balance instead.</p></div></div>
+        <div class="tile feature chat"><div class="badge"><span class="icon">tune</span></div><div><h3>Engine settings without GG</h3><p>Mic volume, sidetone, mic mute LED, gain, volume limiter, surround, ANC and transparency, auto power-off, lights, 2.4&nbsp;GHz and Bluetooth options.</p></div></div>
+        <div class="tile feature chat"><div class="badge"><span class="icon">equalizer</span></div><div><h3>The headset's own equalizer</h3><p>The hardware Engine EQ with the SteelSeries presets and your own curve, parametric where the headset has it. Any game preset, built-in or from Sonar, can go onto the headset too.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">desktop_windows</span></div><div><h3>The GameDAC screen</h3><p>Brightness and dimming, a screensaver against burn-in that can stay on while sound plays, a visualizer that follows what plays, and Discord notices from GameSense add-ons.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">battery_full</span></div><div><h3>Battery everywhere</h3><p>In the tray card and as the tray icon, in the panel as Android draws it, with a warning before it runs out, and the spare battery or the charging case.</p></div></div>
         <div class="tile feature chat"><div class="badge"><span class="icon">devices</span></div><div><h3>Follows the headset's power</h3><p>Switch the headset off and the sound moves to your speakers; switch it on and it comes back, even though the base station stays plugged in.</p></div></div>
         <div class="tile feature chat"><div class="badge"><span class="icon">volume_up</span></div><div><h3>Knob popups</h3><p>Turn the knob on the GameDAC or base station and a popup shows the volume, or the balance in ChatMix mode.</p></div></div>
         <div class="tile feature"><div class="badge"><span class="icon">speaker</span></div><div><h3>Line out and stream mix</h3><p>Send the GameDAC's line out to speakers, or make a stream mix of the main sound, the aux input and your microphone.</p></div></div>
+        <div class="tile feature chat"><div class="badge"><span class="icon">info</span></div><div><h3>Info Screen add-on</h3><p>An optional download that shows the track, the weather from <a href="https://open-meteo.com/">Open-Meteo</a>, and your CPU, GPU, memory and fans on the GameDAC while the headset is idle.</p></div></div>
+        <div class="tile feature"><div class="badge"><span class="icon">home</span></div><div><h3>Home Assistant</h3><p>The optional MQTT add-on sends the battery, charging, the connection and noise control to <a href="https://www.home-assistant.io/">Home Assistant</a>, which finds them as sensors of one device.</p></div></div>
         <div class="note-tile tile"><span class="icon">tune</span>Only what your model has: the panel shows the settings, the battery and the display options of the connected headset, and nothing it lacks.</div>
       </div>
     </div>
@@ -357,7 +381,12 @@
     <div class="wrap">
       <p class="kicker">A look inside</p>
       <h2>Material 3, in your Windows colors</h2>
-      <p class="section-lead">Light or dark, the Windows accent or a color of your own, over acrylic or mica.</p>
+      <p class="section-lead">Light or dark, the Windows accent or a color of your own, over acrylic or mica. In the tray as a panel, or as a window that uses the room.</p>
+      <figure class="window-shot"><img src="screenshots/window-mixer.png" alt="The Mixer in the window: ChatMix, the groups as cards, and quick actions, the microphone and the devices at the right" width="1440" height="900" loading="lazy"><figcaption>The window: the groups as cards, with quick actions beside them</figcaption></figure>
+      <div class="window-pair">
+        <figure><img src="screenshots/window-equalizer.png" alt="The equalizer in the window: a large graph with the bands, effects and plugins in columns" width="1440" height="900" loading="lazy"><figcaption>The equalizer in the window</figcaption></figure>
+        <figure><img src="screenshots/window-headset.png" alt="The Headset tab in the window, in three columns" width="1440" height="900" loading="lazy"><figcaption>The Headset tab in three columns</figcaption></figure>
+      </div>
       <div class="carousel" data-carousel>
         <button class="slide-button prev" type="button" aria-label="Previous screenshot"><span class="icon">chevron_left</span></button>
         <button class="slide-button next" type="button" aria-label="Next screenshot"><span class="icon">chevron_right</span></button>
@@ -373,6 +402,7 @@
       </div>
       </div>
       <figure class="oled"><img src="screenshots/gamedac-screen.png" alt="Discord notices, the visualizer and screensavers on the GameDAC display" loading="lazy"><figcaption>On the GameDAC: Discord notices, the visualizer and two of the screensavers</figcaption></figure>
+      <figure class="oled"><img src="screenshots/info-screen.png" alt="The Info Screen on the GameDAC: the track, CPU, GPU, memory, fans and the weather" loading="lazy"><figcaption>The Info Screen add-on: the track, the PC's figures and the weather</figcaption></figure>
     </div>
   </section>
 
@@ -387,8 +417,10 @@
         <div class="tile"><span class="name">Arctis Nova Pro Wireless</span><span class="chip works">Works</span></div>
         <div class="tile"><span class="name">Arctis Nova 7 / 7 Gen 2</span><span class="chip works">Works</span></div>
         <div class="tile"><span class="name">Arctis Nova Elite</span><span class="chip works">Works</span><span class="note">Its equalizers work: the main one, the Bluetooth one and the microphone's.</span></div>
-        <div class="tile"><span class="name">Arctis 7 (2017, 2019)</span><span class="chip">Experimental</span><span class="note">Battery, auto power-off and the dial's position; Game and Chat get its two devices.</span></div>
-        <div class="tile"><span class="name">Arctis Nova 7X, Nova 5X</span><span class="chip">Untested</span></div>
+        <div class="tile"><span class="name">Arctis Pro + GameDAC</span><span class="chip works">Works</span><span class="note">Sidetone, gain, DTS surround, the line out, the screen, the equalizer and the lights, both ways.</span></div>
+        <div class="tile"><span class="name">Arctis Nova 3P Wireless</span><span class="chip">Experimental</span><span class="note">Checked over USB on a real headset: both equalizers, Extended Range and the microphone switch.</span></div>
+        <div class="tile"><span class="name">Arctis 7, 9, Pro, Pro Wireless, 1 Wireless and 5; Nova 3, 3X, 4, 7P and Pro Omni; GameBuds</span><span class="chip">Experimental</span><span class="note">The battery and the settings their protocols are known for; the README lists each.</span></div>
+        <div class="tile"><span class="name">Arctis Nova 7X, Nova 5 / 5X</span><span class="chip">Untested</span></div>
         <div class="tile"><span class="name">Any other headset or speakers</span><span class="chip works">Works</span><span class="note">Everything under <a href="#any-headset">Works with any headset</a>.</span></div>
       </div>
     </div>
