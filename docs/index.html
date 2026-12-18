@@ -146,11 +146,16 @@
   .hero .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
   .eyebrow {
     display: inline-flex; align-items: center; gap: 8px;
-    font-size: 13px; font-weight: 600; color: var(--on-surface-variant);
+    font-size: 13px; font-weight: 600; line-height: 20px; color: var(--on-surface-variant);
     border: 1px solid var(--outline-variant); border-radius: 999px; padding: 4px 12px 4px 6px;
     text-decoration: none;
   }
-  .eyebrow b { background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+  /* Whole-pixel heights, and one pixel more above than below: Chrome rounds the baseline up, and this keeps the
+     capitals in the middle of the badge, level with the text beside it. */
+  .eyebrow b {
+    background: var(--primary); color: var(--on-primary); border-radius: 999px;
+    padding: 5px 8px 4px; font-size: 12px; font-weight: 700; line-height: 1;
+  }
   h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 700; margin: 20px 0 18px; }
   h1 .game { color: var(--primary); }
   h1 .chat { color: var(--tertiary); }
