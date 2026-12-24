@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numbers>
 #include <optional>
+#include <string_view>
 
 namespace {
 
@@ -1075,6 +1076,9 @@ const HeadsetFeatures kArctis9{
 
 // Arctis Pro Wireless base station: sidetone 39 AA [0-9], auto-off 3c AA [tens of minutes], 90 AA to keep a setting.
 // 41 AA is answered with 02 while the headset is off and 04 while it is on, 40 AA with the battery in steps of 0-4.
+// Equalizer, from SteelSeries GG's own packets (issue #30): 2e AA [0-5 a preset, 6 the custom curve]; the custom
+// curve is 83 AA 06 [five levels] "PROFILE 1", a level being 6 for 0 dB and 2 dB a step (7: +2 dB, 12: +12 dB). GG
+// sends both on every change, then 09 AA to keep it, about 37 ms apart, and gets no reply.
 constexpr SettingOption kTenMinuteTimeouts[] = {{0, OptNever},     {1, OptNever, 10}, {2, OptNever, 20},
                                                 {3, OptNever, 30}, {6, OptNever, 60}, {9, OptNever, 90}};
 constexpr SettingSpec kProWirelessMicrophone[] = {
@@ -1087,8 +1091,16 @@ constexpr SettingSection kProWirelessSections[] = {
     {Microphone, kProWirelessMicrophone},
     {Power, kProWirelessPower},
 };
-constexpr SaveCommand kProWirelessSave[] = {{{0x90, 0xAA}, 2}};
+constexpr SaveCommand kProWirelessSave[] = {{{0x90, 0xAA}, 2}, {{0x09, 0xAA}, 2}};
 constexpr uint8_t kProWirelessArgument = 0xAA;
+constexpr unsigned kProWirelessGapMs = 40;
+// In the order of their numbers; the curves are described nowhere.
+constexpr EqPreset kProWirelessPresets[] = {
+    {L"Balanced", {}}, {L"Immersion", {}}, {L"Performance", {}}, {L"Entertainment", {}}, {L"Music", {}}, {L"Voice", {}},
+};
+constexpr const wchar_t* kProWirelessBandLabels[] = {L"100", L"300", L"900", L"2.5k", L"8k"};
+// The name GG gives the custom curve.
+constexpr std::string_view kProWirelessCurveName = "PROFILE 1";
 constexpr uint8_t kProWirelessStatus = 0x41;
 constexpr uint8_t kProWirelessBattery = 0x40;
 constexpr uint8_t kProWirelessHeadsetOff = 0x02;
@@ -1096,7 +1108,20 @@ constexpr uint8_t kProWirelessHeadsetOn = 0x04;
 constexpr int kProWirelessBatterySteps = 4;
 const HeadsetFeatures kArctisProWireless{
     .sections = kProWirelessSections,
+    .equalizer = {.bandsCommand = 0x83,
+                  .baseline = 0x06,
+                  .range = 24,
+                  .presetCommand = 0x2E,
+                  .presets = kProWirelessPresets,
+                  .format = EqFormat::NamedLevels,
+                  .experimental = true,
+                  .bandLabels = kProWirelessBandLabels,
+                  .commandArgument = kProWirelessArgument,
+                  .step = 4,
+                  .presetCurvesKnown = false,
+                  .curveGapMs = kProWirelessGapMs},
     .save = kProWirelessSave,
+    .commandGapMs = kProWirelessGapMs,
     .batteryQuery = kProWirelessBattery,
     .linkQuery = kProWirelessStatus,
     .queryArgument = kProWirelessArgument,
@@ -1154,7 +1179,8 @@ const HeadsetFeatures kArctisProGameDac{
                   .range = 20,
                   .presetCommand = 0x2E,
                   .presets = kGameDacPresets,
-                  .format = EqFormat::Q7Bands},
+                  .format = EqFormat::Q7Bands,
+                  .curveGapMs = 20},
     .save = kGameDacSave,
     .commandGapMs = 55,  // GG's gap between GameDAC packets is about 54 ms.
 };
@@ -1542,6 +1568,16 @@ std::vector<std::vector<uint8_t>> EqualizerCommands(const EqualizerSpec& spec, c
         }
         return {command};
     }
+    if (spec.format == EqFormat::NamedLevels) {
+        const int custom = spec.CustomIndex();
+        std::vector<uint8_t> levels{spec.bandsCommand, spec.commandArgument, static_cast<uint8_t>(custom)};
+        for (int band = 0; band < spec.Bands(); ++band) {
+            const int gain = std::clamp<int>(curve[band], -spec.range, spec.range);
+            levels.push_back(static_cast<uint8_t>(spec.baseline + std::lround(static_cast<double>(gain) / spec.step)));
+        }
+        levels.insert(levels.end(), kProWirelessCurveName.begin(), kProWirelessCurveName.end());
+        return {levels, EqualizerPresetCommand(spec, custom)};
+    }
     if (spec.format == EqFormat::Chip) {
         std::vector<std::vector<uint8_t>> commands;
         for (int band = 0; band < spec.Bands(); ++band) {
@@ -1572,6 +1608,15 @@ std::vector<std::vector<uint8_t>> EqualizerCommands(const EqualizerSpec& spec, c
     }
     const bool builtin = preset >= 0 && preset < spec.CustomIndex();
     return EqualizerCommands(spec, builtin ? BuiltinPresetFilters(spec, preset) : CurveFilters(curve, spec.range), preset);
+}
+
+std::vector<uint8_t> EqualizerPresetCommand(const EqualizerSpec& spec, int index) {
+    std::vector<uint8_t> command{spec.presetCommand};
+    if (spec.commandArgument) {
+        command.push_back(spec.commandArgument);
+    }
+    command.push_back(static_cast<uint8_t>(index));
+    return command;
 }
 
 std::vector<uint8_t> Q7BandCommand(const EqualizerSpec& spec, int band, int level) {

@@ -234,6 +234,9 @@ HeadsetState MakeHeadsetState(const HeadsetFeatures& features) {
     if (features.equalizer.bandsCommand) {
         state.eqPreset = features.equalizer.CustomIndex();
         state.eqCurve = {7, 12, 3, 0, 0, 0, 0, 2, 9, 12};
+        for (int8_t& band : state.eqCurve) {
+            band = static_cast<int8_t>(band / features.equalizer.step * features.equalizer.step);
+        }
         state.eqCurveKnown = true;
     }
     return state;

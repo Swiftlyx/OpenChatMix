@@ -19,6 +19,7 @@ namespace {
 constexpr const wchar_t* kBandLabels[kEqBands] = {L"32", L"64", L"125", L"250", L"500",
                                                   L"1k", L"2k", L"4k",  L"8k",  L"16k"};
 constexpr float kEqTrackHeight = 120.0f;
+constexpr int kPresetButtons = 4;  // Up to this many presets, and Custom, fit a button group; more go into a menu.
 constexpr float kSliderRowHeight = design::kChoiceRowHeight;
 constexpr size_t kMaxSegments = 5;  // Longer option lists use a dropdown.
 constexpr float kPresetRowHeight = 40.0f;  // A saved preset in the headset equalizer card.
@@ -362,19 +363,26 @@ float Panel::DrawEqualizer(float y) {
                           : eq.experimental             ? T(Text::EqExperimental)
                                                         : nullptr;
     const float hintHeight = hint ? HintHeight(hint, width_ - 64.0f) + 4.0f : 0.0f;
-    const float bandsHeight = 20.0f + kEqTrackHeight + 30.0f;
+    // A preset whose curve is not known shows no sliders rather than flat ones.
+    const bool showBands = !devicePreset || eq.presetCurvesKnown;
+    const float bandsHeight = showBands ? 20.0f + kEqTrackHeight + 30.0f : 8.0f;
     // Preset files and game presets have the ten octave bands; an equalizer with bands of its own goes without them.
     const bool presetTools = eq.Bands() == kEqBands;
     const D2D1_RECT_F card =
         Card(y, 16.0f + 44.0f + hintHeight + bandsHeight + (presetTools ? HeadsetPresetToolsHeight() : 0.0f));
 
-    std::vector<const wchar_t*> labels;
-    for (const auto& preset : eq.presets) {
-        labels.push_back(preset.name);
+    if (custom <= kPresetButtons) {
+        std::vector<const wchar_t*> labels;
+        for (const auto& preset : eq.presets) {
+            labels.push_back(preset.name);
+        }
+        labels.push_back(T(Text::EqCustom));
+        DrawSegmented({32.0f, y + 16.0f, width_ - 32.0f, y + 48.0f}, kIdEqPreset, labels, headset_.eqPreset,
+                      p.primary, p.onPrimary, [this](int index) { SetHeadsetPreset(index); });
+    } else {
+        DrawPresetMenuButton({24.0f, y + 12.0f, width_ - 24.0f, y + 52.0f}, kIdEqPresetButton, eq, headset_.eqPreset,
+                             [this](int index) { SetHeadsetPreset(index); });
     }
-    labels.push_back(T(Text::EqCustom));
-    DrawSegmented({32.0f, y + 16.0f, width_ - 32.0f, y + 48.0f}, kIdEqPreset, labels, headset_.eqPreset,
-                  p.primary, p.onPrimary, [this](int index) { SetHeadsetPreset(index); });
     float inner = y + 60.0f;
     if (hint) {
         canvas_.Text(hint, {32.0f, inner, width_ - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,
@@ -383,10 +391,12 @@ float Panel::DrawEqualizer(float y) {
     }
 
     // A preset stored on the headset is shown as it plays, but only the custom curve can be edited.
-    const float labelsBottom = DrawBandSliders(inner, curve, eq.range, !devicePreset, 0,
-                                               [this](const EqCurve& next) { SetHeadsetCurve(next); }, eq.bandLabels);
+    if (showBands) {
+        inner = DrawBandSliders(inner, curve, eq.range, !devicePreset, 0,
+                                [this](const EqCurve& next) { SetHeadsetCurve(next); }, eq.bandLabels, eq.step);
+    }
     if (presetTools) {
-        DrawHeadsetPresetTools(labelsBottom + 6.0f);
+        DrawHeadsetPresetTools(inner + 6.0f);
     }
     return card.bottom + design::kSectionGap;
 }
@@ -424,7 +434,8 @@ float Panel::DrawEqualizerTitle(float y, std::function<void()> reset) {
 }
 
 float Panel::DrawBandSliders(float inner, const EqCurve& curve, int8_t range, bool editable, uint32_t idBase,
-                             std::function<void(const EqCurve&)> change, std::span<const wchar_t* const> labels) {
+                             std::function<void(const EqCurve&)> change, std::span<const wchar_t* const> labels,
+                             int step) {
     const Palette& p = P();
     const float valueTop = inner;
     const float trackTop = inner + 20.0f;
@@ -464,8 +475,8 @@ float Panel::DrawBandSliders(float inner, const EqCurve& curve, int8_t range, bo
         Hit hit;
         hit.rect = {cx - column / 2.0f, trackTop - 10.0f, cx + column / 2.0f, trackBottom + 10.0f};
         hit.id = id;
-        hit.drag = [band, zero, half, curve, range, change](float, float pointerY) {
-            const int target = std::clamp(static_cast<int>(std::lround((zero - pointerY) / half * range)),
+        hit.drag = [band, zero, half, curve, range, step, change](float, float pointerY) {
+            const int target = std::clamp(static_cast<int>(std::lround((zero - pointerY) / half * range / step)) * step,
                                           -static_cast<int>(range), static_cast<int>(range));
             if (target != curve[band]) {
                 EqCurve next = curve;
@@ -483,6 +494,31 @@ float Panel::DrawBandSliders(float inner, const EqCurve& curve, int8_t range, bo
     return trackBottom + 24.0f;
 }
 
+void Panel::DrawPresetMenuButton(const D2D1_RECT_F& button, uint32_t id, const EqualizerSpec& spec, int preset,
+                                 std::function<void(int)> select) {
+    const Palette& p = P();
+    const int custom = spec.CustomIndex();
+    const float middle = (button.top + button.bottom) / 2.0f;
+    StateLayer(id, button, design::kRadiusMedium, p.onSurface);
+    canvas_.Glyph(kGlyphEqualizer, {button.left + 20.0f, middle}, 16.0f, p.primary);
+    const std::wstring name = preset >= 0 && preset < custom ? std::wstring(spec.presets[preset].name)
+                              : preset == custom             ? std::wstring(T(Text::EqCustom))
+                                                             : std::wstring(L"—");
+    const float nameWidth = std::min(canvas_.Measure(name, TextStyle::TitleSmall), button.right - button.left - 72.0f);
+    canvas_.Text(name, {button.left + 40.0f, button.top, button.left + 41.0f + nameWidth, button.bottom},
+                 TextStyle::TitleSmall, p.onSurface);
+    canvas_.Glyph(kGlyphChevronDown, {button.left + 52.0f + nameWidth, middle}, 10.0f, p.onSurfaceVariant);
+    // The presets are static, so the click may read them later.
+    AddHit({button, id, [this, button, presets = spec.presets, preset, select = std::move(select)] {
+                std::vector<MenuItem> items;
+                for (const auto& entry : presets) {
+                    items.push_back({entry.name});
+                }
+                items.push_back({T(Text::EqCustom)});
+                OpenMenu(button, std::move(items), preset, select);
+            }});
+}
+
 float Panel::DrawExtraEqualizer(float y, ExtraEqualizer which) {
     const Palette& p = P();
     const EqualizerSpec& eq = features_->Extra(which);
@@ -496,7 +532,7 @@ float Panel::DrawExtraEqualizer(float y, ExtraEqualizer which) {
     const float bandsHeight = 20.0f + kEqTrackHeight + 24.0f;
     const D2D1_RECT_F card = Card(y, 16.0f + 44.0f + hintHeight + bandsHeight + 16.0f);
     const int custom = eq.CustomIndex();
-    if (custom <= 4) {
+    if (custom <= kPresetButtons) {
         // A few short names: all in view as a button group.
         std::vector<const wchar_t*> labels;
         for (const auto& preset : eq.presets) {
@@ -507,28 +543,8 @@ float Panel::DrawExtraEqualizer(float y, ExtraEqualizer which) {
                       p.primary, p.onPrimary, [this, which](int index) { SetExtraPreset(which, index); });
     } else {
         // Longer names (the microphone's): the chosen one as a dropdown.
-        const D2D1_RECT_F button{24.0f, y + 12.0f, width_ - 24.0f, y + 52.0f};
-        const uint32_t buttonId = ids + kIdEqPresetButton;
-        const float middle = (button.top + button.bottom) / 2.0f;
-        StateLayer(buttonId, button, design::kRadiusMedium, p.onSurface);
-        canvas_.Glyph(kGlyphEqualizer, {button.left + 20.0f, middle}, 16.0f, p.primary);
-        const std::wstring name = state.preset >= 0 && state.preset < custom ? std::wstring(eq.presets[state.preset].name)
-                                  : state.preset == custom                     ? std::wstring(T(Text::EqCustom))
-                                                                               : std::wstring(L"—");
-        const float nameWidth = std::min(canvas_.Measure(name, TextStyle::TitleSmall), button.right - button.left - 72.0f);
-        canvas_.Text(name, {button.left + 40.0f, button.top, button.left + 41.0f + nameWidth, button.bottom},
-                     TextStyle::TitleSmall, p.onSurface);
-        canvas_.Glyph(kGlyphChevronDown, {button.left + 52.0f + nameWidth, middle}, 10.0f, p.onSurfaceVariant);
-        AddHit({button, buttonId, [this, which, button] {
-                    const EqualizerSpec& spec = features_->Extra(which);
-                    std::vector<MenuItem> items;
-                    for (const auto& preset : spec.presets) {
-                        items.push_back({preset.name});
-                    }
-                    items.push_back({T(Text::EqCustom)});
-                    OpenMenu(button, std::move(items), headset_.extraEq[static_cast<int>(which)].preset,
+        DrawPresetMenuButton({24.0f, y + 12.0f, width_ - 24.0f, y + 52.0f}, ids + kIdEqPresetButton, eq, state.preset,
                              [this, which](int index) { SetExtraPreset(which, index); });
-                }});
     }
     const float inner = y + 60.0f;
     canvas_.Text(hint, {32.0f, inner, width_ - 32.0f, inner + hintHeight}, TextStyle::BodySmall, p.onSurfaceVariant,

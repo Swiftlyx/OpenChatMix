@@ -368,7 +368,7 @@ struct App {
     ULONGLONG equalizerSentTick = 0;
     std::optional<EqFilters> equalizerPending;  // Filters held back by kEqualizerSendGapMs.
     std::optional<EqCurve> chipPending;         // A sound chip's curve held back by kEqualizerSendGapMs.
-    std::vector<std::vector<uint8_t>> pacedEqCommands;  // Q7Bands 0x31 commands paced 20 ms apart.
+    std::vector<std::vector<uint8_t>> pacedEqCommands;  // Of a curve, EqualizerSpec::curveGapMs apart.
     struct QueuedHeadsetCommand {
         std::vector<uint8_t> bytes;
         bool feature = false;
@@ -1042,13 +1042,13 @@ void SendEqualizerCurve(const EqCurve& curve) {
         SendChipEqualizer(curve);
         return;
     }
-    if (eq.format == EqFormat::Q7Bands) {
+    if (eq.curveGapMs) {
         g_app.pacedEqCommands = EqualizerCommands(eq, curve);
         if (!g_app.pacedEqCommands.empty()) {
             SendHeadsetCommand(g_app.pacedEqCommands.front(), eq.SentAsFeature());
             g_app.pacedEqCommands.erase(g_app.pacedEqCommands.begin());
             if (!g_app.pacedEqCommands.empty()) {
-                SetTimer(g_app.window, kTimerSendEqualizer, 20, nullptr);
+                SetTimer(g_app.window, kTimerSendEqualizer, eq.curveGapMs, nullptr);
             }
         }
         return;
@@ -3853,9 +3853,16 @@ void Host::OnEqualizerPreset(int index) {
     if (index < 0 || index > custom) {
         return;
     }
-    if (eq.presetCommand) {
-        const uint8_t payload[] = {eq.presetCommand, static_cast<uint8_t>(index)};
-        SendHeadsetCommand(payload);
+    if (eq.format == EqFormat::NamedLevels && index == custom && g_app.headset.eqCurveKnown) {
+        // The curve selects the custom setting itself.
+        SendEqualizerCurve(g_app.headset.eqCurve);
+    } else if (eq.presetCommand) {
+        if (eq.format == EqFormat::NamedLevels) {
+            // A curve still on its way ends with selecting the custom setting, which would undo this choice.
+            g_app.pacedEqCommands.clear();
+            KillTimer(g_app.window, kTimerSendEqualizer);
+        }
+        SendHeadsetCommand(EqualizerPresetCommand(eq, index));
         if (eq.format == EqFormat::Q7Bands && index == custom && g_app.headset.eqCurveKnown) {
             SendEqualizerCurve(g_app.headset.eqCurve);
         }
@@ -3887,9 +3894,8 @@ void Host::OnEqualizerCurve(const EqCurve& curve) {
         return;
     }
     const int custom = eq.CustomIndex();
-    if (eq.presetCommand && g_app.headset.eqPreset != custom) {
-        const uint8_t payload[] = {eq.presetCommand, static_cast<uint8_t>(custom)};
-        SendHeadsetCommand(payload);
+    if (eq.presetCommand && eq.format != EqFormat::NamedLevels && g_app.headset.eqPreset != custom) {
+        SendHeadsetCommand(EqualizerPresetCommand(eq, custom));
     }
     if (eq.format == EqFormat::Q7Bands && g_app.headset.eqCurveKnown) {
         int changedBand = -1;
@@ -5512,7 +5518,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 if (g_app.pacedEqCommands.empty()) {
                     KillTimer(window, kTimerSendEqualizer);
                 } else {
-                    SetTimer(window, kTimerSendEqualizer, 20, nullptr);
+                    SetTimer(window, kTimerSendEqualizer, g_app.features->equalizer.curveGapMs, nullptr);
                 }
             } else {
                 KillTimer(window, kTimerSendEqualizer);

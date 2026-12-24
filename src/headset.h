@@ -102,6 +102,9 @@ enum class EqFormat : uint8_t {
     // Arctis 7, Arctis 1 Wireless and Arctis 5: the computer works out the filter of each fixed band and writes it
     // into the sound chip, which keeps nothing over a reconnect (see ChipBandCommands).
     Chip,
+    // Arctis Pro Wireless: [bandsCommand] [commandArgument] [custom index] [levels] [slot name], then the preset
+    // command that selects the custom index.
+    NamedLevels,
 };
 
 // The sound chips of EqFormat::Chip.
@@ -134,6 +137,12 @@ struct EqualizerSpec {
     bool linkByte = false;
     FilterGain filterGain = FilterGain::Tenths;
     SoundChip chip = SoundChip::Av6x02;  // Chip.
+    uint8_t commandArgument = 0;  // Sent after the bands and preset commands (AA on the Arctis Pro Wireless); 0 for none.
+    uint8_t step = 1;             // NamedLevels: the half-decibel steps one level stands for; sliders move by it.
+    // False: what the presets on the headset sound like is not known, so no curve is shown for them.
+    bool presetCurvesKnown = true;
+    // Non-zero: the commands of a curve go out one at a time this far apart.
+    unsigned curveGapMs = 0;
     // The custom curve is preset index presets.size().
     int CustomIndex() const { return static_cast<int>(presets.size()); }
     int Bands() const { return bandLabels.empty() ? kEqBands : static_cast<int>(bandLabels.size()); }
@@ -276,6 +285,8 @@ inline constexpr uint8_t kNoiseCancellingLevel = 0xB8;
 // report (without its report ID) for the Nova Elite, those of every band for a sound chip. preset: the index of the
 // built-in preset the curve is, which the Nova Elite takes along by name; -1 for the custom curve.
 std::vector<std::vector<uint8_t>> EqualizerCommands(const EqualizerSpec& spec, const EqCurve& curve, int preset = -1);
+// Selects a preset stored on the headset, or its custom setting, on a model with a preset command.
+std::vector<uint8_t> EqualizerPresetCommand(const EqualizerSpec& spec, int index);
 // The command that sets one band of an EqFormat::Q7Bands equalizer to a level in half-decibel steps.
 std::vector<uint8_t> Q7BandCommand(const EqualizerSpec& spec, int band, int level);
 // The commands that set one band of a sound chip (EqFormat::Chip) to a gain in dB.

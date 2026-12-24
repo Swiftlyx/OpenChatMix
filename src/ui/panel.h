@@ -642,7 +642,11 @@ private:
     // Band sliders from top, one per label (the ten octave bands without labels); change gets the edited curve.
     // Returns the bottom of the band labels.
     float DrawBandSliders(float top, const EqCurve& curve, int8_t range, bool editable, uint32_t idBase,
-                          std::function<void(const EqCurve&)> change, std::span<const wchar_t* const> labels = {});
+                          std::function<void(const EqCurve&)> change, std::span<const wchar_t* const> labels = {},
+                          int step = 1);
+    // The preset in use as a button that opens a menu of them, for more or longer names than a button group holds.
+    void DrawPresetMenuButton(const D2D1_RECT_F& button, uint32_t id, const EqualizerSpec& spec, int preset,
+                              std::function<void(int)> select);
     // The graph and band editor of a parametric headset equalizer, in place of the ten band sliders.
     float DrawHeadsetFilters(float top);
     // An extra equalizer of the Nova Elite (Bluetooth, microphone): presets and ten band sliders.
