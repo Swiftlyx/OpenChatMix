@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.1.0 — 2026-12-24
+
+- **Arctis Pro Wireless: the headset's own equalizer** (experimental). The *Headset* tab has the base station's six
+  presets (Balanced, Immersion, Performance, Entertainment, Music and Voice) and a custom curve of its five bands, 100,
+  300, 900, 2500 and 8000 Hz, ±12 dB in steps of 2 dB, as in SteelSeries GG. App profiles can switch it too. The
+  commands are the ones GG sends, from [@Lasfecas](https://github.com/Lasfecas)'s USB captures in
+  [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30). What the presets sound like is not known, so they show no
+  curve.
+
 ## 4.0.0 — 2026-12-18
 
 - **Window mode.** Besides the tray panel, OpenChatMix opens as a regular window that can be moved, resized,
