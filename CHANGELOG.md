@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.1.1 — 2026-12-25
+
+- **Arctis Pro Wireless: the rest of its settings** (experimental). The *Headset* tab has the mute LED brightness, the
+  volume limiter, the base station's screen (brightness, timeout and what follows it: dim, off or its screensaver),
+  auto power-off up to 120 minutes, and Bluetooth (on with the headset, −12 dB or mute for the game during a call). The
+  battery charging in the base station shows beside the headset's.
+- Arctis Pro Wireless: the settings are read from the base station when it connects, after a change and every 30
+  seconds, so changes made in its own menu show too: the equalizer, sidetone, the mute LED and the screen. *Balanced*,
+  *Immersion*, *Performance* and *Voice* show their curves.
+- All of this follows SteelSeries GG's own packets, from [@Lasfecas](https://github.com/Lasfecas)'s 56 USB captures in
+  [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30).
+- Arctis Pro Wireless: a surround sound switch, to find out what DTS Headphone:X does without GG. GG sends the base
+  station only whether it is on; its profiles and enhancements never leave the computer, and the base station takes
+  stereo at most, so most of it, or all, is likely GG's own processing.
+
 ## 4.1.0 — 2026-12-24
 
 - **Arctis Pro Wireless: the headset's own equalizer** (experimental). The *Headset* tab has the base station's six
