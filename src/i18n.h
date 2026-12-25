@@ -662,6 +662,9 @@ enum class Text {
     OptOn,
     MixerColumn,
     MixerColumnHint,
+    ScreenTimeout,
+    ScreenTimeoutMode,
+    OptDim,
     Count,
 };
 

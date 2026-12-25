@@ -95,6 +95,10 @@ private:
     bool SendQuery(uint8_t query, bool quiet = false);
     // The battery, and whether the headset is on where the model tells that apart; quiet when repeated.
     void QueryBattery(bool quiet = false);
+    // HeadsetFeatures::queryChain, on the reader thread: starts it, or again after the one still running, and sends
+    // the next query once a reply came.
+    void StartQueryChain();
+    void ContinueQueryChain(bool headsetOff);
     void QueueHeadsetUpdates(std::vector<HeadsetUpdate> updates);
     static DWORD WINAPI ReaderProc(void* self);
     void ReadLoop();
@@ -111,7 +115,12 @@ private:
     uint8_t reportId_ = 0;
     std::vector<Channel> channels_;
     HANDLE stopEvent_ = nullptr;
+    HANDLE chainEvent_ = nullptr;  // Auto-reset: the reader thread starts the query chain.
     HANDLE reader_ = nullptr;
+    // Reader thread only.
+    std::optional<size_t> chainStep_;  // The query that waits for its reply.
+    ULONGLONG chainTick_ = 0;
+    bool chainAgain_ = false;
 
     static constexpr uint32_t kNoLevels = 0xFFFFFFFF;
     std::atomic<uint32_t> lastDeviceLevels_{kNoLevels};  // (game << 8) | chat as last seen from the device

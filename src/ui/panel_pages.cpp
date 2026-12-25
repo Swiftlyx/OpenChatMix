@@ -29,6 +29,9 @@ std::wstring OptionLabel(const SettingOption& option) {
     if (option.literal) {
         return option.literal;
     }
+    if (option.seconds > 0) {
+        return std::to_wstring(option.seconds) + L" " + T(Text::SecondsShort);
+    }
     if (option.minutes > 0) {
         return std::to_wstring(option.minutes) + L" " + T(Text::MinutesShort);
     }
@@ -157,7 +160,8 @@ void Panel::DrawHeadset() {
     }
 
     float y = BeginScroll(Page::Headset, kHeaderHeight);
-    if (headset_.battery >= 0) {
+    // The battery in the base station is known before the headset was ever on.
+    if (headset_.battery >= 0 || (headset_.headsetOff && headset_.spareBattery >= 0)) {
         const std::wstring text = std::wstring(T(Text::Battery)) + L"  " + BatteryLine();
         const wchar_t glyph = static_cast<wchar_t>((headset_.charging ? kGlyphBatteryCharging0 : kGlyphBattery0) +
                                                    std::clamp(headset_.battery / 10, 0, 10));
@@ -364,7 +368,7 @@ float Panel::DrawEqualizer(float y) {
                                                         : nullptr;
     const float hintHeight = hint ? HintHeight(hint, width_ - 64.0f) + 4.0f : 0.0f;
     // A preset whose curve is not known shows no sliders rather than flat ones.
-    const bool showBands = !devicePreset || eq.presetCurvesKnown;
+    const bool showBands = !devicePreset || eq.presets[headset_.eqPreset].curveKnown;
     const float bandsHeight = showBands ? 20.0f + kEqTrackHeight + 30.0f : 8.0f;
     // Preset files and game presets have the ten octave bands; an equalizer with bands of its own goes without them.
     const bool presetTools = eq.Bands() == kEqBands;

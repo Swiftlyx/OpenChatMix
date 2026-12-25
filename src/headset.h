@@ -32,6 +32,7 @@ struct SettingOption {
     Text text = Text::OptOff;
     int minutes = 0;                   // Non-zero: labelled "<minutes> min" instead of text.
     const wchar_t* literal = nullptr;  // Overrides text, e.g. "−12 dB".
+    int seconds = 0;                   // Non-zero: labelled "<seconds> s" instead of text.
 };
 
 // How a setting's value goes on the wire after its command byte.
@@ -80,6 +81,7 @@ struct EqPreset {
     EqCurve curve;
     const char* alias = nullptr;  // GG's short name for the preset, which the Nova Elite takes along with it.
     int8_t slot = -1;             // The Nova Elite's onboard slot GG writes the preset to; -1: its index.
+    bool curveKnown = true;       // False: only the headset knows what it sounds like, so no curve is shown for it.
 };
 
 // The Nova Elite's equalizers besides the main one, each with ten fixed bands.
@@ -139,8 +141,6 @@ struct EqualizerSpec {
     SoundChip chip = SoundChip::Av6x02;  // Chip.
     uint8_t commandArgument = 0;  // Sent after the bands and preset commands (AA on the Arctis Pro Wireless); 0 for none.
     uint8_t step = 1;             // NamedLevels: the half-decibel steps one level stands for; sliders move by it.
-    // False: what the presets on the headset sound like is not known, so no curve is shown for them.
-    bool presetCurvesKnown = true;
     // Non-zero: the commands of a curve go out one at a time this far apart.
     unsigned curveGapMs = 0;
     // The custom curve is preset index presets.size().
@@ -183,13 +183,14 @@ struct HeadsetFeatures {
     // Non-zero: the save and light commands go out one at a time this far apart, as GG paces them (GameDAC);
     // 0 sends the save commands at once.
     unsigned commandGapMs = 0;
-    uint8_t stateQuery = 0;              // Answered with the current settings (Nova Pro Wired).
+    uint8_t stateQuery = 0;              // Answered with the current settings (Nova Pro Wired, Arctis Pro Wireless).
     uint8_t batteryQuery = 0;            // Answered with the battery status (Nova Pro Wireless, dongles' b0).
     uint8_t linkQuery = 0;               // Answered with whether the headset is on, asked with the battery (Arctis 7).
     uint8_t queryArgument = 0;          // Sent after each query byte (AA on the Arctis Pro Wireless); 0 for none.
-    // The battery is asked for once the link reply says the headset is on, as neither reply names its query
-    // (Arctis Pro Wireless); otherwise both are asked for together.
-    bool batteryAfterLink = false;
+    uint8_t spareQuery = 0;             // Answered with the battery in the base station, apart from the headset's.
+    // All queries in order, for a headset whose replies do not name theirs: each goes out once the one before it was
+    // answered (Arctis Pro Wireless). Empty: they are sent on their own.
+    std::span<const uint8_t> queryChain = {};
     // The dongle answers 0% while the headset is off (original Arctis 7): until a link reply tells it, 0% that
     // repeats counts as switched off, and any other battery as on.
     bool offAtZeroBattery = false;
@@ -254,8 +255,20 @@ struct HeadsetUpdate {
     // ChatMix: the balance the device applied, game in value and chat in chat.
     // Bluetooth: the status reply's Bluetooth mode in value and its link in chat.
     // Link: whether the headset is on, in headsetOff, from a reply that tells nothing about the battery.
-    enum class Kind { Setting, EqPreset, EqCurve, EqBand, Battery, ChatMix, Bluetooth, Link, Source, MicMute } kind =
-        Kind::Setting;
+    // Spare: the percent of the battery in the base station in value, -1 for none, from a reply of its own.
+    enum class Kind {
+        Setting,
+        EqPreset,
+        EqCurve,
+        EqBand,
+        Battery,
+        ChatMix,
+        Bluetooth,
+        Link,
+        Source,
+        MicMute,
+        Spare,
+    } kind = Kind::Setting;
     uint8_t command = 0;
     int value = 0;
     uint32_t color = 0;

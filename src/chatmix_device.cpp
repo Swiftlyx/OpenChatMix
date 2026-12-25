@@ -34,6 +34,7 @@ constexpr DWORD kStatusPollMs = 100;
 constexpr DWORD kLegacyPollMs = 250;  // Arctis 7 and 9: the dial only shows in the panel, so a slower poll will do.
 constexpr ULONGLONG kBatteryPollMs = 30000;
 constexpr DWORD kReaderStopTimeoutMs = 2000;
+constexpr ULONGLONG kChainReplyTimeoutMs = 500;  // Replies come within a few milliseconds; later ones are given up.
 
 struct ProtocolLayout {
     int commandInterface;
@@ -230,6 +231,9 @@ bool ChatMixDevice::Open(HWND notifyWindow, bool chargingCase) {
     dialMode_ = DialMode::Unknown;
     lastEventTick_ = 0;
     stopEvent_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    chainStep_.reset();
+    chainAgain_ = false;
+    chainEvent_ = FeaturesFor(model->family).queryChain.empty() ? nullptr : CreateEventW(nullptr, FALSE, FALSE, nullptr);
     reader_ = stopEvent_ ? CreateThread(nullptr, 0, ReaderProc, this, 0, nullptr) : nullptr;
     if (!reader_) {
         Log("%ls: reader start failed, error %lu", model->name, GetLastError());
@@ -249,6 +253,10 @@ void ChatMixDevice::Close() {
     if (stopEvent_) {
         CloseHandle(stopEvent_);
         stopEvent_ = nullptr;
+    }
+    if (chainEvent_) {
+        CloseHandle(chainEvent_);
+        chainEvent_ = nullptr;
     }
     for (auto& channel : channels_) {
         if (channel.handle != INVALID_HANDLE_VALUE) {
@@ -289,6 +297,10 @@ void ChatMixDevice::Start(Levels levels) {
     }
     // Read-only queries; their answers arrive as headset updates.
     const HeadsetFeatures& features = FeaturesFor(model_->family);
+    if (chainEvent_) {
+        SetEvent(chainEvent_);
+        return;
+    }
     if (features.stateQuery) {
         Sleep(kCommandGapMs);
         SendQuery(features.stateQuery);
@@ -326,13 +338,48 @@ void ChatMixDevice::QueryBattery(bool quiet) {
     const HeadsetFeatures& features = FeaturesFor(model_->family);
     if (features.linkQuery) {
         SendQuery(features.linkQuery, quiet);
-        if (features.batteryAfterLink || !features.batteryQuery) {
+        if (!features.batteryQuery) {
             return;
         }
         Sleep(kCommandGapMs);
     }
     if (features.batteryQuery) {
         SendQuery(features.batteryQuery, quiet);
+    }
+}
+
+void ChatMixDevice::StartQueryChain() {
+    const ULONGLONG now = GetTickCount64();
+    if (chainStep_ && now - chainTick_ < kChainReplyTimeoutMs) {
+        chainAgain_ = true;
+        return;
+    }
+    chainAgain_ = false;
+    chainStep_ = 0;
+    chainTick_ = now;
+    SendQuery(FeaturesFor(model_->family).queryChain.front(), true);
+}
+
+void ChatMixDevice::ContinueQueryChain(bool headsetOff) {
+    if (!chainStep_) {
+        return;
+    }
+    const HeadsetFeatures& features = FeaturesFor(model_->family);
+    size_t next = *chainStep_ + 1;
+    // A headset that is off has no battery to tell.
+    if (headsetOff && next < features.queryChain.size() && features.queryChain[next] == features.batteryQuery) {
+        ++next;
+    }
+    if (next < features.queryChain.size()) {
+        chainStep_ = next;
+        chainTick_ = GetTickCount64();
+        Sleep(kCommandGapMs);
+        SendQuery(features.queryChain[next], true);
+        return;
+    }
+    chainStep_.reset();
+    if (chainAgain_) {
+        StartQueryChain();
     }
 }
 
@@ -357,7 +404,9 @@ bool ChatMixDevice::SendFeature(std::span<const uint8_t> payload) {
 }
 
 void ChatMixDevice::QueryState() {
-    if (model_) {
+    if (chainEvent_) {
+        SetEvent(chainEvent_);
+    } else if (model_) {
         if (const uint8_t query = FeaturesFor(model_->family).stateQuery) {
             SendQuery(query);
         }
@@ -477,8 +526,11 @@ void ChatMixDevice::HandleReport(Channel& channel, DWORD size) {
     const bool state = model_->protocol == DeviceProtocol::NovaPro && size >= 2 && data[1] == 0x20;
     const bool full = state || unknownEvent || LogsInFull(*model_);
     const std::vector<uint8_t> current(data, data + std::min<DWORD>(size, full ? 32 : 8));
-    // Arctis 7 replies name their query, so polls of the dial and the battery that take turns do not log each other.
-    const uint8_t kind = model_->protocol == DeviceProtocol::ArctisLegacy && size >= 2 ? data[1] : 0;
+    // Polls that take turns do not log each other: Arctis 7 replies name their query, those of a query chain answer the
+    // one sent last.
+    const uint8_t kind = model_->protocol == DeviceProtocol::ArctisLegacy && size >= 2 ? data[1]
+                         : chainEvent_                                                ? lastQuery_.load()
+                                                                                      : 0;
     if (std::vector<uint8_t>& last = channel.last[kind]; current != last || unknownEvent) {
         Log("rx %s", HexBytes(current.data(), current.size()).c_str());
         last = current;
@@ -501,13 +553,12 @@ void ChatMixDevice::HandleReport(Channel& channel, DWORD size) {
         }
     }
 
-    // A headset found on is asked for its battery next where the two replies cannot be told apart.
-    const bool headsetOn = std::any_of(updates.begin(), updates.end(), [](const HeadsetUpdate& update) {
-        return update.kind == HeadsetUpdate::Kind::Link && !update.headsetOff;
+    const bool headsetOff = std::any_of(updates.begin(), updates.end(), [](const HeadsetUpdate& update) {
+        return update.kind == HeadsetUpdate::Kind::Link && update.headsetOff;
     });
     QueueHeadsetUpdates(std::move(updates));
-    if (headsetOn && features.batteryAfterLink) {
-        SendQuery(features.batteryQuery);
+    if (chainEvent_) {
+        ContinueQueryChain(headsetOff);
     }
 
     // The headset was switched on or off: its status is asked for at once instead of at the next battery poll,
@@ -554,6 +605,9 @@ void ChatMixDevice::ReadLoop() {
     for (auto& channel : channels_) {
         waits.push_back(channel.overlapped.hEvent);
     }
+    if (chainEvent_) {
+        waits.push_back(chainEvent_);
+    }
 
     auto startRead = [&](Channel& channel) {
         ResetEvent(channel.overlapped.hEvent);
@@ -589,7 +643,11 @@ void ChatMixDevice::ReadLoop() {
         const DWORD wait = WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(), FALSE, timeout);
         if (wait == WAIT_TIMEOUT) {
             if (batteryQuery && GetTickCount64() >= nextBatteryPoll) {
-                QueryBattery(true);
+                if (chainEvent_) {
+                    StartQueryChain();
+                } else {
+                    QueryBattery(true);
+                }
                 nextBatteryPoll = GetTickCount64() + batteryPollMs;
             }
             if (polled && !pushEventsSeen_) {
@@ -599,6 +657,10 @@ void ChatMixDevice::ReadLoop() {
         }
         if (wait == WAIT_OBJECT_0 || wait >= WAIT_OBJECT_0 + waits.size()) {
             break;
+        }
+        if (wait - WAIT_OBJECT_0 > channels_.size()) {
+            StartQueryChain();
+            continue;
         }
         Channel& channel = channels_[wait - WAIT_OBJECT_0 - 1];
         DWORD received = 0;

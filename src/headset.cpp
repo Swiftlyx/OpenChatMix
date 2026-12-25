@@ -6,6 +6,7 @@
 #include <numbers>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -1074,38 +1075,94 @@ const HeadsetFeatures kArctis9{
     .experimental = true,
 };
 
-// Arctis Pro Wireless base station: sidetone 39 AA [0-9], auto-off 3c AA [tens of minutes], 90 AA to keep a setting.
-// 41 AA is answered with 02 while the headset is off and 04 while it is on, 40 AA with the battery in steps of 0-4.
-// Equalizer, from SteelSeries GG's own packets (issue #30): 2e AA [0-5 a preset, 6 the custom curve]; the custom
-// curve is 83 AA 06 [five levels] "PROFILE 1", a level being 6 for 0 dB and 2 dB a step (7: +2 dB, 12: +12 dB). GG
-// sends both on every change, then 09 AA to keep it, about 37 ms apart, and gets no reply.
-constexpr SettingOption kTenMinuteTimeouts[] = {{0, OptNever},     {1, OptNever, 10}, {2, OptNever, 20},
-                                                {3, OptNever, 30}, {6, OptNever, 60}, {9, OptNever, 90}};
+// Arctis Pro Wireless base station, as SteelSeries GG talks to it in the captures of issue #30: [command] AA [value]
+// for every setting, then 09 AA to keep it, about 37 ms apart; none of them is answered.
+// - Settings: sidetone 39 [0-9], mute light 3e [0-10], volume limiter 27, screen brightness 85 [0-10], screen timeout
+//   60 [tens of seconds] and what follows it 89 [0 dim, 1 off, 2 screensaver], auto-off 3c [tens of minutes],
+//   Bluetooth with the headset 62, a call lowers the game by 12 dB or mutes it 63 [0-1].
+// - Equalizer: 2e [0-5 a preset, 6 the custom curve]; the custom curve is 83 AA 06 [five levels] "PROFILE 1", a level
+//   being 6 for 0 dB and 2 dB a step (0: -12 dB, 12: +12 dB).
+// - DTS Headphone:X: only 55 [0-1] goes out. Its profiles and enhancements send nothing but the save, and the base
+//   station takes stereo at most, so GG mixes 7.1 down on the computer; what the switch does alone is not known.
+// - Queries, whose replies hold only the values: 41 AA the link (02 off, 04 on), 40 AA the headset's battery and 42 AA
+//   the one in the base station, both 0-4, 12 AA the settings (see kProWirelessState*).
+constexpr uint8_t kProWirelessArgument = 0xAA;
+constexpr uint8_t kProWirelessSidetone = 0x39;
+constexpr uint8_t kProWirelessMuteLight = 0x3E;
+constexpr uint8_t kProWirelessBrightness = 0x85;
+constexpr uint8_t kProWirelessScreenTimeout = 0x60;
+constexpr uint8_t kProWirelessScreenMode = 0x89;
+constexpr SettingOption kProWirelessAutoOff[] = {
+    {0, OptNever},      {1, OptNever, 10},  {2, OptNever, 20},   {3, OptNever, 30},   {4, OptNever, 40},
+    {5, OptNever, 50},  {6, OptNever, 60},  {7, OptNever, 70},   {8, OptNever, 80},   {9, OptNever, 90},
+    {10, OptNever, 100}, {11, OptNever, 110}, {12, OptNever, 120},
+};
+constexpr SettingOption kProWirelessTimeouts[] = {
+    {3, OptNever, 0, nullptr, 30}, {6, OptNever, 1},  {12, OptNever, 2},
+    {18, OptNever, 3},             {24, OptNever, 4}, {30, OptNever, 5},
+};
+constexpr SettingOption kProWirelessScreenModes[] = {{0, OptDim}, {1, OptOff}, {2, IdleScreen}};
+constexpr SettingOption kProWirelessCallMute[] = {{0, OptOff, 0, L"−12 dB"}, {1, OptMute}};
 constexpr SettingSpec kProWirelessMicrophone[] = {
-    {0x39, Sidetone, SettingKind::Slider, 0, 9, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+    {kProWirelessSidetone, Sidetone, SettingKind::Slider, 0, 9, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+    {kProWirelessMuteLight, MicLed, SettingKind::Slider, 0, 10, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+};
+constexpr SettingSpec kProWirelessSound[] = {
+    {0x55, SurroundSound, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+    {0x27, VolumeLimiter, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+};
+constexpr SettingSpec kProWirelessDisplay[] = {
+    {kProWirelessBrightness, Brightness, SettingKind::Slider, 0, 10, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+    {kProWirelessScreenTimeout, ScreenTimeout, SettingKind::Choice, 3, 30, kProWirelessTimeouts, 0, 0,
+     SettingWire::Prefixed, 0xAA},
+    {kProWirelessScreenMode, ScreenTimeoutMode, SettingKind::Choice, 0, 2, kProWirelessScreenModes, 0, 0,
+     SettingWire::Prefixed, 0xAA},
 };
 constexpr SettingSpec kProWirelessPower[] = {
-    {0x3C, AutoOff, SettingKind::Choice, 0, 9, kTenMinuteTimeouts, 0, 0, SettingWire::Prefixed, 0xAA},
+    {0x3C, AutoOff, SettingKind::Choice, 0, 12, kProWirelessAutoOff, 0, 0, SettingWire::Prefixed, 0xAA},
+};
+constexpr SettingSpec kProWirelessBluetooth[] = {
+    {0x62, BluetoothPowerOn, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+    {0x63, BluetoothAutoMute, SettingKind::Choice, 0, 1, kProWirelessCallMute, 0, 0, SettingWire::Prefixed, 0xAA},
 };
 constexpr SettingSection kProWirelessSections[] = {
     {Microphone, kProWirelessMicrophone},
+    {Sound, kProWirelessSound},
+    {Display, kProWirelessDisplay},
     {Power, kProWirelessPower},
+    {Bluetooth, kProWirelessBluetooth},
 };
-constexpr SaveCommand kProWirelessSave[] = {{{0x90, 0xAA}, 2}, {{0x09, 0xAA}, 2}};
-constexpr uint8_t kProWirelessArgument = 0xAA;
+constexpr SaveCommand kProWirelessSave[] = {{{0x09, 0xAA}, 2}};
 constexpr unsigned kProWirelessGapMs = 40;
-// In the order of their numbers; the curves are described nowhere.
+// In the order of their numbers, with the curves GG shows; Entertainment and Music are not known yet.
 constexpr EqPreset kProWirelessPresets[] = {
-    {L"Balanced", {}}, {L"Immersion", {}}, {L"Performance", {}}, {L"Entertainment", {}}, {L"Music", {}}, {L"Voice", {}},
+    {L"Balanced", {}},
+    {L"Immersion", {8, 4, 0, 4, 0}},
+    {L"Performance", {-4, 0, 4, 8, 12}},
+    {L"Entertainment", {}, nullptr, -1, false},
+    {L"Music", {}, nullptr, -1, false},
+    {L"Voice", {-12, -24, 16, 12, 12}},
 };
 constexpr const wchar_t* kProWirelessBandLabels[] = {L"100", L"300", L"900", L"2.5k", L"8k"};
 // The name GG gives the custom curve.
 constexpr std::string_view kProWirelessCurveName = "PROFILE 1";
-constexpr uint8_t kProWirelessStatus = 0x41;
+constexpr uint8_t kProWirelessLink = 0x41;
 constexpr uint8_t kProWirelessBattery = 0x40;
+constexpr uint8_t kProWirelessSpare = 0x42;
+constexpr uint8_t kProWirelessState = 0x12;
+constexpr uint8_t kProWirelessQueries[] = {kProWirelessLink, kProWirelessBattery, kProWirelessSpare, kProWirelessState};
 constexpr uint8_t kProWirelessHeadsetOff = 0x02;
 constexpr uint8_t kProWirelessHeadsetOn = 0x04;
 constexpr int kProWirelessBatterySteps = 4;
+// Where the reply to 12 AA holds a setting: each was the only byte of its value in a reply that GG followed with the
+// same settings one by one. The limiter, auto-off, Bluetooth and DTS were all 0 there, so their places are not known.
+constexpr size_t kProWirelessStateSize = 20;
+constexpr size_t kProWirelessStatePreset = 3;
+constexpr size_t kProWirelessStateBands = 15;
+constexpr std::pair<size_t, uint8_t> kProWirelessStateSettings[] = {
+    {0, kProWirelessSidetone},   {4, kProWirelessMuteLight},   {6, kProWirelessBrightness},
+    {11, kProWirelessScreenTimeout}, {12, kProWirelessScreenMode},
+};
 const HeadsetFeatures kArctisProWireless{
     .sections = kProWirelessSections,
     .equalizer = {.bandsCommand = 0x83,
@@ -1118,14 +1175,15 @@ const HeadsetFeatures kArctisProWireless{
                   .bandLabels = kProWirelessBandLabels,
                   .commandArgument = kProWirelessArgument,
                   .step = 4,
-                  .presetCurvesKnown = false,
                   .curveGapMs = kProWirelessGapMs},
     .save = kProWirelessSave,
     .commandGapMs = kProWirelessGapMs,
+    .stateQuery = kProWirelessState,
     .batteryQuery = kProWirelessBattery,
-    .linkQuery = kProWirelessStatus,
+    .linkQuery = kProWirelessLink,
     .queryArgument = kProWirelessArgument,
-    .batteryAfterLink = true,
+    .spareQuery = kProWirelessSpare,
+    .queryChain = kProWirelessQueries,
     .experimental = true,
 };
 
@@ -1292,11 +1350,39 @@ std::vector<HeadsetUpdate> ParseHeadsetReport(const DeviceModel& model, const ui
         return updates;
     case DeviceProtocol::ProWirelessLegacy:
         // The replies hold only the value, so the query sent last tells which one this is.
-        if (size >= 1 && lastQuery == kProWirelessStatus &&
-            (data[0] == kProWirelessHeadsetOff || data[0] == kProWirelessHeadsetOn)) {
+        if (size < 1) {
+            return updates;
+        }
+        if (lastQuery == kProWirelessLink && (data[0] == kProWirelessHeadsetOff || data[0] == kProWirelessHeadsetOn)) {
             updates.push_back({.kind = Kind::Link, .headsetOff = data[0] == kProWirelessHeadsetOff});
-        } else if (size >= 1 && lastQuery == kProWirelessBattery && data[0] <= kProWirelessBatterySteps) {
-            updates.push_back({.kind = Kind::Battery, .value = data[0] * 100 / kProWirelessBatterySteps});
+        } else if (lastQuery == kProWirelessBattery && data[0] <= kProWirelessBatterySteps) {
+            updates.push_back({.kind = Kind::Battery,
+                               .value = data[0] * 100 / kProWirelessBatterySteps,
+                               .linkKnown = false});
+        } else if (lastQuery == kProWirelessSpare && data[0] <= kProWirelessBatterySteps) {
+            // 0 may be an empty battery as well as an empty slot; neither is worth showing.
+            updates.push_back({.kind = Kind::Spare, .value = data[0] ? data[0] * 100 / kProWirelessBatterySteps : -1});
+        } else if (lastQuery == kProWirelessState && size >= kProWirelessStateSize) {
+            const EqualizerSpec& eq = FeaturesFor(model.family).equalizer;
+            const std::span<const uint8_t> levels(data + kProWirelessStateBands, eq.Bands());
+            const int highest = eq.baseline + eq.range / eq.step;
+            // Anything a settings reply cannot hold means the layout differs: none of it is taken then.
+            if (data[kProWirelessStatePreset] > eq.CustomIndex() ||
+                std::any_of(levels.begin(), levels.end(), [highest](uint8_t level) { return level > highest; })) {
+                return updates;
+            }
+            for (const auto& [offset, command] : kProWirelessStateSettings) {
+                updates.push_back({.kind = Kind::Setting, .command = command, .value = data[offset]});
+            }
+            updates.push_back({.kind = Kind::EqPreset, .value = data[kProWirelessStatePreset]});
+            // Whose levels these are while a preset plays is not known.
+            if (data[kProWirelessStatePreset] == eq.CustomIndex()) {
+                EqCurve curve{};
+                for (size_t band = 0; band < levels.size(); ++band) {
+                    curve[band] = static_cast<int8_t>((levels[band] - eq.baseline) * eq.step);
+                }
+                updates.push_back({.kind = Kind::EqCurve, .curve = curve});
+            }
         }
         return updates;
     case DeviceProtocol::GameDacLegacy: {
@@ -1472,7 +1558,9 @@ void ApplyUpdate(const HeadsetFeatures& features, HeadsetState& state, const Hea
             state.micMuted.reset();
         }
         state.battery = update.value;
-        state.spareBattery = update.spare;
+        if (!features.spareQuery) {
+            state.spareBattery = update.spare;
+        }
         state.charging = update.charging;
         if (update.linkKnown) {
             state.headsetOff = update.headsetOff;
@@ -1480,6 +1568,9 @@ void ApplyUpdate(const HeadsetFeatures& features, HeadsetState& state, const Hea
                 state.wirelessSource = WirelessSource::Unknown;
             }
         }
+        break;
+    case Kind::Spare:
+        state.spareBattery = update.value;
         break;
     case Kind::Source:
         state.wirelessSource = update.value ? WirelessSource::Bluetooth : WirelessSource::Dongle;

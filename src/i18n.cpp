@@ -663,6 +663,9 @@ constexpr std::array<const wchar_t*, kCount> kEnglish = {
     L"On",  // OptOn
     L"Quick actions on the Mixer",  // MixerColumn
     L"In a wide window: switches from the settings, the microphone and the devices beside ChatMix and the groups.",  // MixerColumnHint
+    L"Screen timeout",  // ScreenTimeout
+    L"After the timeout",  // ScreenTimeoutMode
+    L"Dim",  // OptDim
 };
 
 constexpr std::array<const wchar_t*, kCount> kUkrainian = {
@@ -1320,6 +1323,9 @@ constexpr std::array<const wchar_t*, kCount> kUkrainian = {
     L"Увімк.",
     L"Швидкі дії на Мікшері",
     L"У широкому вікні: перемикачі з налаштувань, мікрофон і пристрої поруч із ChatMix і групами.",
+    L"Тайм-аут екрана",
+    L"Після тайм-ауту",
+    L"Затемнити",
 };
 
 constexpr std::array<const wchar_t*, kCount> kTurkish = {
@@ -1977,6 +1983,9 @@ constexpr std::array<const wchar_t*, kCount> kTurkish = {
     L"Açık",
     L"Mikserde hızlı işlemler",
     L"Geniş pencerede: ayarlardaki anahtarlar, mikrofon ve cihazlar ChatMix ile grupların yanında.",
+    L"Ekran zaman aşımı",
+    L"Zaman aşımından sonra",
+    L"Karart",
 };
 
 constexpr std::array<const wchar_t*, kCount> kGerman = {
@@ -2634,6 +2643,9 @@ constexpr std::array<const wchar_t*, kCount> kGerman = {
     L"An",
     L"Schnellaktionen im Mixer",
     L"Im breiten Fenster: Schalter aus den Einstellungen, Mikrofon und Geräte neben ChatMix und den Gruppen.",
+    L"Display-Timeout",
+    L"Nach dem Timeout",
+    L"Abdunkeln",
 };
 
 constexpr bool IsComplete(const std::array<const wchar_t*, kCount>& table) {
