@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.0 — 2026-12-26
 
 - **Nine more languages**: Chinese (Simplified), French, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian
   and Spanish, thirteen in all, in the app and in both add-ons (*Settings → General → Language*). Corrections from
@@ -30,6 +30,8 @@
 - DeepFilterNet: clear speech comes through much closer to the original. The part of the model that restores the voice
   was left out whenever speech was clear, and distorted it on its return; now it always runs, as in DeepFilterNet's own
   plugin. The same goes for the voices on Chat.
+- **A plugin that is switched off frees its memory.** It used to stay loaded, hundreds of megabytes for some, and was
+  loaded at the start as well. Now it closes with its settings saved, and loads again when you switch it on.
 - DeepFilterNet's delay is shown as it is: about 30 ms on the microphone and 40 ms on Chat, 10 ms more than was said.
 
 ## 4.1.1 — 2026-12-25
