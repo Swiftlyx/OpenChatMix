@@ -527,17 +527,20 @@ float Panel::DrawEqEffects(float y, const ParametricEq& eq) {
     rows.push_back(boost(kIdEqBass, Text::BassBoost, effects.bassBoost, &EqEffects::bassBoost));
     rows.push_back(boost(kIdEqVoice, Text::VoiceClarity, effects.voiceClarity, &EqEffects::voiceClarity));
     rows.push_back(boost(kIdEqTreble, Text::TrebleBoost, effects.trebleBoost, &EqEffects::trebleBoost));
-    // Four short options: all in view as a button group.
-    std::vector<std::wstring> smartLabels;
-    for (const Text label : kSmartVolumeLabels) {
-        smartLabels.push_back(T(label));
+    // The microphone has a compressor for this, on its own page.
+    if (eqChannel_ != EqChannel::Mic) {
+        // Four short options: all in view as a button group.
+        std::vector<std::wstring> smartLabels;
+        for (const Text label : kSmartVolumeLabels) {
+            smartLabels.push_back(T(label));
+        }
+        rows.push_back(ChoiceItem(
+            kIdEqSmart, T(Text::SmartVolume), std::move(smartLabels), static_cast<int>(effects.smartVolume),
+            [this](int index) {
+                EditEffects([index](EqEffects& target) { target.smartVolume = static_cast<SmartVolume>(index); });
+            },
+            T(Text::SmartVolumeHint)));
     }
-    rows.push_back(ChoiceItem(
-        kIdEqSmart, T(Text::SmartVolume), std::move(smartLabels), static_cast<int>(effects.smartVolume),
-        [this](int index) {
-            EditEffects([index](EqEffects& target) { target.smartVolume = static_cast<SmartVolume>(index); });
-        },
-        T(Text::SmartVolumeHint)));
     return DrawCard(y, rows) + design::kGroupGap;
 }
 

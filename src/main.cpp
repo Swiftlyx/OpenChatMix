@@ -1790,7 +1790,10 @@ MicDspSettings MicDsp() {
     dsp.compressor = g_app.settings.mic.compressor;
     dsp.order = g_app.settings.mic.order;
     if (g_app.settings.equalizer && g_app.settings.micEq.enabled) {
-        dsp.eq = std::make_shared<const ParametricEq>(g_app.settings.micEq.eq);
+        // Older versions offered Smart volume here too; the compressor does its work.
+        ParametricEq eq = g_app.settings.micEq.eq;
+        eq.effects.smartVolume = SmartVolume::Off;
+        dsp.eq = std::make_shared<const ParametricEq>(eq);
     }
     return dsp;
 }

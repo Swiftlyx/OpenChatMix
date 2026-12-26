@@ -580,7 +580,8 @@ As in Sonar, each side also has one-knob effects that presets leave alone:
 
 - **Bass Boost**, **Voice Clarity** and **Treble Boost**, up to +12 dB each;
 - **Smart Volume** (Quiet, Balanced or Loud), which evens out loud and quiet moments: it lowers
-  explosions quickly and raises quiet passages slowly, by up to 9 dB, and leaves silence alone.
+  explosions quickly and raises quiet passages slowly, by up to 9 dB, and leaves silence alone. The
+  microphone has a compressor for this instead.
 
 Virtual surround is not included; Windows Sonic for Headphones (in the Windows sound settings) works
 with any headset.

@@ -38,7 +38,7 @@ struct EqEffects {
     float bassBoost = 0.0f;     // dB, low shelf at 120 Hz.
     float trebleBoost = 0.0f;   // dB, high shelf at 6 kHz.
     float voiceClarity = 0.0f;  // dB, presence peak at 2.5 kHz.
-    SmartVolume smartVolume = SmartVolume::Off;
+    SmartVolume smartVolume = SmartVolume::Off;  // Not for the microphone, which has a compressor.
 
     bool operator==(const EqEffects&) const = default;
 };
