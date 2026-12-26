@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.1 — 2026-12-26
 
 - The microphone's equalizer no longer has Smart Volume, which did much the same as the microphone's compressor. If you
   used it there, choose *Settings → Microphone → Compressor → Strong* instead. Game, Chat, Media and Aux keep it.
