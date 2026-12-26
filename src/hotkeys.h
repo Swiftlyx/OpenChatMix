@@ -34,6 +34,7 @@ enum HotkeyAction : int {
     kHotkeyAuxQuieter,
     kHotkeyMicLouder,    // Raises the microphone in use a step; Keep levels then holds it there.
     kHotkeyMicQuieter,
+    kHotkeyMicApp,       // Adds the chosen app's sound to the microphone, or leaves it out.
     kHotkeyCount,
 };
 

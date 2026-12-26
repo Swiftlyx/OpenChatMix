@@ -263,7 +263,7 @@ const HeadsetFeatures kNovaProWired{
     .sections = kNovaProWiredSections,
     .equalizer = {.bandsCommand = 0x33, .baseline = 0x14, .range = 20, .presetCommand = 0x2E, .presets = kNova7Presets},
     .stateQuery = 0x20,
-    .oled = true,
+    .oled = {.height = 64},
     .volumeKnob = true,
 };
 const HeadsetFeatures kNovaProWireless{
@@ -271,7 +271,7 @@ const HeadsetFeatures kNovaProWireless{
     .equalizer = {.bandsCommand = 0x33, .baseline = 0x14, .range = 20, .presetCommand = 0x2E, .presets = kNova7Presets},
     .save = kSaveState,
     .batteryQuery = 0xB0,
-    .oled = true,
+    .oled = {.height = 64},
     .bluetooth = true,
     .volumeKnob = true,
 };
@@ -1083,7 +1083,8 @@ const HeadsetFeatures kArctis9{
 // - Equalizer: 2e [0-5 a preset, 6 the custom curve]; the custom curve is 83 AA 06 [five levels] "PROFILE 1", a level
 //   being 6 for 0 dB and 2 dB a step (0: -12 dB, 12: +12 dB).
 // - DTS Headphone:X: only 55 [0-1] goes out. Its profiles and enhancements send nothing but the save, and the base
-//   station takes stereo at most, so GG mixes 7.1 down on the computer; what the switch does alone is not known.
+//   station takes stereo at most, so GG mixes 7.1 down on the computer; alone the switch only lights the base
+//   station's icon, as tried in issue #30.
 // - Queries, whose replies hold only the values: 41 AA the link (02 off, 04 on), 40 AA the headset's battery and 42 AA
 //   the one in the base station, both 0-4, 12 AA the settings (see kProWirelessState*).
 constexpr uint8_t kProWirelessArgument = 0xAA;
@@ -1171,7 +1172,6 @@ const HeadsetFeatures kArctisProWireless{
                   .presetCommand = 0x2E,
                   .presets = kProWirelessPresets,
                   .format = EqFormat::NamedLevels,
-                  .experimental = true,
                   .bandLabels = kProWirelessBandLabels,
                   .commandArgument = kProWirelessArgument,
                   .step = 4,
@@ -1184,7 +1184,7 @@ const HeadsetFeatures kArctisProWireless{
     .queryArgument = kProWirelessArgument,
     .spareQuery = kProWirelessSpare,
     .queryChain = kProWirelessQueries,
-    .experimental = true,
+    .oled = {.height = 48, .protocol = OledProtocol::Frames, .experimental = true},
 };
 
 constexpr SettingOption kGameDacTimeouts[] = {

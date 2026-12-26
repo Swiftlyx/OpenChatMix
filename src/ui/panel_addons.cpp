@@ -207,9 +207,6 @@ void Panel::DrawAddOnEdit() {
                                }});
                    },
                    kIdRemoveAddOn};
-    CardRow enabled = SwitchItem(kIdAddOnEnabled, T(Text::AddOnEnabled), addOn->enabled,
-                                 [this] { EditAddOn([](AddOnSettings& item) { item.enabled = !item.enabled; }); },
-                                 T(Text::AddOnEnabledHint));
 
     // One column for the Add-on card, one for each section of the add-on's own, so no column stays empty.
     const AddOnKind kind = AddOnKindOf(path);
@@ -226,6 +223,10 @@ void Panel::DrawAddOnEdit() {
     // the sections begin, while the width is still the page's.
     const bool columns = SectionColumns() > 1 && sections > 1;
     float y = BeginSections(BeginScroll(Page::AddOnEdit, kHeaderHeight), sections);
+    // Its hint wraps at the width of a column, which begins with the sections.
+    const CardRow enabled = SwitchItem(kIdAddOnEnabled, T(Text::AddOnEnabled), addOn->enabled,
+                                 [this] { EditAddOn([](AddOnSettings& item) { item.enabled = !item.enabled; }); },
+                                 T(Text::AddOnEnabledHint));
     y = SectionHeading(T(Text::AddOnSection), y);
     if (columns) {
         y = DrawCard(y, {enabled, remove});

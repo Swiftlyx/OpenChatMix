@@ -251,12 +251,16 @@ enum : uint32_t {
     kIdMixerCards,
     kIdTrayShown,
     kIdMixerColumn,
-    kIdHotkeyRow = 40,
+    kIdMicApp,
+    kIdMicAppSource,
+    kIdMicAppLevel,
+    kIdMicAppDuck,
     kIdAddGroup = 60,
     kIdLanguage = 70,
     kIdEqBand = 80,     // + band
     kIdEqPreset = 100,  // + segment
     kIdRoutingRow = 120,  // + slot
+    kIdHotkeyRow = 1000,  // + action
 };
 
 // The headset's filter editor uses the equalizer's widget IDs plus this, above the fixed ones and below parts and
@@ -290,10 +294,12 @@ inline constexpr uint32_t kSelectChannel = 0xF3;
 
 inline constexpr AppGroup kGroups[] = {AppGroup::Game, AppGroup::Chat, AppGroup::Media, AppGroup::Aux};
 inline constexpr AppGroup kAddGroups[] = {AppGroup::Chat, AppGroup::Media, AppGroup::Aux};
-inline constexpr Language kLanguages[] = {Language::English, Language::Ukrainian, Language::Turkish,
-                                          Language::German};
-// Language names are shown in their own language regardless of the current UI language.
-inline constexpr const wchar_t* kLanguageLabels[] = {L"English", L"Українська", L"Türkçe", L"Deutsch"};
+// As the list shows them: English and Ukrainian, which the texts are written in, then the others by their own names.
+inline constexpr Language kLanguages[] = {
+    Language::English, Language::Ukrainian, Language::German,  Language::Spanish, Language::French,
+    Language::Italian, Language::Polish,    Language::Portuguese, Language::Turkish, Language::Russian,
+    Language::Chinese, Language::Japanese,  Language::Korean};
+static_assert(std::size(kLanguages) == static_cast<size_t>(Language::Count), "every Language needs a place");
 
 inline uint32_t HashId(uint32_t kind, std::wstring_view key) {
     uint32_t hash = 2166136261u ^ kind;

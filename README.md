@@ -143,6 +143,8 @@ native settings, so GG and Sonar can stay closed:
   animation, even without sound, the screensaver stops drawing over it until GG is done. With the Nova
   Pro Wireless it can show a Bluetooth icon in a corner while the base station's Bluetooth is on:
   steady with a device connected, blinking slowly while it waits for one and fast while it pairs.
+  The 128×48 screen of the Arctis Pro Wireless base station gets the screensaver, the visualizer and the add-ons
+  below as well (experimental).
 - **Visualizer for the GameDAC screen** (Nova Pro). Bars that follow the sound fill the whole screen while
   music or a video plays, or for any sound if you like. Music and video are told apart the way Windows
   knows them: an app that plays tells the media controls of Windows, as players and YouTube in the
@@ -191,7 +193,8 @@ native settings, so GG and Sonar can stay closed:
 - **Microphone chain (optional).** Noise suppression, a compressor, a 10-band equalizer and your own
   VST 2 and VST 3 plugins on the microphone, played into a virtual cable that Discord, OBS or a game
   use as their microphone — like [LightHost](https://github.com/opencma/LightHost), with the effects built in. The cable can be
-  held at 100% and the microphone at 100% or at the level its hotkeys set. See [Microphone](#microphone).
+  held at 100% and the microphone at 100% or at the level its hotkeys set. The sound of one app, such as a music
+  player, can go into the same cable beside your voice. See [Microphone](#microphone).
 - **Equalizer for any headset** (virtual device mode, optional). A 10-band parametric EQ for Game
   and for Chat with a response graph like Sonar's, Bass Boost, Voice Clarity, Treble Boost and Smart
   Volume, built-in presets, your own preset files and the presets of a local SteelSeries GG
@@ -260,8 +263,9 @@ native settings, so GG and Sonar can stay closed:
   (USB, 2.4 GHz, Bluetooth, 3.5 mm, HDMI or S/PDIF).
 - **Export and import of all settings** in one ZIP file, to move them to another PC or keep a copy.
   An import keeps the previous settings as a backup first.
-- **English, Ukrainian, Turkish and German** interface (German asked for by
-  [@chlctt](https://github.com/chlctt) in [#19](https://github.com/Swiftlyx/OpenChatMix/issues/19)).
+- **Thirteen languages**: English, Ukrainian, Chinese (Simplified), French, German (asked for by
+  [@chlctt](https://github.com/chlctt) in [#19](https://github.com/Swiftlyx/OpenChatMix/issues/19)), Italian, Japanese,
+  Korean, Polish, Portuguese (Brazil), Russian, Spanish and Turkish. Corrections from native speakers are welcome.
 - **A short tour** on the first start shows what is where; *Settings → General → Show the tour*
   opens it again.
 - Starts with Windows, reconnects after sleep, unplugging or SteelSeries GG releasing the headset.
@@ -311,7 +315,7 @@ works with any headset.
 | Arctis Pro | `1252` | Experimental: sidetone, lights and the dial's position, as on the Arctis 7 |
 | Arctis Pro + GameDAC | `1280`, sound `1282` | ✅ Sidetone, gain, surround sound (DTS), the line out, the screen's brightness and dimming, the ten-band equalizer with its presets and the color of each light (earcups, microphone, muted microphone) work, also when changed on the GameDAC, reported by [@Omjihn](https://github.com/Omjihn) in [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21); the dial mixes in the GameDAC and is not read, and OpenChatMix gives Game and Chat its two devices, or balances them itself with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 9 | `12C2`, `12C4` | Experimental: the battery and whether it charges, sidetone, surround sound, the choice of its five equalizer presets (numbered), auto power-off, Bluetooth with the headset and during calls, and the dial's position; Game and Chat on its two devices, as on the Arctis 7 |
-| Arctis Pro Wireless | `1290`, sound `1294` | Experimental, as GG talks to it in the captures by [@Lasfecas](https://github.com/Lasfecas) in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen, auto power-off and Bluetooth. Of DTS Headphone:X only the switch reaches the base station; GG applies its profiles on the computer. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
+| Arctis Pro Wireless | `1290`, sound `1294` | ✅ Works, checked by [@Lasfecas](https://github.com/Lasfecas), whose captures of GG it follows, in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen's settings, auto power-off and Bluetooth. Pictures on the screen are experimental. The surround sound switch changes the base station's icon but not yet the sound. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 1 Wireless / 1 Xbox / Cyberpunk 2077 / 7X / 7P | `12B3`, `12B6`, `12D0`, `12D2`, `12D7`, `12D5` | Experimental: the battery, whether the headset is on, sidetone and auto power-off; on the Arctis 1 Wireless also the microphone volume and the Arctis 7's equalizer; no dial, so the balance comes from the panel and the hotkeys |
 | Arctis Nova 7P / 7P Gen 2 | `220A`, `22A7`, `2298` | Experimental: as the Nova 7 (on `22A7` and `2298` as the Nova 7 Gen 2), without the sidetone: its dial sets the sidetone in the headset ([HeadsetControl #450](https://github.com/Sapd/HeadsetControl/issues/450)), so the balance comes from the panel and the hotkeys |
 | Arctis Nova 3 (wired) | `12EC` | Experimental: the six-band equalizer (±6 dB; the bands are numbered, as no description gives their frequencies), microphone volume, sidetone and the mute light; no dial |
@@ -342,7 +346,7 @@ USB capture of SteelSeries GG or Engine doing them ([how to make one](https://gi
 | Arctis 9 | Its own equalizer (no source gives the conversion for its chip), and the names and curves of its five presets, which the app can only number |
 | Arctis 9X | Any support at all: it talks to the computer through another SteelSeries channel than plain HID |
 | Arctis Nova 7 Gen 2 | The filter types other than peaks |
-| Arctis Pro Wireless | A log is enough: change the volume limiter, auto power-off and both Bluetooth settings one at a time, to find where the base station reports them |
+| Arctis Pro Wireless | Surround sound: a capture with sound playing while GG turns it on, changes its profile and turns it off, and one of GG closing and starting again with it on |
 | Arctis 5 | Noise reduction and compression, as Engine set their levels |
 | Arctis 7 | Compression, as Engine sets its levels (Off, Low, Medium, High) |
 | Arctis GameBuds | The equalizer beyond peaks |
@@ -609,7 +613,7 @@ sound stops they get silence until their latency and reverb tail have played out
 The hint above the list shows what they delay the channel by. Nothing is loaded for a channel without
 plugins; they load with virtual device mode and the equalizer, and their settings are kept in
 `%APPDATA%\OpenChatMix\PluginStates`. On Chat, [`DeepFilterNet-OpenChatMix.dll`](https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/DeepFilterNet-OpenChatMix.dll)
-removes noise from the voices of others: it filters the mix of both sides at 48 kHz and adds about 30 ms.
+removes noise from the voices of others: it filters the mix of both sides at 48 kHz and adds about 40 ms.
 NVIDIA's `NVAudioEffects.dll` (see [Microphone](#microphone)) works there too, at 48 kHz.
 
 **Each device keeps its own.** The equalizers and plugins of Game, Chat, Media and Aux belong to the headset or
@@ -656,13 +660,19 @@ under *Processing order* to change it, for example to run a plugin before the no
 - **AI noise suppression** (optional): download [`DeepFilterNet-OpenChatMix.dll`](https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/DeepFilterNet-OpenChatMix.dll) and add it under
   *Plugins*. It is OpenChatMix's build of [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural network that removes noise more
   thoroughly than RNNoise, with its DeepFilterNet3 model inside (about 17 MB). *Max noise reduction*
-  (6–60 dB or unlimited) and *Post-filter* appear below the plugin list. It adds about 20 ms and takes
-  about 3% of one CPU core; nothing of it is loaded until you add it.
+  (6–60 dB or unlimited) and *Post-filter* appear below the plugin list. It adds about 30 ms and takes
+  about 6% of one CPU core; nothing of it is loaded until you add it. OpenChatMix raises a quiet voice to the level
+  the model knows, and brings back the held notes and whispers it takes for noise.
 - **NVIDIA noise removal** (optional, RTX graphics cards): install NVIDIA's Audio Effects redistributable
   for your card from [NVIDIA's SDK page](https://www.nvidia.com/broadcast-sdk-resources), then add `NVAudioEffects.dll` from `C:\Program Files\NVIDIA Corporation\NVIDIA Audio Effects SDK` under *Plugins*. It runs NVIDIA's
   models for noise and room echo (the ones behind NVIDIA Broadcast) on the graphics card; *Effect* and
   *Strength* appear below the plugin list. The model loads in the background within a few seconds, and
   the sound passes unchanged until then.
+- **App sound** (*Add an app's sound*, off by default): others hear one app you choose, such as a music player or a
+  game, together with your voice. It joins after the effects, so noise suppression does not cut it, and *Volume for
+  others* sets how loud it is for them without changing what you hear; *Quieter while I speak* lowers it under your
+  voice. A hotkey and a quick action in the window turn it on and off. Turn off the noise suppression in Discord, or it
+  takes music for noise. It needs Windows 10 version 2004 or later.
 - A limiter at the end keeps the result from clipping.
 
 Each microphone keeps its own noise suppression, equalizer, compressor, order and plugins: another microphone
@@ -713,6 +723,12 @@ it is on, still shows first while something plays.
 Each drawing report takes the GameDAC about 30 ms, so a full-screen animation runs at about
 15 frames per second; small moving objects update faster because only the changed area is sent.
 When OpenChatMix exits or the PC goes to sleep, the display is handed back to the GameDAC.
+
+The base station of the Arctis Pro Wireless has a 128×48 screen, and OpenChatMix draws on it the way SteelSeries GG
+does: the whole picture at once, up to 20 times a second, resent every second while it stands still. This follows USB
+captures by [@Lasfecas](https://github.com/Lasfecas) in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30) and is experimental:
+whether the station's own timeout leaves such a picture on is not known yet, and turning its knob does not bring the
+usual screen back, since the station does not report the knob.
 
 **Visualizer.** *Headset → Visualizer* fills the screen with 32 bars from 20 Hz to 20 kHz, with falling
 peak marks, while something plays: music and video (an app that tells the media controls of Windows it
@@ -917,6 +933,7 @@ its own and waits for OpenChatMix to tell it about a change, so between changes 
 | | PC → device | feature `AA z rr gg bb FF 32 C8 C8 00 z 01` · `A5 m 0A` | A light: the zone (0 left earcup, 1 right, 2 microphone, 3 muted microphone) and its color, black for off; then `A5` with the zone's LEDs (`03` the earcups, `04` the microphone, `08` the muted microphone) |
 | Arctis Pro Wireless (interface 0) | PC → device | `41 AA` · `40 AA` · `42 AA` · `12 AA` | Queries, whose replies hold only the values: whether the headset is on (`02` off, `04` on), its battery 0–4, the battery in the base station 0–4, the settings: sidetone (byte 0), equalizer preset (3), mute LED (4), screen brightness (6), screen timeout (11), what follows it (12), the custom curve (15–19) |
 | Arctis Pro Wireless (interface 0) | PC → device | `39` · `3E` · `27` · `55` · `85` · `60` · `89` · `3C` · `62` · `63`, each `AA nn` | Sidetone 0–9, mute LED 0–10, volume limiter, DTS on or off, screen brightness 0–10, screen timeout in tens of seconds, after it `00` dim, `01` off, `02` screensaver, auto power-off in tens of minutes, Bluetooth with the headset, game during calls `00` −12 dB, `01` mute; then `09 AA` to save |
+| Arctis Pro Wireless (interface 0) | PC → device | feature `D2` + 768 bytes · `D0` | Experimental: the whole 128×48 picture, six rows of 128 bytes with 8 pixels each, the lowest bit on top; the screen back to the base station |
 | Arctis Pro Wireless (interface 0) | PC → device | `2E AA pp` · `83 AA 06 b1…b5 name` · `09 AA` | Equalizer: preset 0–5 or 6 for the custom curve, the custom curve's five levels (`06` is 0 dB, 2 dB a step, `00`–`0C`) and its name `PROFILE 1`, save; no replies |
 
 **Audio.** The balance is applied with the Windows audio session API on the headset's playback
@@ -966,7 +983,9 @@ the handler, or `image-data-128x64` in an event's frame (the GameSense sizes 128
 additions of OpenChatMix's own, which other GameSense receivers ignore: a handler with `"openchatmix-show": "idle"`
 makes its event's latest display the idle screen (in the screensaver's place, and in the visualizer's while the
 visualizer is off, for as long as the program sends it again within 10 seconds), and replies are
-`{"openchatmix-shown":true}` while it is on the display, so the program can draw less often while it is not. A
+`{"openchatmix-shown":true}` while it is on the display, so the program can draw less often while it is not. On a
+display of another height the replies also hold its rows, `"openchatmix-rows":48` on the Arctis Pro Wireless, where
+`image-data-128x48` fits best. A
 program can describe its settings for its page in the panel as an RCDATA resource named `OPENCHATMIX_OPTIONS` (JSON
 with switches, choices, lists of checkmarks, text fields, searches, sections and hints, labels by language; see
 [`tools/infoscreen/options.json`](tools/infoscreen/options.json) and `src/addon_options.h`). OpenChatMix reads it

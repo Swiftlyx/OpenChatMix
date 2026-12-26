@@ -1794,6 +1794,36 @@ MicDspSettings MicDsp() {
     return dsp;
 }
 
+// The volume ChatMix plays an app at, as ApplyLevels() sets it; the devices of virtual device mode take their apps at
+// full volume.
+float AppVolume(const std::wstring& exe) {
+    const Settings& settings = g_app.settings;
+    if (settings.IsIgnored(exe)) {
+        return 1.0f;
+    }
+    const AppGroup group = settings.EffectiveGroupOf(exe);
+    const bool bridged = settings.routing.enabled && g_app.router.IsRunning();
+    const Levels levels = EffectiveLevels();
+    switch (group) {
+    case AppGroup::Game: return bridged && g_app.router.Routes(EqChannel::Game) ? 1.0f : levels.game / 100.0f;
+    case AppGroup::Chat: return bridged && g_app.router.Routes(EqChannel::Chat) ? 1.0f : levels.chat / 100.0f;
+    case AppGroup::Media: return bridged ? 1.0f : g_app.mediaMuted ? 0.0f : settings.mediaVolume / 100.0f;
+    case AppGroup::Aux: return bridged ? 1.0f : g_app.auxMuted ? 0.0f : settings.auxVolume / 100.0f;
+    }
+    return 1.0f;
+}
+
+AppSoundMix MicAppMix() {
+    const MicSettings& mic = g_app.settings.mic;
+    return {mic.appLevel / 100.0f, mic.appDuck, mic.appSound ? AppVolume(mic.appExe) : 1.0f};
+}
+
+// The app whose sound the microphone chain adds, and how.
+void PushMicApp() {
+    const MicSettings& mic = g_app.settings.mic;
+    g_app.mic.SetApp(mic.appSound ? mic.appExe : L"", MicAppMix());
+}
+
 // The playback side of the cable the microphone plays into.
 std::wstring MicOutputId(const std::vector<AudioEndpoint>& endpoints) {
     if (!g_app.settings.mic.output.empty()) {
@@ -1839,6 +1869,10 @@ void PushMic() {
             view.status = outputId.empty() ? T(Text::MicNoCable) : T(Text::RoutingDeviceMissing);
         }
     }
+    if (!settings.appExe.empty()) {
+        view.appName = DisplayName(settings.appPath, settings.appExe);
+    }
+    view.appUnavailable = settings.appSound && g_app.mic.AppUnavailable();
     g_app.panel->SetMic(view);
     PushPluginViews(EqChannel::Mic);
 }
@@ -2047,6 +2081,7 @@ void StartMic() {
         }
     }
     g_app.mic.SetSettings(MicDsp());
+    PushMicApp();
     PushPlugins(EqChannel::Mic);
     // Listening goes where ChatMix plays: the routing output, or the Windows default device.
     const std::wstring monitor = settings.monitor ? CurrentOutput() : L"";
@@ -2391,6 +2426,7 @@ Levels EffectiveLevels() {
 }
 
 void ApplyLevels() {
+    g_app.mic.SetAppMix(MicAppMix());
     const Levels levels = EffectiveLevels();
     // Virtual device mode mixes the streams itself; until it runs, app volumes keep ChatMix working.
     const float media = g_app.mediaMuted ? 0.0f : g_app.settings.mediaVolume / 100.0f;
@@ -3059,9 +3095,13 @@ void PushAddOns() {
 
 // Third-party add-ons run while SteelSeries GG is closed; those that draw also need a headset display.
 void UpdateAddOns() {
-    const bool display = g_app.device.IsOpen() && g_app.device.Display().has_value();
+    const std::optional<DisplayCollection> display = g_app.device.IsOpen() ? g_app.device.Display() : std::nullopt;
+    const int displayRows = display ? display->spec.height : 0;
+    if (displayRows > 0) {
+        g_app.addOnScreens.SetDisplayRows(displayRows);
+    }
     const bool screens = g_app.addOns.ServesScreens();
-    g_app.addOns.Update(!g_app.ggRunning, display, g_app.settings.addOns, g_app.window, WM_APP_GAMESENSE);
+    g_app.addOns.Update(!g_app.ggRunning, displayRows, g_app.settings.addOns, g_app.window, WM_APP_GAMESENSE);
     if (screens != g_app.addOns.ServesScreens()) {
         if (!g_app.addOns.ServesScreens()) {
             g_app.addOnScreens.Clear();
@@ -4353,6 +4393,12 @@ void Host::OnSettingsEdit(const std::function<void(Settings&)>& edit) {
                !(before.micEq == after.micEq) || before.equalizer != after.equalizer) {
         g_app.mic.SetSettings(MicDsp());
     }
+    if (before.mic.appSound != after.mic.appSound || before.mic.appExe != after.mic.appExe ||
+        before.mic.appPath != after.mic.appPath || before.mic.appLevel != after.mic.appLevel ||
+        before.mic.appDuck != after.mic.appDuck) {
+        PushMicApp();
+        PushMic();
+    }
     for (const EqChannel channel : kPluginChains) {
         if (PluginsOf(before, channel) != PluginsOf(after, channel)) {
             if (LoadedOf(channel).loaded) {
@@ -4719,6 +4765,31 @@ void NextOutputDevice() {
         return;
     }
     SwitchOutput(outputs[next], true);
+}
+
+// Adds the chosen app's sound to the microphone or leaves it out; the popup says why when it cannot be added.
+void ToggleMicApp() {
+    MicSettings& mic = g_app.settings.mic;
+    const bool popup = g_app.settings.showPopup;
+    if (!mic.enabled || mic.appExe.empty()) {
+        if (popup) {
+            g_app.osd->ShowMessage(kGlyphMicrophone, T(mic.enabled ? Text::NotSelected : Text::MicProcessingOff),
+                                   T(Text::MicAppToggle));
+        }
+        return;
+    }
+    mic.appSound = !mic.appSound;
+    Log("app sound in the microphone %s by the hotkey", mic.appSound ? "on" : "off");
+    Save();
+    PushSettings();
+    PushMicApp();
+    PushMic();
+    if (popup) {
+        g_app.osd->ShowMessage(
+            kGlyphMicrophone,
+            std::wstring(T(mic.appSound ? Text::OptOn : Text::OptOff)) + L" · " + DisplayName(mic.appPath, mic.appExe),
+            T(Text::MicAppToggle));
+    }
 }
 
 // Feeds the microphone chain from the next connected microphone in the order of preference. Virtual cables and
@@ -5236,6 +5307,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         case kHotkeyMicQuieter:
             StepMicVolume(-1);
             break;
+        case kHotkeyMicApp:
+            ToggleMicApp();
+            break;
         }
         return 0;
 
@@ -5364,6 +5438,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         Log("mic chain stopped");
         PushMic();
         SetTimer(window, kTimerMicRetry, kMicRetryMs, nullptr);
+        return 0;
+
+    case WM_APP_MIC_APP:
+        PushMic();
         return 0;
 
     case WM_APP_MIC_LEVEL:

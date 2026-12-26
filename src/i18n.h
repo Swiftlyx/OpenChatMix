@@ -5,6 +5,22 @@ enum class Language {
     Ukrainian,
     Turkish,
     German,
+    Spanish,
+    Portuguese,
+    French,
+    Italian,
+    Polish,
+    Russian,
+    Chinese,
+    Japanese,
+    Korean,
+    Count,
+};
+
+struct LanguageInfo {
+    const wchar_t* code;    // In the settings file and the add-ons' texts.
+    const wchar_t* name;    // In the language itself.
+    const wchar_t* locale;  // Picks the fonts, e.g. the Japanese or the Chinese form of a character.
 };
 
 enum class Text {
@@ -665,9 +681,21 @@ enum class Text {
     ScreenTimeout,
     ScreenTimeoutMode,
     OptDim,
+    SectionAppSound,
+    MicAppSound,
+    MicAppSoundHint,
+    MicAppSource,
+    MicAppLevel,
+    MicAppDuck,
+    MicAppToggle,
+    MicAppUnavailable,
+    DisplayExperimental,
     Count,
 };
 
+const LanguageInfo& InfoOf(Language language);
+// The language of a code; English for one that is not known.
+Language LanguageOf(const wchar_t* code);
 void SetLanguage(Language language);
 Language CurrentLanguage();
 const wchar_t* T(Text text);

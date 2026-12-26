@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,13 @@ std::wstring InstalledAppPath(const std::wstring& exe);
 std::vector<ProcessApp> WindowedApps();
 
 std::wstring FileNameOf(const std::wstring& path);
+
+// The roots of the processes that belong to an app: a process started by another one of the same app, such as a
+// browser's helper or the copy a portable app unpacks, is part of its root's tree. More than one root runs when the
+// app runs more than once, or when its program hosts other things too, e.g. powershell.exe.
+std::vector<DWORD> RootProcesses(const std::function<bool(DWORD pid, const std::wstring& exe)>& belongs);
+// The same for the processes of one program, by its file name.
+std::vector<DWORD> RootProcesses(const std::wstring& exe);
 
 // Opens a folder or a web address. explorer.exe needs no COM apartment, unlike ShellExecute on the MTA threads of
 // OpenChatMix.

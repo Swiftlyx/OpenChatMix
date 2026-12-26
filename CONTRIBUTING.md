@@ -66,9 +66,11 @@ without the hardware. More details are in [Building from source](README.md#build
 - Comments are in English and only describe the code: what it does, why a non-obvious choice was made,
   constraints and edge cases.
 - Panel changes follow the design system in [docs/design-system.md](docs/design-system.md).
-- Texts shown in the app go into `src/i18n.h` and `src/i18n.cpp`, in English and Ukrainian; if you
-  don't speak Ukrainian, leave the English text there and say so in the pull request. Texts start with a
-  capital letter.
+- Texts shown in the app go into `src/i18n.h` and, at the same place, into every `src/i18n_<code>.cpp`; leave the
+  English text in the languages you don't speak and say so in the pull request. Texts start with a capital
+  letter.
+- Corrections of a translation are welcome: its texts are all in its `src/i18n_<code>.cpp`, those of the add-ons in
+  `tools/infoscreen/options.json`, `tools/mqtt/options.json` and `tools/mqtt/main.cpp`.
 
 ### Headset protocols
 

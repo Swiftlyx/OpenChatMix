@@ -38,6 +38,9 @@ public:
     // Whether an add-on's idle screen is on the display; replies tell its program, which may then draw less often
     // while it is not.
     void SetIdleShown(bool shown) { idleShown_ = shown; }
+    // The rows of the headset display; replies tell them where it has fewer than 64, so OpenChatMix's own add-ons
+    // draw their screen to fit.
+    void SetDisplayRows(int rows) { displayRows_ = rows; }
     // The headset's status for OpenChatMix's own add-ons, a JSON object; any thread. They read it from
     // POST /openchatmix_status with {"version": n}, which answers once the status is newer than version n, or after
     // 20 s with it unchanged; the answer is the object with "version" added. This endpoint is not queued.
@@ -57,6 +60,7 @@ private:
     UINT message_ = 0;
     int port_ = 0;
     std::atomic<bool> idleShown_{false};
+    std::atomic<int> displayRows_{64};
     bool winsock_ = false;
     uintptr_t listener_ = 0;
     std::thread acceptor_;

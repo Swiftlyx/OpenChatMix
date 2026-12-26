@@ -417,7 +417,7 @@ std::optional<DisplayCollection> ChatMixDevice::Display() const {
     if (!model_ || !FeaturesFor(model_->family).oled || commandPath_.empty()) {
         return std::nullopt;
     }
-    return DisplayCollection{commandPath_, featureLength_, outputLength_, reportId_};
+    return DisplayCollection{commandPath_, featureLength_, outputLength_, reportId_, FeaturesFor(model_->family).oled};
 }
 
 std::vector<HeadsetUpdate> ChatMixDevice::TakeHeadsetUpdates() {

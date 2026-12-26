@@ -12,6 +12,7 @@
 #include <winhttp.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cwctype>
@@ -610,39 +611,127 @@ std::string WithoutVersion(const std::string& status) {
     return "{" + status.substr(end + 1);
 }
 
-// The status line in OpenChatMix's add-on list, in its languages; {host} stands for the broker's address.
-struct Note {
-    const char* en;
-    const char* uk;
-    const char* tr;
-    const char* de;
+// The languages of OpenChatMix, in the order of a note's texts.
+constexpr const char* kNoteLanguages[] = {"en", "uk", "tr", "de", "es", "pt", "fr", "it", "pl", "ru", "zh", "ja", "ko"};
+// The status line in OpenChatMix's add-on list; {host} stands for the broker's address.
+using Note = std::array<const char*, std::size(kNoteLanguages)>;
+
+constexpr Note kNoteNoHost{
+    "Enter the broker's address",
+    "Вкажіть адресу брокера",
+    "Broker'ın adresini girin",
+    "Adresse des Brokers eingeben",
+    "Escribe la dirección del broker",
+    "Digite o endereço do broker",
+    "Saisissez l'adresse du broker",
+    "Inserisci l'indirizzo del broker",
+    "Podaj adres brokera",
+    "Укажите адрес брокера",
+    "请输入服务器地址",
+    "ブローカーのアドレスを入力してください",
+    "브로커 주소를 입력하세요",
+};
+constexpr Note kNoteConnecting{
+    "Connecting to {host}…",
+    "Підключення до {host}…",
+    "Bağlanılıyor: {host}…",
+    "Verbindung zu {host} …",
+    "Conectando a {host}…",
+    "Conectando a {host}…",
+    "Connexion à {host}…",
+    "Connessione a {host}…",
+    "Łączenie z {host}…",
+    "Подключение к {host}…",
+    "正在连接 {host}…",
+    "{host} に接続中…",
+    "{host}에 연결 중…",
+};
+constexpr Note kNoteConnected{
+    "Connected to {host}",
+    "Підключено до {host}",
+    "Bağlı: {host}",
+    "Verbunden mit {host}",
+    "Conectado a {host}",
+    "Conectado a {host}",
+    "Connecté à {host}",
+    "Connesso a {host}",
+    "Połączono z {host}",
+    "Подключено к {host}",
+    "已连接到 {host}",
+    "{host} に接続しました",
+    "{host}에 연결됨",
+};
+constexpr Note kNoteUnreachable{
+    "Can't reach {host}",
+    "Немає зв'язку з {host}",
+    "Ulaşılamıyor: {host}",
+    "Keine Verbindung zu {host}",
+    "No se puede acceder a {host}",
+    "Não foi possível acessar {host}",
+    "Impossible de joindre {host}",
+    "Impossibile raggiungere {host}",
+    "Brak połączenia z {host}",
+    "Нет связи с {host}",
+    "无法连接到 {host}",
+    "{host} に接続できません",
+    "{host}에 연결할 수 없음",
+};
+constexpr Note kNoteNoAnswer{
+    "No MQTT answer from {host}",
+    "Немає MQTT-відповіді від {host}",
+    "MQTT yanıtı yok: {host}",
+    "Keine MQTT-Antwort von {host}",
+    "{host} no responde por MQTT",
+    "{host} não responde por MQTT",
+    "Aucune réponse MQTT de {host}",
+    "Nessuna risposta MQTT da {host}",
+    "Brak odpowiedzi MQTT z {host}",
+    "Нет ответа MQTT от {host}",
+    "{host} 没有 MQTT 响应",
+    "{host} から MQTT の応答がありません",
+    "{host}에서 MQTT 응답 없음",
+};
+constexpr Note kNoteBadLogin{
+    "The broker turned down the user name or password",
+    "Брокер не прийняв ім'я користувача чи пароль",
+    "Broker kullanıcı adını veya parolayı kabul etmedi",
+    "Der Broker hat Benutzername oder Passwort abgelehnt",
+    "El broker rechazó el nombre de usuario o la contraseña",
+    "O broker recusou o nome de usuário ou a senha",
+    "Le broker a refusé le nom d'utilisateur ou le mot de passe",
+    "Il broker ha rifiutato il nome utente o la password",
+    "Broker odrzucił nazwę użytkownika lub hasło",
+    "Брокер не принял имя пользователя или пароль",
+    "服务器不接受该用户名或密码",
+    "ブローカーがユーザー名またはパスワードを拒否しました",
+    "브로커가 사용자 이름 또는 암호를 거부함",
+};
+constexpr Note kNoteRefused{
+    "The broker refused the connection",
+    "Брокер відхилив підключення",
+    "Broker bağlantıyı reddetti",
+    "Der Broker hat die Verbindung abgelehnt",
+    "El broker rechazó la conexión",
+    "O broker recusou a conexão",
+    "Le broker a refusé la connexion",
+    "Il broker ha rifiutato la connessione",
+    "Broker odrzucił połączenie",
+    "Брокер отклонил подключение",
+    "服务器拒绝了连接",
+    "ブローカーが接続を拒否しました",
+    "브로커가 연결을 거부함",
 };
 
-constexpr Note kNoteNoHost{"Enter the broker's address", "Вкажіть адресу брокера", "Broker'ın adresini girin",
-                           "Adresse des Brokers eingeben"};
-constexpr Note kNoteConnecting{"Connecting to {host}…", "Підключення до {host}…", "Bağlanılıyor: {host}…",
-                               "Verbindung zu {host} …"};
-constexpr Note kNoteConnected{"Connected to {host}", "Підключено до {host}", "Bağlı: {host}", "Verbunden mit {host}"};
-constexpr Note kNoteUnreachable{"Can't reach {host}", "Немає зв'язку з {host}", "Ulaşılamıyor: {host}",
-                                "Keine Verbindung zu {host}"};
-constexpr Note kNoteNoAnswer{"No MQTT answer from {host}", "Немає MQTT-відповіді від {host}",
-                             "MQTT yanıtı yok: {host}", "Keine MQTT-Antwort von {host}"};
-constexpr Note kNoteBadLogin{"The broker turned down the user name or password",
-                             "Брокер не прийняв ім'я користувача чи пароль",
-                             "Broker kullanıcı adını veya parolayı kabul etmedi",
-                             "Der Broker hat Benutzername oder Passwort abgelehnt"};
-constexpr Note kNoteRefused{"The broker refused the connection", "Брокер відхилив підключення",
-                            "Broker bağlantıyı reddetti", "Der Broker hat die Verbindung abgelehnt"};
-
 std::string NoteJson(const Note& note, const std::string& host) {
-    auto fill = [&host](std::string text) {
+    std::string json;
+    for (size_t i = 0; i < note.size(); ++i) {
+        std::string text = note[i];
         if (const size_t at = text.find("{host}"); at != std::string::npos) {
             text.replace(at, 6, host);
         }
-        return Quote(text);
-    };
-    return R"({"en":)" + fill(note.en) + R"(,"uk":)" + fill(note.uk) + R"(,"tr":)" + fill(note.tr) + R"(,"de":)" +
-           fill(note.de) + "}";
+        json += (json.empty() ? "{" : ",") + Quote(kNoteLanguages[i]) + ":" + Quote(text);
+    }
+    return json + "}";
 }
 
 // The status as the reading thread last got it.

@@ -453,7 +453,7 @@ float Panel::DrawEqExtras(float y, float sectionGap) {
     // Each device keeps its own settings; the hint names the one these are for.
     const std::wstring& device = microphone ? settings_.micDeviceName : settings_.outputDeviceName;
     if (!device.empty()) {
-        const std::wstring hint = std::wstring(T(Text::SoundDeviceLabel)) + L": " + device + L". " +
+        const std::wstring hint = LabelledValue(T(Text::SoundDeviceLabel), device) +
                                   T(microphone ? Text::MicSoundHint : Text::OutputSoundHint);
         y = PageHint(hint.c_str(), y - design::kGroupGap + design::kSpace2) + design::kGroupGap - design::kPageHintGap;
     }

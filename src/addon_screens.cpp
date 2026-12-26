@@ -23,10 +23,7 @@ constexpr ULONGLONG kTalkingFrameMs = 140;
 constexpr wchar_t kFace[] = L"Tahoma";
 constexpr int kFontPixels = 11;
 constexpr const wchar_t* kFrameFields[] = {L"title", L"message", L"user", L"channel"};
-constexpr wchar_t kOwnScreen[] = L"screened-128x64";
-// Sizes of the GameSense bitmaps, after the display's own; smaller ones show centered.
-constexpr const wchar_t* kBitmapKeys[] = {L"image-data-128x64", L"image-data-128x52", L"image-data-128x48",
-                                          L"image-data-128x40", L"image-data-128x36"};
+constexpr int kBitmapRows[] = {64, 52, 48, 40, 36};  // The heights of GameSense bitmaps, all 128 wide.
 constexpr ULONGLONG kIdleStaleMs = 10000;  // An idle screen not sent again for this long is gone.
 constexpr DWORD kIdlePollMs = 100;         // How soon a new frame of the idle screen shows.
 
@@ -78,10 +75,31 @@ bool BitmapSize(const std::wstring& name, int& width, int& height) {
     if (dash == std::wstring::npos || swscanf_s(name.c_str() + dash + 1, L"%dx%d", &width, &height) != 2) {
         return false;
     }
-    return width > 0 && width <= kOledWidth && height > 0 && height <= kOledHeight;
+    return width > 0 && width <= kOledWidth && height > 0 && height <= kOledMaxHeight;
 }
 
-// Pixels packed one bit each, row by row from the top left, the most significant bit first; a smaller bitmap
+// The bitmap heights as they suit a display of that many rows: its own, then smaller ones from the tallest, which
+// show centered, then taller ones from the lowest, which are cut off.
+std::vector<int> RowsFor(int rows) {
+    std::vector<int> order(std::begin(kBitmapRows), std::end(kBitmapRows));
+    std::sort(order.begin(), order.end(), [rows](int a, int b) {
+        const bool fits = a <= rows;
+        return fits != (b <= rows) ? fits : fits ? a > b : a < b;
+    });
+    return order;
+}
+
+// How well a handler's device type suits a display of that many rows; lower is better.
+int ScreenRank(const std::wstring& type, int rows) {
+    int width = 0;
+    int height = 0;
+    if (!BitmapSize(type, width, height)) {
+        return kOledMaxHeight;  // Any screen: after the sizes that fit, before those that do not.
+    }
+    return height <= rows ? rows - height : 2 * kOledMaxHeight + height;
+}
+
+// Pixels packed one bit each, row by row from the top left, the most significant bit first; a narrower bitmap
 // shows centered. Null when there are too few bytes.
 std::shared_ptr<const OledBitmap> UnpackBitmap(const JsonValue& bytes, int width, int height) {
     const size_t needed = (static_cast<size_t>(width) * height + 7) / 8;
@@ -89,14 +107,14 @@ std::shared_ptr<const OledBitmap> UnpackBitmap(const JsonValue& bytes, int width
         return nullptr;
     }
     auto bitmap = std::make_shared<OledBitmap>();
+    bitmap->height = height;
     const int left = (kOledWidth - width) / 2;
-    const int top = (kOledHeight - height) / 2;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const size_t bit = static_cast<size_t>(y) * width + x;
             const auto byte = static_cast<unsigned>(bytes.array[bit / 8].NumberOr(0.0));
             if (byte & (0x80u >> (bit % 8))) {
-                bitmap->Set(left + x, top + y);
+                bitmap->Set(left + x, y);
             }
         }
     }
@@ -105,16 +123,19 @@ std::shared_ptr<const OledBitmap> UnpackBitmap(const JsonValue& bytes, int width
 
 // A bitmap frame of a handler: the event's own image of the handler's size or another size when it sent one,
 // else the handler's fixed image.
-std::shared_ptr<const OledBitmap> FrameBitmap(const JsonValue& frame, const JsonValue& data, const std::wstring& type) {
+std::shared_ptr<const OledBitmap> FrameBitmap(const JsonValue& frame, const JsonValue& data, const std::wstring& type,
+                                              int rows) {
     int width = kOledWidth;
-    int height = kOledHeight;
+    int height = kOledMaxHeight;
     const bool sized = BitmapSize(type, width, height);
     if (const JsonValue* sent = data.Find(L"frame")) {
         std::vector<std::wstring> keys;
         if (sized) {
             keys.push_back(L"image-data-" + std::to_wstring(width) + L"x" + std::to_wstring(height));
         }
-        keys.insert(keys.end(), std::begin(kBitmapKeys), std::end(kBitmapKeys));
+        for (const int height128 : RowsFor(rows)) {
+            keys.push_back(L"image-data-128x" + std::to_wstring(height128));
+        }
         for (const std::wstring& key : keys) {
             int w = 0;
             int h = 0;
@@ -327,13 +348,13 @@ class AddOnScreen final : public IdleAnimation {
 public:
     explicit AddOnScreen(AddOnCard card) : card_(std::move(card)) {}
 
-    bool Load(const std::atomic<bool>& cancel) override {
+    bool Load(const std::atomic<bool>& cancel, int height) override {
         if (card_.bitmap) {
             return true;
         }
         if (!card_.image.empty()) {
             image_ = CreateIdleAnimation(IdleAnimationKind::Image, card_.image);
-            return image_ && image_->Load(cancel);
+            return image_ && image_->Load(cancel, height);
         }
         const PixelFont bold(kFontPixels, FW_BOLD);
         const PixelFont regular(kFontPixels, FW_NORMAL);
@@ -354,17 +375,17 @@ public:
             text_.push_back(regular.Render(line));
         }
         if (card_.heading.empty()) {
-            const int height = static_cast<int>(text_.size()) * lineHeight_;
-            textTop_ = std::max(0, (kOledHeight - height) / 2);
-            iconTop_ = std::clamp(textTop_ + (std::min(height, lineHeight_) - kAddOnIconSize) / 2, 0,
-                                  kOledHeight - kAddOnIconSize);
+            const int textHeight = static_cast<int>(text_.size()) * lineHeight_;
+            textTop_ = std::max(0, (height - textHeight) / 2);
+            iconTop_ = std::clamp(textTop_ + (std::min(textHeight, lineHeight_) - kAddOnIconSize) / 2, 0,
+                                  height - kAddOnIconSize);
         }
         return true;
     }
 
     DWORD Render(ULONGLONG elapsedMs, OledBitmap& frame) override {
         if (card_.bitmap) {
-            frame = *card_.bitmap;
+            frame.Place(*card_.bitmap);
             return 500;
         }
         if (image_) {
@@ -377,16 +398,16 @@ public:
                 }
             }
         }
-        heading_.DrawTo(frame, headingLeft_, 0, 0, kOledHeight);
+        heading_.DrawTo(frame, headingLeft_, 0, 0, frame.height);
         // A text taller than the display moves up after a pause until its end shows, then stays.
-        const int overflow = static_cast<int>(text_.size()) * lineHeight_ - (kOledHeight - textTop_);
+        const int overflow = static_cast<int>(text_.size()) * lineHeight_ - (frame.height - textTop_);
         int offset = 0;
         if (overflow > 0 && elapsedMs > kScrollDelayMs) {
             offset = std::min(overflow, static_cast<int>((elapsedMs - kScrollDelayMs) * kScrollPixelsPerSecond / 1000));
         }
         for (size_t i = 0; i < text_.size(); ++i) {
             text_[i].DrawTo(frame, textLeft_, textTop_ + static_cast<int>(i) * lineHeight_ - offset, textTop_,
-                            kOledHeight);
+                            frame.height);
         }
         if (card_.icon == kIconTalking) {
             return static_cast<DWORD>(kTalkingFrameMs);
@@ -431,12 +452,12 @@ void AddOnScreens::Handle(const GameSenseRequest& request, const std::vector<Add
     } else if (request.endpoint == L"bind_game_event") {
         const std::wstring key = game + L"/" + StringOf(body, L"event");
         if (const JsonValue* handlers = body.Find(L"handlers"); handlers && handlers->type == JsonValue::Type::Array) {
-            // Of several screens bound for displays of different sizes, the one of this display's size wins.
+            // Of several screens bound for displays of different sizes, the one closest to this display's size wins.
             const JsonValue* chosen = nullptr;
             for (const JsonValue& handler : handlers->array) {
                 const std::wstring type = StringOf(handler, L"device-type");
                 if (type.starts_with(L"screened") &&
-                    (!chosen || type == kOwnScreen || StringOf(*chosen, L"device-type") != kOwnScreen)) {
+                    (!chosen || ScreenRank(type, rows_) <= ScreenRank(StringOf(*chosen, L"device-type"), rows_))) {
                     chosen = &handler;
                 }
             }
@@ -551,7 +572,7 @@ void AddOnScreens::HandleBound(const std::wstring& key, const JsonValue& handler
         for (const JsonValue& frame : frames->array) {
             if (const JsonValue* hasText = frame.Find(L"has-text"); hasText && !hasText->BoolOr(true)) {
                 if (std::shared_ptr<const OledBitmap> bitmap =
-                        FrameBitmap(frame, data, StringOf(handler, L"device-type"))) {
+                        FrameBitmap(frame, data, StringOf(handler, L"device-type"), rows_)) {
                     AddOnDisplay display;
                     display.lengthMs = lengthOf(frame);
                     screen.displays.push_back(std::move(display));
@@ -691,7 +712,9 @@ std::optional<AddOnCard> AddOnScreens::IdleCard(ULONGLONG now) const {
 }
 
 void AddOnScreens::Clear() {
+    const int rows = rows_;
     *this = AddOnScreens{};
+    rows_ = rows;
 }
 
 std::shared_ptr<IdleAnimation> CreateAddOnScreen(const AddOnCard& card) {
@@ -727,13 +750,13 @@ DWORD AddOnIdleScreen::Render(ULONGLONG elapsedMs, OledBitmap& frame) {
         if (!drawn_.bitmap) {
             const std::atomic<bool> never{false};
             text_ = CreateAddOnScreen(drawn_);
-            if (!text_->Load(never)) {
+            if (!text_->Load(never, frame.height)) {
                 text_.reset();
             }
         }
     }
     if (drawn_.bitmap) {
-        frame = *drawn_.bitmap;
+        frame.Place(*drawn_.bitmap);
         return kIdlePollMs;
     }
     return text_ ? std::min(kIdlePollMs, text_->Render(elapsedMs - cardStart_, frame)) : kIdlePollMs;

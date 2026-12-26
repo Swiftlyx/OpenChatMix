@@ -132,10 +132,12 @@ bool MicChain::Start(const std::wstring& inputId, const std::wstring& outputId, 
         Stop();
         return false;
     }
+    app_.Start(appExe_, notify_, WM_APP_MIC_APP);
     return true;
 }
 
 void MicChain::Stop() {
+    app_.Stop();
     if (thread_) {
         SetEvent(stopEvent_);
         if (WaitForSingleObject(thread_, kStopTimeoutMs) != WAIT_OBJECT_0) {
@@ -161,6 +163,17 @@ void MicChain::Stop() {
 
 void MicChain::SetSettings(MicDspSettings settings) {
     settings_.store(std::make_shared<const MicDspSettings>(std::move(settings)));
+}
+
+void MicChain::SetApp(const std::wstring& exe, const AppSoundMix& mix) {
+    app_.SetMix(mix);
+    appExe_ = exe;
+    if (app_.Exe() != exe) {
+        app_.Stop();
+        if (running_) {
+            app_.Start(exe, notify_, WM_APP_MIC_APP);
+        }
+    }
 }
 
 void MicChain::Fail(BridgeError error) {
@@ -248,6 +261,7 @@ void MicChain::Run() {
     MicProcessor processor;
     std::vector<float> pending;  // Captured samples short of a whole block.
     float block[kBlock];
+    float listened[kBlock];
     REFERENCE_TIME capturePeriod = 0;
     capture->GetDevicePeriod(&capturePeriod, nullptr);
     REFERENCE_TIME renderLatency = 0;
@@ -334,15 +348,19 @@ void MicChain::Run() {
                     plugin->Process(block, kBlock, 1);
                 }
             }
+            // Listening plays the voice alone: the app is heard by itself already.
+            if (monitoring) {
+                std::memcpy(listened, block, sizeof(block));
+                MicProcessor::Limit(listened, kBlock);
+                monitor.queue.Push(listened, kBlock, 1);
+            }
+            app_.AddTo(block, kBlock);
             MicProcessor::Limit(block, kBlock);
             slowestBlockMs = std::max(slowestBlockMs, millisecondsSince(blockStart));
             for (const float sample : block) {
                 peak = std::max(peak, std::fabs(sample));
             }
             cable.queue.Push(block, kBlock, 1);
-            if (monitoring) {
-                monitor.queue.Push(block, kBlock, 1);
-            }
         }
         pending.erase(pending.begin(), pending.begin() + used);
         plugins.reset();

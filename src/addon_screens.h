@@ -39,7 +39,10 @@ public:
     std::optional<AddOnCard> IdleCard(ULONGLONG now) const;
     // Shows a screen once with the given fields, e.g. while it is being set up.
     void Preview(AddOnEventScreen screen, std::map<std::wstring, std::wstring> fields, ULONGLONG now);
+    // Forgets everything but the display's height.
     void Clear();
+    // The rows of the display the screens are for; of what a program offers, the picture closest to it shows.
+    void SetDisplayRows(int rows) { rows_ = rows; }
     // Your own Discord name, once an event told it; empty before.
     const std::wstring& SelfName() const { return self_; }
 
@@ -61,6 +64,7 @@ private:
     void HandleDiscord(const std::wstring& event, const JsonValue& data, const AddOnSettings* addOn, ULONGLONG now);
     void HandleBound(const std::wstring& key, const JsonValue& handler, const JsonValue& data, ULONGLONG now);
 
+    int rows_ = kOledMaxHeight;
     std::vector<Run> runs_;  // Oldest first.
     std::wstring self_;
     ULONGLONG discordStart_ = 0;  // The helper reports its state when it starts; that is not news.
@@ -70,7 +74,7 @@ private:
     ULONGLONG idleUpdated_ = 0;
 };
 
-// Draws one display on the 128x64 display.
+// Draws one display of an add-on screen.
 std::shared_ptr<IdleAnimation> CreateAddOnScreen(const AddOnCard& card);
 
 // Plays the add-on's idle screen: the display thread draws the latest card it was given, so new frames show

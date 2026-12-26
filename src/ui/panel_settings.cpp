@@ -168,7 +168,7 @@ void Panel::DrawGeneral() {
                                          std::begin(kLanguages)) %
                         languages;
     const CardRow language = DropdownItem(
-        kIdLanguage, T(Text::LanguageLabel), current, languages, [](int index) { return std::wstring(kLanguageLabels[index]); },
+        kIdLanguage, T(Text::LanguageLabel), current, languages, [](int index) { return std::wstring(InfoOf(kLanguages[index]).name); },
         [this](int index) {
             if (kLanguages[index] != CurrentLanguage()) {
                 host_.OnLanguageChanged(kLanguages[index]);
@@ -756,15 +756,15 @@ void Panel::DrawHotkeys() {
     const Palette& p = P();
     DrawHeader(T(Text::Hotkeys));
     float y = BeginSections(BeginScroll(Page::Hotkeys, kHeaderHeight));
-    static_assert(kIdHotkeyRow + static_cast<uint32_t>(kHotkeyCount) <= kIdAddGroup,
-                  "The hotkey rows run into the next IDs");
+    static_assert(kIdMicAppDuck < kIdHotkeyRow, "The fixed IDs run into the hotkey rows");
     const Text labels[kHotkeyCount] = {
         Text::MoreGame,   Text::MoreChat,    Text::Balanced,   Text::MuteGame,    Text::MuteChat,
         Text::MuteMedia,  Text::MuteAux,     Text::NextOutput, Text::NextMicrophone, Text::StartScreensaver,
         Text::GameLouder, Text::GameQuieter, Text::ChatLouder, Text::ChatQuieter, Text::MediaLouder,
-        Text::MediaQuieter, Text::AuxLouder, Text::AuxQuieter, Text::MicLouder,  Text::MicQuieter};
-    // Media and Aux only mean something while their group is in use, the next microphone while the microphone
-    // is processed.
+        Text::MediaQuieter, Text::AuxLouder, Text::AuxQuieter, Text::MicLouder,  Text::MicQuieter,
+        Text::MicAppToggle};
+    // Media and Aux only mean something while their group is in use, the next microphone and the app's sound while
+    // the microphone is processed.
     auto shown = [this](int action) {
         switch (action) {
         case kHotkeyMuteMedia:
@@ -773,7 +773,8 @@ void Panel::DrawHotkeys() {
         case kHotkeyMuteAux:
         case kHotkeyAuxLouder:
         case kHotkeyAuxQuieter: return settings_.AuxAvailable();
-        case kHotkeyNextMicrophone: return settings_.mic.enabled;
+        case kHotkeyNextMicrophone:
+        case kHotkeyMicApp: return settings_.mic.enabled;
         }
         return true;
     };
@@ -839,7 +840,7 @@ void Panel::DrawHotkeys() {
     };
     y = SectionHeading(T(Text::SectionActions), y);
     drawKeys({kHotkeyTowardGame, kHotkeyTowardChat, kHotkeyCenter, kHotkeyMuteGame, kHotkeyMuteChat, kHotkeyMuteMedia,
-              kHotkeyMuteAux, kHotkeyNextOutput, kHotkeyNextMicrophone, kHotkeyScreensaver},
+              kHotkeyMuteAux, kHotkeyNextOutput, kHotkeyNextMicrophone, kHotkeyMicApp, kHotkeyScreensaver},
              Text::HotkeyHintIdle);
 
     // The balance on the mouse wheel while a modifier combination is held.

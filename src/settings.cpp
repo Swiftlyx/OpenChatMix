@@ -11,6 +11,7 @@
 #include <iterator>
 #include <vector>
 
+#include "app_info.h"
 #include "autostart_task.h"
 #include "log.h"
 
@@ -58,7 +59,7 @@ constexpr const wchar_t* kHotkeyKeys[kHotkeyCount] = {L"HotkeyTowardGame", L"Hot
                                                        L"HotkeyScreensaver", L"HotkeyGameLouder", L"HotkeyGameQuieter",
                                                        L"HotkeyChatLouder", L"HotkeyChatQuieter", L"HotkeyMediaLouder",
                                                        L"HotkeyMediaQuieter", L"HotkeyAuxLouder", L"HotkeyAuxQuieter",
-                                                       L"HotkeyMicLouder", L"HotkeyMicQuieter"};
+                                                       L"HotkeyMicLouder", L"HotkeyMicQuieter", L"HotkeyMicApp"};
 constexpr const wchar_t* kThemeNames[] = {L"system", L"light", L"dark"};
 constexpr const wchar_t* kNoiseButtonNames[] = {L"headset", L"transparency", L"nothing"};
 constexpr const wchar_t* kBackdropNames[] = {L"acrylic", L"mica", L"solid"};
@@ -346,6 +347,11 @@ void LoadMic(const std::wstring& path, MicSettings& mic) {
     mic.compressor = ParseName(ReadString(path, kMicSection, L"Compressor", L"off"), kCompressorNames, MicCompressor::Off);
     mic.monitor = ReadSectionInt(path, kMicSection, L"Monitor", 0) != 0;
     mic.order = ParseMicOrder(ReadString(path, kMicSection, L"Order", L""));
+    mic.appSound = ReadSectionInt(path, kMicSection, L"AppSound", 0) != 0;
+    mic.appPath = ReadString(path, kMicSection, L"App", L"");
+    mic.appExe = FileNameOf(mic.appPath);
+    mic.appLevel = std::clamp(ReadSectionInt(path, kMicSection, L"AppLevel", 50), 0, 100);
+    mic.appDuck = ReadSectionInt(path, kMicSection, L"AppDuck", 1) != 0;
     LoadPlugins(path, kMicSection, mic.plugins);
 }
 
@@ -365,6 +371,10 @@ void SaveMic(const std::wstring& path, const MicSettings& mic) {
     add(L"Compressor", kCompressorNames[static_cast<int>(mic.compressor)]);
     add(L"Monitor", mic.monitor ? L"1" : L"0");
     add(L"Order", FormatMicOrder(mic.order));
+    add(L"AppSound", mic.appSound ? L"1" : L"0");
+    add(L"App", mic.appPath.empty() ? mic.appExe : mic.appPath);
+    add(L"AppLevel", std::to_wstring(mic.appLevel));
+    add(L"AppDuck", mic.appDuck ? L"1" : L"0");
     AddPlugins(section, mic.plugins);
     section += L'\0';
     WritePrivateProfileSectionW(kMicSection, section.c_str(), path.c_str());
@@ -563,26 +573,6 @@ IdleAnimationKind ParseIdleAnimation(const std::wstring& text) {
         }
     }
     return IdleAnimationKind::Off;
-}
-
-// The language's code in the settings file.
-const wchar_t* LanguageCode(Language language) {
-    switch (language) {
-    case Language::Ukrainian: return L"uk";
-    case Language::Turkish: return L"tr";
-    case Language::German: return L"de";
-    case Language::English: break;
-    }
-    return L"en";
-}
-
-Language ParseLanguage(const std::wstring& code) {
-    for (const Language language : {Language::Ukrainian, Language::Turkish, Language::German}) {
-        if (_wcsicmp(code.c_str(), LanguageCode(language)) == 0) {
-            return language;
-        }
-    }
-    return Language::English;
 }
 
 const wchar_t* GroupName(AppGroup group) {
@@ -1130,7 +1120,7 @@ Settings LoadSettings(const std::wstring& path) {
         }
     }
     settings.language =
-        ParseLanguage(ReadString(path, kMainSection, L"Language", L"en"));
+        LanguageOf(ReadString(path, kMainSection, L"Language", L"en").c_str());
     const UINT wheel = static_cast<UINT>(wcstoul(ReadString(path, kMainSection, L"WheelModifiers", L"0").c_str(), nullptr, 0));
     if (std::find(std::begin(kWheelModifierChoices), std::end(kWheelModifierChoices), wheel) != std::end(kWheelModifierChoices)) {
         settings.wheelModifiers = wheel;
@@ -1286,7 +1276,7 @@ void SaveSettings(const std::wstring& path, const Settings& settings) {
                                path.c_str());
     WritePrivateProfileStringW(kIdleSection, L"BluetoothIcon",
                                kIconCornerNames[static_cast<size_t>(settings.idleScreen.bluetoothIcon)], path.c_str());
-    WriteString(path, L"Language", LanguageCode(settings.language));
+    WriteString(path, L"Language", InfoOf(settings.language).code);
     for (int action = 0; action < kHotkeyCount; ++action) {
         wchar_t value[16];
         swprintf_s(value, L"0x%06X", PackHotkey(settings.hotkeys[action]));

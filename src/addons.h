@@ -19,9 +19,9 @@ public:
     AddOnHost(const AddOnHost&) = delete;
     AddOnHost& operator=(const AddOnHost&) = delete;
 
-    // run: SteelSeries GG is closed; display: a headset display is there to show on. Starts the server and the
-    // enabled add-ons that can run (one that draws needs the display), or stops everything. UI thread only.
-    void Update(bool run, bool display, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message);
+    // run: SteelSeries GG is closed; displayRows: how tall the headset display is, 0 without one. Starts the server
+    // and the enabled add-ons that can run (one that draws needs the display), or stops everything. UI thread only.
+    void Update(bool run, int displayRows, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message);
     void Stop();
     bool IsServing() const { return server_.IsRunning(); }
     // Whether an add-on that draws on the headset display runs.

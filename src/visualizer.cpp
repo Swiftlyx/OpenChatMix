@@ -19,9 +19,9 @@ constexpr double kFloorDb = -62.0;       // An empty bar.
 constexpr double kCeilingDb = -8.0;      // A full bar; music rarely puts more into one band.
 constexpr double kTiltDbPerOctave = 3.0; // Music has less energy up high; the tilt keeps the right side lively.
 constexpr float kRise = 0.65f;           // Share of the way up a bar goes in one frame.
-constexpr float kFallPerSecond = 90.0f;  // Pixels a bar falls per second.
+constexpr float kFallPerSecond = 1.4f;   // Display heights a bar falls per second.
 constexpr float kPeakHoldMs = 450.0f;
-constexpr float kPeakFallPerSecond = 40.0f;
+constexpr float kPeakFallPerSecond = 0.625f;
 constexpr DWORD kFrameMs = 33;           // The GameDAC takes about 60 ms for a whole frame anyway.
 
 using Complex = std::complex<float>;
@@ -73,6 +73,7 @@ public:
         lastMs_ = elapsedMs;
         const int rate = tap_->Latest(samples_.data(), kFftSize);
         std::array<float, kBars> targets{};
+        const int rows = frame.height;
         if (rate > 0) {
             for (size_t i = 0; i < kFftSize; ++i) {
                 spectrum_[i] = Complex(samples_[i] * window_[i], 0.0f);
@@ -90,7 +91,7 @@ public:
                 const double db = 20.0 * std::log10(BandAmplitude(low, high, binHz) + 1e-9) +
                                   kTiltDbPerOctave * std::log2(std::sqrt(low * high) / 1000.0);
                 targets[bar] = static_cast<float>(
-                    std::clamp((db - kFloorDb) / (kCeilingDb - kFloorDb), 0.0, 1.0) * kOledHeight);
+                    std::clamp((db - kFloorDb) / (kCeilingDb - kFloorDb), 0.0, 1.0) * rows);
             }
         }
         for (int bar = 0; bar < kBars; ++bar) {
@@ -98,23 +99,23 @@ public:
             if (targets[bar] > height) {
                 height += (targets[bar] - height) * kRise;
             } else {
-                height = std::max(targets[bar], height - kFallPerSecond * seconds);
+                height = std::max(targets[bar], height - kFallPerSecond * rows * seconds);
             }
             // The peak mark waits a moment at the highest point, then sinks to the bar.
             if (height >= peaks_[bar]) {
                 peaks_[bar] = height;
                 peakHeld_[bar] = 0.0f;
             } else if ((peakHeld_[bar] += seconds * 1000.0f) > kPeakHoldMs) {
-                peaks_[bar] = std::max(height, peaks_[bar] - kPeakFallPerSecond * seconds);
+                peaks_[bar] = std::max(height, peaks_[bar] - kPeakFallPerSecond * rows * seconds);
             }
             const int left = bar * kBarPitch;
-            const int top = kOledHeight - static_cast<int>(std::lround(height));
-            for (int y = std::max(0, top); y < kOledHeight; ++y) {
+            const int top = rows - static_cast<int>(std::lround(height));
+            for (int y = std::max(0, top); y < rows; ++y) {
                 for (int x = 0; x < kBarWidth; ++x) {
                     frame.Set(left + x, y);
                 }
             }
-            const int peak = kOledHeight - 1 - static_cast<int>(std::lround(peaks_[bar]));
+            const int peak = rows - 1 - static_cast<int>(std::lround(peaks_[bar]));
             if (peaks_[bar] >= 1.0f && peak < top - 1) {
                 for (int x = 0; x < kBarWidth; ++x) {
                     frame.Set(left + x, std::max(0, peak));

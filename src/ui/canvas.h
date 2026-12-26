@@ -14,6 +14,8 @@
 #include <string>
 #include <string_view>
 
+#include "../i18n.h"
+
 namespace ui {
 
 enum class TextStyle {
@@ -111,6 +113,7 @@ private:
     Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> Gradient(float left, float right, float y,
                                                               std::span<const D2D1_COLOR_F> colors);
     IDWriteTextFormat* GlyphFormat(float size);
+    bool CreateFormats();
     std::wstring ResolveFamily(std::initializer_list<const wchar_t*> candidates);
 
     Microsoft::WRL::ComPtr<ID2D1Factory> d2d_;
@@ -125,6 +128,7 @@ private:
     Microsoft::WRL::ComPtr<ID2D1Layer> cutoutLayer_;
     Microsoft::WRL::ComPtr<ID2D1StrokeStyle> roundStroke_;
     std::array<Microsoft::WRL::ComPtr<IDWriteTextFormat>, static_cast<size_t>(TextStyle::Count)> formats_;
+    Language language_ = Language::English;  // The one formats_ are for.
     std::map<int, Microsoft::WRL::ComPtr<IDWriteTextFormat>> glyphFormats_;
     std::wstring iconFamily_;
 };

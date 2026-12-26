@@ -117,6 +117,8 @@ struct MicView {
     std::wstring outputName;  // The cable in use, also when chosen automatically.
     std::wstring status;
     bool error = false;
+    std::wstring appName;         // The app whose sound joins the microphone; empty until one is chosen.
+    bool appUnavailable = false;  // Windows does not let it be captured.
 };
 
 // Peak levels the panel shows, as linear samples (1 is 0 dBFS).
@@ -359,7 +361,7 @@ private:
     enum class FileDialog { BrowseExe, SavePreset, ImportPreset, IdleImage, SaveEqPreset, ImportEqPreset, Plugin, AddOn,
                             ExportSettings, ImportSettings,
                             AddOnImage };
-    enum class AddTarget { Group, Profile };
+    enum class AddTarget { Group, Profile, MicApp };
 
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -424,12 +426,16 @@ private:
     CardRow DropdownItem(uint32_t id, const wchar_t* label, int index, int count,
                          std::function<std::wstring(int)> labelOf, std::function<void(int)> select,
                          const wchar_t* hint = nullptr, float fieldWidth = 200.0f);
+    // A percentage on a slider below its label.
+    CardRow PercentItem(uint32_t id, const wchar_t* label, int percent, std::function<void(int)> set);
     // A label with − value +: a number stepped by the buttons or typed into the value.
     CardRow NumberItem(uint32_t id, const wchar_t* label, const std::wstring& value, bool canDecrease,
                        bool canIncrease, std::function<void()> decrease, std::function<void()> increase,
                        std::function<bool(const std::wstring&)> edit, const wchar_t* hint = nullptr);
-    // Supporting text as a tile of its own.
-    CardRow HintItem(const wchar_t* text);
+    // "Label: value. " with the punctuation of the language, before a hint.
+    static std::wstring LabelledValue(const wchar_t* label, const std::wstring& value);
+    // Supporting text as a tile of its own; error marks a problem.
+    CardRow HintItem(const wchar_t* text, bool error = false);
     // Rows the user reorders by dragging; a press without movement is a click. ids are stable per item.
     // drawRow gets the item and the place it shows at, which differs from it while a row is dragged.
     float DrawDragCard(float y, uint32_t listId, const std::vector<uint32_t>& ids, float rowHeight,
@@ -571,6 +577,8 @@ private:
                           D2D1_COLOR_F accent, D2D1_COLOR_F container, std::function<void(int)> set);
     // The processed microphone's level against 0 dBFS, with a peak hold.
     CardRow MicLevelItem();
+    float DrawMicApp(float y);
+    void ChooseMicApp(const AppItem& app);
 
     // Mixer and groups (panel_mixer.cpp).
     void DrawMixer();

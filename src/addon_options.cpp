@@ -24,15 +24,6 @@ struct CachedOptions {
     bool screen = true;
 };
 
-const wchar_t* LanguageCode(Language language) {
-    switch (language) {
-    case Language::Ukrainian: return L"uk";
-    case Language::Turkish: return L"tr";
-    case Language::German: return L"de";
-    default: return L"en";
-    }
-}
-
 // A label: the string itself, or the one for the language from an object of them, else English, else any.
 std::wstring Localized(const JsonValue* value, const wchar_t* language) {
     if (!value) {
@@ -94,7 +85,7 @@ std::vector<AddOnOption> ReadOptions(const std::wstring& path, Language language
     if (!list || list->type != JsonValue::Type::Array) {
         return options;
     }
-    const wchar_t* code = LanguageCode(language);
+    const wchar_t* code = InfoOf(language).code;
     for (const JsonValue& entry : list->array) {
         const std::wstring type = StringOf(entry, L"type");
         AddOnOption option;
@@ -221,7 +212,7 @@ std::wstring RevealAddOnSecret(const std::wstring& stored) {
 }
 
 std::wstring AddOnText(const JsonValue* value) {
-    return Localized(value, LanguageCode(CurrentLanguage()));
+    return Localized(value, InfoOf(CurrentLanguage()).code);
 }
 
 std::map<std::wstring, std::wstring> AddOnLaunchOptions(const AddOnSettings& addOn) {
@@ -290,7 +281,7 @@ AddOnQueryResult QueryAddOn(const std::wstring& path, const std::wstring& key, c
     }
     SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
     std::wstring command = QuoteArgument(path) + L" --openchatmix-query " + QuoteArgument(key) +
-                           L" --openchatmix-language " + LanguageCode(CurrentLanguage());
+                           L" --openchatmix-language " + InfoOf(CurrentLanguage()).code;
     if (!text.empty()) {
         command += L" --openchatmix-text " + QuoteArgument(text);
     }

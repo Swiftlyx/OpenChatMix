@@ -838,6 +838,9 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
 
 float Panel::DrawVisualizer(float y) {
     y = SectionTitle(T(Text::Visualizer), y);
+    if (features_->oled.experimental) {
+        y = PageHint(T(Text::DisplayExperimental), y);
+    }
     const VisualizerSettings& visualizer = settings_.visualizer;
     std::vector<CardRow> rows{SwitchItem(kIdVisualizer, T(Text::VisualizerShow), visualizer.enabled, [this] {
         Edit([](Settings& s) { s.visualizer.enabled = !s.visualizer.enabled; });

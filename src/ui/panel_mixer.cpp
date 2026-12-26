@@ -440,6 +440,9 @@ void Panel::DrawMixerSummary() {
          [this] { Edit([](Settings& s) { s.ducking.enabled = !s.ducking.enabled; }); }},
         {L"monitor", Text::MicMonitor, settings_.mic.monitor, false, settings_.mic.enabled,
          [this] { Edit([](Settings& s) { s.mic.monitor = !s.mic.monitor; }); }},
+        {L"appsound", Text::MicAppToggle, settings_.mic.appSound, false,
+         settings_.mic.enabled && !settings_.mic.appExe.empty(),
+         [this] { Edit([](Settings& s) { s.mic.appSound = !s.mic.appSound; }); }},
         {L"popups", Text::ShowPopups, settings_.popups, true, true,
          [this] { Edit([](Settings& s) { s.popups = !s.popups; }); }},
         {L"battery", Text::BatteryAlert, settings_.battery.enabled, true,
@@ -913,8 +916,9 @@ void Panel::DrawAppRow(const AppItem& app, float top) {
 
 void Panel::DrawAddApp() {
     const Palette& p = P();
-    const bool profile = addTarget_ == AddTarget::Profile;
-    DrawHeader(profile ? T(Text::AddGame) : T(Text::AddApp));
+    DrawHeader(T(addTarget_ == AddTarget::Profile  ? Text::AddGame
+                 : addTarget_ == AddTarget::MicApp ? Text::MicAppToggle
+                                                   : Text::AddApp));
 
     // Search field: a fully rounded bar, as Material 3 search bars are.
     const D2D1_RECT_F search{kGutter, kHeaderHeight, width_ - kGutter, kHeaderHeight + kRowHeight};
@@ -932,7 +936,7 @@ void Panel::DrawAddApp() {
     canvas_.FillRect({caret, middle - 10.0f, caret + 1.5f, middle + 10.0f}, p.primary);
 
     float top = search.bottom + design::kGroupGap;
-    if (!profile) {
+    if (addTarget_ == AddTarget::Group) {
         const std::vector<AppGroup> groups = AvailableGroups();
         const float labelRight = kInset + canvas_.Measure(T(Text::AddTo), TextStyle::BodyMedium);
         canvas_.Text(T(Text::AddTo), {kInset, top, labelRight + 1.0f, top + design::kControlHeight},
@@ -975,6 +979,7 @@ void Panel::DrawAddApp() {
 
 void Panel::DrawRunningRow(const AppItem& app, float top) {
     const Palette& p = P();
+    const bool group = addTarget_ == AddTarget::Group;
     const bool profile = addTarget_ == AddTarget::Profile;
     const uint32_t id = HashId(kKindRunning, app.exe);
     const float middle = top + kAppRowHeight / 2.0f;
@@ -983,9 +988,9 @@ void Panel::DrawRunningRow(const AppItem& app, float top) {
     const float textRight = TrailingIconCenter() - design::kSpace4;
     canvas_.Text(app.name, {textLeft, middle - 19.0f, textRight, middle + 1.0f}, TextStyle::BodyLarge, p.onSurface);
     std::wstring detail = app.exe;
-    if (!profile && app.ignored) {
+    if (group && app.ignored) {
         detail += std::wstring(L" · ") + T(Text::OutOfChatMix);
-    } else if (!profile && app.group != AppGroup::Game) {
+    } else if (group && app.group != AppGroup::Game) {
         detail += std::wstring(L" · ") + GroupName(app.group);
     }
     canvas_.Text(detail, {textLeft, middle + 1.0f, textRight, middle + 18.0f}, TextStyle::BodySmall,
@@ -994,11 +999,14 @@ void Panel::DrawRunningRow(const AppItem& app, float top) {
                                              [&](const GameProfile& item) {
                                                  return _wcsicmp(item.exe.c_str(), app.exe.c_str()) == 0;
                                              })
-                               : !app.ignored && app.group == addGroup_;
+                       : group ? !app.ignored && app.group == addGroup_
+                               : _wcsicmp(settings_.mic.appExe.c_str(), app.exe.c_str()) == 0;
     canvas_.Glyph(added ? kGlyphCheck : kGlyphAdd, {TrailingIconCenter(), middle}, 16.0f,
                   added ? p.primary : p.onSurfaceVariant);
-    AddHit({TileRect(top, kAppRowHeight), id, [this, app, profile] {
-                if (profile) {
+    AddHit({TileRect(top, kAppRowHeight), id, [this, app, group, profile] {
+                if (!group && !profile) {
+                    ChooseMicApp(app);
+                } else if (profile) {
                     Edit([app](Settings& s) {
                         const bool known = std::any_of(
                             s.profiles.begin(), s.profiles.end(),

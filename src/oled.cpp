@@ -13,10 +13,18 @@ namespace {
 
 constexpr uint8_t kDrawCommand = 0x93;
 constexpr uint8_t kReturnCommand = 0x95;
+constexpr uint8_t kFrameCommand = 0xD2;
+constexpr uint8_t kFrameReturnCommand = 0xD0;
 constexpr int kHeaderSize = 6;          // [id] 93 [x] [y] [width] [height]
+constexpr int kFrameHeaderSize = 2;     // [id] D2
 constexpr int kMaxRegionWidth = 64;     // Wider regions are split, as the device expects.
 constexpr int kSendAttempts = 3;
 constexpr ULONGLONG kFullRedrawMs = 5000;  // Also repairs anything the device drew in between.
+// Whole pictures take the Arctis Pro Wireless about 9 ms each. SteelSeries GG sends one every 0.4 s, changed or not,
+// so an unchanged one goes out again after a second; moving ones keep to a pace that leaves room for commands.
+constexpr DWORD kFrameRepeatMs = 1000;
+constexpr ULONGLONG kFrameRedrawMs = 900;  // Below the repeat, as ticks come in steps of 16 ms.
+constexpr DWORD kFrameShortestMs = 50;
 // Right after taking over, the device may still finish drawing its own screen over the first frames,
 // so whole frames are sent at short intervals for a while.
 constexpr ULONGLONG kTakeoverMs = 2000;
@@ -51,9 +59,12 @@ OledDisplay::~OledDisplay() {
 
 bool OledDisplay::Open(const DisplayCollection& collection) {
     Close();
-    // One report must hold at least a 64x64 block, which also sets the frame rate (two reports per frame).
-    constexpr int kMinFeatureLength = kHeaderSize + kMaxRegionWidth * kOledHeight / 8;
-    if (collection.featureLength < kMinFeatureLength || collection.outputLength < 2) {
+    // One report must hold at least a 64 pixels wide block, which also sets the frame rate (two reports per frame),
+    // or the whole picture.
+    const int minFeatureLength = collection.spec.protocol == OledProtocol::Frames
+                                     ? kFrameHeaderSize + kOledWidth * collection.spec.height / 8
+                                     : kHeaderSize + kMaxRegionWidth * collection.spec.height / 8;
+    if (!collection.spec || collection.featureLength < minFeatureLength || collection.outputLength < 2) {
         Log("display: unsupported report sizes (feature %u, out %u)", collection.featureLength,
             collection.outputLength);
         return false;
@@ -67,6 +78,7 @@ bool OledDisplay::Open(const DisplayCollection& collection) {
     featureLength_ = collection.featureLength;
     outputLength_ = collection.outputLength;
     reportId_ = collection.reportId;
+    spec_ = collection.spec;
     stop_ = false;
     playing_ = false;
     wake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -184,6 +196,9 @@ void OledDisplay::Run() {
     // Frames live on the heap; together they would take 16 KB of the thread's stack.
     const auto shown = std::make_unique<OledBitmap>();
     const auto frame = std::make_unique<OledBitmap>();
+    shown->height = frame->height = spec_.height;
+    const bool frames = spec_.protocol == OledProtocol::Frames;
+    const ULONGLONG redrawMs = frames ? kFrameRedrawMs : kFullRedrawMs;
     DWORD wait = INFINITE;
 
     for (;;) {
@@ -231,7 +246,7 @@ void OledDisplay::Run() {
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
             bool ok = false;
             try {
-                ok = current->Load(stop_);
+                ok = current->Load(stop_, spec_.height);
             } catch (const std::exception&) {
                 Log("display: out of memory while loading the animation");
             }
@@ -254,6 +269,7 @@ void OledDisplay::Run() {
 
         const ULONGLONG frameStart = GetTickCount64();
         frame->Clear();
+        frame->height = spec_.height;
         DWORD delay = current->Render(frameStart - start, *frame);
         if (const uint8_t badge = badge_.load(); badge != 0 && !overlay) {
             delay = std::min(delay, DrawBadge(*frame, badge, frameStart));
@@ -264,7 +280,7 @@ void OledDisplay::Run() {
             resumed = frameStart;
         }
         const bool takeover = frameStart - start < kTakeoverMs || frameStart - resumed < kTakeoverMs;
-        const bool full = !shownValid || takeover || frameStart - lastFull >= kFullRedrawMs;
+        const bool full = !shownValid || takeover || frameStart - lastFull >= redrawMs;
         // Pause() may have been called while the frame was rendered.
         if (!playing_ && !overlaid_) {
             SetEvent(wake_);
@@ -306,7 +322,10 @@ void OledDisplay::Run() {
             }
         }
         const ULONGLONG spent = GetTickCount64() - frameStart;
-        const DWORD next = takeover ? std::min(delay, kTakeoverFrameMs) : delay;
+        DWORD next = takeover ? std::min(delay, kTakeoverFrameMs) : delay;
+        if (frames) {
+            next = std::clamp(next, kFrameShortestMs, kFrameRepeatMs);
+        }
         wait = next > spent ? static_cast<DWORD>(next - spent) : 0;
     }
 
@@ -320,18 +339,28 @@ void OledDisplay::Run() {
 }
 
 bool OledDisplay::Draw(const OledBitmap& frame, const OledBitmap* shown, bool& interrupted) {
+    if (spec_.protocol == OledProtocol::Frames) {
+        if (shown && *shown == frame) {
+            return true;
+        }
+        if (holding_ && !overlaid_) {
+            interrupted = true;
+            return true;
+        }
+        return SendFrame(frame);
+    }
     // Only the bounding box of the changed pixels is sent: every report takes the device about
     // 30 ms regardless of its size.
     int left = 0;
     int top = 0;
     int right = kOledWidth;  // Exclusive.
-    int bottom = kOledHeight;
+    int bottom = frame.height;
     if (shown) {
         left = kOledWidth;
-        top = kOledHeight;
+        top = frame.height;
         right = 0;
         bottom = 0;
-        for (int y = 0; y < kOledHeight; ++y) {
+        for (int y = 0; y < frame.height; ++y) {
             for (int x = 0; x < kOledWidth; ++x) {
                 if (frame.pixels[y * kOledWidth + x] != shown->pixels[y * kOledWidth + x]) {
                     left = std::min(left, x);
@@ -380,6 +409,25 @@ bool OledDisplay::SendRegion(const OledBitmap& frame, int left, int top, int wid
             }
         }
     }
+    return Send(report);
+}
+
+bool OledDisplay::SendFrame(const OledBitmap& frame) {
+    std::vector<uint8_t> report(featureLength_, 0);
+    report[0] = reportId_;
+    report[1] = kFrameCommand;
+    for (int y = 0; y < frame.height; ++y) {
+        for (int x = 0; x < kOledWidth; ++x) {
+            if (frame.Get(x, y)) {
+                report[kFrameHeaderSize + y / 8 * kOledWidth + x] |= static_cast<uint8_t>(1u << (y % 8));
+            }
+        }
+    }
+    return Send(report);
+}
+
+// Sends a drawing report, again after a pause when it fails.
+bool OledDisplay::Send(std::vector<uint8_t>& report) {
     for (int attempt = 1; attempt <= kSendAttempts; ++attempt) {
         const ULONGLONG before = GetTickCount64();
         const bool sent = HidD_SetFeature(handle_, report.data(), featureLength_);
@@ -419,7 +467,7 @@ DWORD OledDisplay::DrawBadge(OledBitmap& frame, uint8_t badge, ULONGLONG now) {
     const bool right = corner == OledCorner::TopRight || corner == OledCorner::BottomRight;
     const bool bottom = corner == OledCorner::BottomLeft || corner == OledCorner::BottomRight;
     const int left = right ? kOledWidth - kBadgeMargin - kBoxWidth - shift[0] : kBadgeMargin + shift[0];
-    const int top = bottom ? kOledHeight - kBadgeMargin - kBoxHeight - shift[1] : kBadgeMargin + shift[1];
+    const int top = bottom ? frame.height - kBadgeMargin - kBoxHeight - shift[1] : kBadgeMargin + shift[1];
     ULONGLONG next = kBadgeShiftMs - now % kBadgeShiftMs;
     const auto blink = static_cast<OledBlink>((badge >> kBadgeBlinkShift) & 0x03);
     if (blink != OledBlink::None) {
@@ -449,7 +497,7 @@ bool OledDisplay::ReturnToDevice() {
         GetTickCount64() - stats_.since, stats_.reports, stats_.retries, stats_.slowestMs);
     std::vector<uint8_t> report(outputLength_, 0);
     report[0] = reportId_;
-    report[1] = kReturnCommand;
+    report[1] = spec_.protocol == OledProtocol::Frames ? kFrameReturnCommand : kReturnCommand;
     DWORD written = 0;
     if (!WriteFile(handle_, report.data(), outputLength_, &written, nullptr)) {
         Log("display: return to device failed, error %lu", GetLastError());

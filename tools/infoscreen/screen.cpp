@@ -1,5 +1,5 @@
-// Draws everything on one 128x64 screen: the track at the top, the PC's figures in two columns of cells, the weather
-// at the bottom. Figures use a built-in pixel font with digits of one width, so values do not shift as they change;
+// Draws everything on one screen: the track at the top, the PC's figures in two columns of cells, the weather at the
+// bottom. A 48 pixel tall screen gets closer rows, so two of figures still fit between the track and the weather. Figures use a built-in pixel font with digits of one width, so values do not shift as they change;
 // the track and the place use GDI's text, which covers every script. Against burn-in the whole picture drifts by up
 // to 3 pixels sideways and 2 up and down, one pixel at a time, and fans that do not fit take turns. A fan's icon
 // turns while the fan spins, faster as it spins faster.
@@ -20,6 +20,7 @@ constexpr int kContentWidth = 120;  // Leaves room for the drift on both sides.
 constexpr int kContentLeft = (kScreenWidth - kContentWidth) / 2;
 constexpr int kDriftX = 3;
 constexpr int kDriftY = 2;
+constexpr int kLowDriftY = 1;  // On a screen lower than 64 pixels.
 constexpr double kDriftPeriodXMs = 170000.0;
 constexpr double kDriftPeriodYMs = 110000.0;
 constexpr int kColumnGap = 8;
@@ -29,8 +30,8 @@ constexpr int kCellWidth = (kContentWidth - kColumnGap) / 2;
 constexpr int kFirstValueInset = 22;
 constexpr int kValueGap = 2;  // The least room between a label and its values where they are tight.
 constexpr int kGlyphHeight = 7;
-constexpr int kStatPitch = kGlyphHeight + 3;
-constexpr int kTextRowGap = 3;
+constexpr int kRowGap = 3;     // Between the rows, of text and of figures.
+constexpr int kLowRowGap = 2;  // On a screen lower than 64 pixels.
 constexpr int kIconSize = 9;
 constexpr int kIconGap = 3;
 constexpr ULONGLONG kScrollPauseMs = 2000;
@@ -557,14 +558,20 @@ std::string Utf8(const std::wstring& text) {
 }
 
 void DrawScreen(const ScreenData& data, ULONGLONG elapsedMs, Frame& frame, bool& scrolling) {
+    const int screenHeight = frame.height;
     frame = Frame{};
+    frame.height = screenHeight;
     scrolling = false;
+    const bool low = screenHeight < kMaxScreenHeight;
+    const int driftY = low ? kLowDriftY : kDriftY;
+    const int rowGap = low ? kLowRowGap : kRowGap;
+    const int statPitch = kGlyphHeight + rowGap;
     const Options& options = data.options;
     const Readings& readings = data.readings;
     const double t = static_cast<double>(elapsedMs);
     const double pi = 3.14159265358979323846;
     const int dx = static_cast<int>(std::lround(kDriftX * std::sin(2.0 * pi * t / kDriftPeriodXMs)));
-    const int dy = static_cast<int>(std::lround(kDriftY * std::sin(2.0 * pi * t / kDriftPeriodYMs + 1.0)));
+    const int dy = static_cast<int>(std::lround(driftY * std::sin(2.0 * pi * t / kDriftPeriodYMs + 1.0)));
 
     // The figures, in the order they are listed in the panel.
     std::vector<Cell> cells;
@@ -640,14 +647,15 @@ void DrawScreen(const ScreenData& data, ULONGLONG elapsedMs, Frame& frame, bool&
     const int textHeight = regular.Height();
     int fixedHeight = 0;
     if (track) {
-        fixedHeight += textHeight + kTextRowGap;
+        fixedHeight += textHeight + rowGap;
     }
     if (weather) {
         fixedHeight += textHeight;
     }
     // As many rows of figures as fit: the track and the weather leave more room while they are off or nothing plays.
     // The processors and the memory come first; fans that do not fit after them take turns, a page at a time.
-    const int maxRows = std::max(0, (kScreenHeight - 2 * kDriftY - fixedHeight + (weather ? 0 : 3)) / kStatPitch);
+    const int maxRows =
+        std::max(0, (screenHeight - 2 * driftY - fixedHeight + (weather ? 0 : rowGap)) / statPitch);
     std::vector<Slot> places;
     int row = 0;
     int column = 0;
@@ -682,13 +690,13 @@ void DrawScreen(const ScreenData& data, ULONGLONG elapsedMs, Frame& frame, bool&
         }
     }
     // The height of the fullest page, so the picture keeps its place while fans take turns.
-    const int statsHeight = statRows ? statRows * kStatPitch - (weather ? 0 : 3) : 0;
+    const int statsHeight = statRows ? statRows * statPitch - (weather ? 0 : rowGap) : 0;
     const int height = fixedHeight + statsHeight;
     if (height == 0) {
         return;
     }
     const int left = kContentLeft + dx;
-    int top = (kScreenHeight - height) / 2 + dy;
+    int top = (screenHeight - height) / 2 + dy;
 
     if (track) {
         const std::wstring text = data.track->artist.empty()  ? data.track->title
@@ -710,7 +718,7 @@ void DrawScreen(const ScreenData& data, ULONGLONG elapsedMs, Frame& frame, bool&
             bits.Draw(frame, textLeft - offset, top, textLeft, textRight);
             bits.Draw(frame, textLeft - offset + loop, top, textLeft, textRight);
         }
-        top += textHeight + kTextRowGap;
+        top += textHeight + rowGap;
     }
 
     for (size_t i = 0; i < shownCells.size(); ++i) {
@@ -719,7 +727,7 @@ void DrawScreen(const ScreenData& data, ULONGLONG elapsedMs, Frame& frame, bool&
         const int cellLeft = left + place.column * (kCellWidth + kColumnGap);
         // A cell that takes the whole row grows only as far as its values need, so they stay beside the label.
         const int width = place.wide ? std::min(kContentWidth, NaturalWidth(cell, icons) + 1) : kCellWidth;
-        DrawCell(frame, cell, icons, cellLeft, top + place.row * kStatPitch, width, elapsedMs);
+        DrawCell(frame, cell, icons, cellLeft, top + place.row * statPitch, width, elapsedMs);
     }
     top += statsHeight;
 

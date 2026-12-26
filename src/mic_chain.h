@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "app_sound.h"
 #include "audio_bridge.h"
 #include "mic_dsp.h"
 #include "plugin_host.h"
@@ -37,6 +38,11 @@ public:
     // The plugins to run, in order; the caller keeps them alive. Returns once the audio thread no
     // longer uses the previous list, so plugins left out of it may be destroyed.
     void SetPlugins(PluginList plugins) { plugins_.Set(std::move(plugins)); }
+    // The app whose sound joins the microphone after its effects and plugins; empty for none. It is captured while
+    // the chain runs; WM_APP_MIC_APP goes to notifyWindow when AppUnavailable() changes.
+    void SetApp(const std::wstring& exe, const AppSoundMix& mix);
+    void SetAppMix(const AppSoundMix& mix) { app_.SetMix(mix); }
+    bool AppUnavailable() const { return app_.IsUnavailable(); }
     int LatencyMs() const { return latencyMs_; }
     // Largest output sample since the last call.
     float TakePeak() { return peak_.exchange(0.0f); }
@@ -46,6 +52,8 @@ private:
     void Run();
     void Fail(BridgeError error);
 
+    AppSound app_;
+    std::wstring appExe_;
     std::wstring input_;
     std::wstring output_;
     std::wstring monitor_;

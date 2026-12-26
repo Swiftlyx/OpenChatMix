@@ -49,11 +49,14 @@ AddOnHost::~AddOnHost() {
     Stop();
 }
 
-void AddOnHost::Update(bool run, bool display, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message) {
+void AddOnHost::Update(bool run, int displayRows, const std::vector<AddOnSettings>& addOns, HWND notify, UINT message) {
+    if (displayRows > 0) {
+        server_.SetDisplayRows(displayRows);
+    }
     std::vector<std::pair<std::wstring, std::wstring>> wanted;  // Path and options.
     if (run) {
         for (const AddOnSettings& addOn : addOns) {
-            if (addOn.enabled && IsFile(addOn.path) && (display || !AddOnNeedsScreen(addOn.path))) {
+            if (addOn.enabled && IsFile(addOn.path) && (displayRows > 0 || !AddOnNeedsScreen(addOn.path))) {
                 wanted.emplace_back(addOn.path, EncodeAddOnOptions(AddOnLaunchOptions(addOn)));
             }
         }

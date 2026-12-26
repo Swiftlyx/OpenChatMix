@@ -150,7 +150,7 @@ public:
             star.z -= kSpeed * seconds;
             int x = 0;
             int y = 0;
-            if (star.z <= kNear || !Project(star, x, y)) {
+            if (star.z <= kNear || !Project(star, frame.height, x, y)) {
                 Spawn(star, false);
                 continue;
             }
@@ -176,11 +176,11 @@ private:
     static constexpr float kCloseDepth = 0.3f;  // Closer stars are drawn 2x2.
     static constexpr DWORD kFrameMs = 66;
 
-    static bool Project(const Star& star, int& x, int& y) {
+    static bool Project(const Star& star, int height, int& x, int& y) {
         constexpr float kScale = kOledWidth / 2.0f;
         x = static_cast<int>(std::lround(kOledWidth / 2.0f + star.x / star.z * kScale));
-        y = static_cast<int>(std::lround(kOledHeight / 2.0f + star.y / star.z * kScale));
-        return x >= 0 && x < kOledWidth && y >= 0 && y < kOledHeight;
+        y = static_cast<int>(std::lround(height / 2.0f + star.y / star.z * kScale));
+        return x >= 0 && x < kOledWidth && y >= 0 && y < height;
     }
 
     void Spawn(Star& star, bool anyDepth) {
@@ -201,11 +201,14 @@ public:
         SYSTEMTIME now;
         GetLocalTime(&now);
         const int minute = now.wDay * 1440 + now.wHour * 60 + now.wMinute;
-        if (minute != minute_) {
+        if (minute != minute_ || frame.height != height_) {
             minute_ = minute;
+            height_ = frame.height;
+            // On a lower display the time is smaller, so the clock still has room to move.
+            const int timePixels = height_ < kOledMaxHeight ? kLowTimePixels : kTimePixels;
             wchar_t text[64] = {};
             GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &now, nullptr, text, 64);
-            time_ = FitText(text, L"Segoe UI Semibold", 34, FW_SEMIBOLD, kOledWidth - 4);
+            time_ = FitText(text, L"Segoe UI Semibold", timePixels, FW_SEMIBOLD, kOledWidth - 4);
             text[0] = L'\0';
             GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &now, L"ddd d MMM", text, 64, nullptr);
             date_ = FitText(text, L"Segoe UI", 13, FW_SEMIBOLD, kOledWidth - 4);
@@ -213,7 +216,7 @@ public:
         const int width = std::max(time_.width, date_.width);
         const int height = time_.height + kGap + date_.height;
         const int left = BouncePosition(elapsedMs, kSpeedX, kOledWidth - width);
-        const int top = BouncePosition(elapsedMs, kSpeedY, kOledHeight - height);
+        const int top = BouncePosition(elapsedMs, kSpeedY, height_ - height);
         time_.DrawTo(frame, left + (width - time_.width) / 2, top);
         date_.DrawTo(frame, left + (width - date_.width) / 2, top + time_.height + kGap);
         return kFrameMs;
@@ -221,10 +224,13 @@ public:
 
 private:
     static constexpr int kGap = 5;
+    static constexpr int kTimePixels = 34;
+    static constexpr int kLowTimePixels = 28;
     static constexpr double kSpeedX = 0.5;  // Pixels per second.
     static constexpr double kSpeedY = 0.3;
     static constexpr DWORD kFrameMs = 500;
     int minute_ = -1;
+    int height_ = 0;
     Sprite time_;
     Sprite date_;
 };
@@ -233,7 +239,9 @@ private:
 class Life final : public IdleAnimation {
 public:
     DWORD Render(ULONGLONG elapsedMs, OledBitmap& frame) override {
-        if (cells_.empty() || elapsedMs < lastStepMs_ || elapsedMs - seededMs_ >= kReseedMs) {
+        if (cells_.empty() || frame.height != height_ || elapsedMs < lastStepMs_ ||
+            elapsedMs - seededMs_ >= kReseedMs) {
+            height_ = frame.height;
             Seed(elapsedMs);
         } else if (elapsedMs - lastStepMs_ >= kStepMs) {
             lastStepMs_ = elapsedMs;
@@ -254,7 +262,7 @@ private:
     static constexpr int kMinPopulation = 24;
 
     void Seed(ULONGLONG elapsedMs) {
-        cells_.assign(kOledWidth * kOledHeight, 0);
+        cells_.assign(static_cast<size_t>(kOledWidth) * height_, 0);
         for (auto& cell : cells_) {
             cell = random_.Next() % 4 == 0 ? 1 : 0;
         }
@@ -266,14 +274,14 @@ private:
     bool Step() {
         std::vector<uint8_t> next(cells_.size(), 0);
         int population = 0;
-        for (int y = 0; y < kOledHeight; ++y) {
+        for (int y = 0; y < height_; ++y) {
             for (int x = 0; x < kOledWidth; ++x) {
                 int neighbours = 0;
                 for (int dy = -1; dy <= 1; ++dy) {
                     for (int dx = -1; dx <= 1; ++dx) {
                         if (dx || dy) {
                             const int nx = (x + dx + kOledWidth) % kOledWidth;
-                            const int ny = (y + dy + kOledHeight) % kOledHeight;
+                            const int ny = (y + dy + height_) % height_;
                             neighbours += cells_[ny * kOledWidth + nx];
                         }
                     }
@@ -296,6 +304,7 @@ private:
     }
 
     Random random_{static_cast<uint32_t>(GetTickCount64()) ^ 0xA5A5A5A5u};
+    int height_ = 0;
     std::vector<uint8_t> cells_;
     std::vector<int> populations_;
     ULONGLONG seededMs_ = 0;
@@ -325,13 +334,13 @@ UINT MetadataUInt(IWICMetadataQueryReader* reader, const wchar_t* name, UINT fal
     return result;
 }
 
-// Still image or animated GIF, letterboxed to 128x64 with ordered dithering. GIF frames are composed
+// Still image or animated GIF, letterboxed to the display with ordered dithering. GIF frames are composed
 // with their disposal methods and played in real time; frames the display cannot keep up with are skipped.
 class ImageAnimation final : public IdleAnimation {
 public:
     explicit ImageAnimation(std::wstring path) : path_(std::move(path)) {}
 
-    bool Load(const std::atomic<bool>& cancel) override;
+    bool Load(const std::atomic<bool>& cancel, int height) override;
 
     DWORD Render(ULONGLONG elapsedMs, OledBitmap& frame) override {
         if (frames_.size() == 1) {
@@ -349,7 +358,7 @@ public:
     }
 
 private:
-    using Packed = std::array<uint8_t, kOledWidth * kOledHeight / 8>;  // Row-major bits.
+    using Packed = std::array<uint8_t, kOledWidth * kOledMaxHeight / 8>;  // Row-major bits.
     static constexpr ULONGLONG kDriftMs = 30000;
     static constexpr size_t kMaxFrames = 12000;      // About 12 MB of frames.
     static constexpr UINT kMaxCanvas = 1920;         // Largest GIF canvas side.
@@ -358,13 +367,13 @@ private:
     // Pixels decoded for one GIF at most (about a minute of work); later frames are left out.
     static constexpr UINT64 kMaxDecodedPixels = 4'000'000'000;
     static constexpr UINT kStillLimitX = 4 * kOledWidth;  // Still images are scaled down to this first.
-    static constexpr UINT kStillLimitY = 4 * kOledHeight;
+    static constexpr UINT kStillLimitY = 4 * kOledMaxHeight;
     static constexpr int kSamples = 4;               // Per axis, per display pixel.
 
     void PrepareSampling(UINT width, UINT height);
     Packed Quantize(const std::vector<uint32_t>& canvas, UINT width) const;
     static void Unpack(const Packed& packed, OledBitmap& frame, int dx, int dy) {
-        for (int y = 0; y < kOledHeight; ++y) {
+        for (int y = 0; y < frame.height; ++y) {
             for (int x = 0; x < kOledWidth; ++x) {
                 const int bit = y * kOledWidth + x;
                 if (packed[bit / 8] & (0x80 >> (bit % 8))) {
@@ -375,6 +384,7 @@ private:
     }
 
     std::wstring path_;
+    int height_ = kOledMaxHeight;  // Rows of the display the frames were made for.
     std::vector<Packed> frames_;
     std::vector<ULONGLONG> ends_;  // Cumulative end time of each frame.
     // Letterboxed placement and source sample coordinates for every display pixel.
@@ -387,11 +397,11 @@ private:
 };
 
 void ImageAnimation::PrepareSampling(UINT width, UINT height) {
-    const double scale = std::min(static_cast<double>(kOledWidth) / width, static_cast<double>(kOledHeight) / height);
+    const double scale = std::min(static_cast<double>(kOledWidth) / width, static_cast<double>(height_) / height);
     outWidth_ = std::clamp(static_cast<int>(std::lround(width * scale)), 1, kOledWidth);
-    outHeight_ = std::clamp(static_cast<int>(std::lround(height * scale)), 1, kOledHeight);
+    outHeight_ = std::clamp(static_cast<int>(std::lround(height * scale)), 1, height_);
     outLeft_ = (kOledWidth - outWidth_) / 2;
-    outTop_ = (kOledHeight - outHeight_) / 2;
+    outTop_ = (height_ - outHeight_) / 2;
     sampleX_.resize(static_cast<size_t>(outWidth_) * kSamples);
     sampleY_.resize(static_cast<size_t>(outHeight_) * kSamples);
     for (size_t i = 0; i < sampleX_.size(); ++i) {
@@ -429,10 +439,13 @@ ImageAnimation::Packed ImageAnimation::Quantize(const std::vector<uint32_t>& can
     return packed;
 }
 
-bool ImageAnimation::Load(const std::atomic<bool>& cancel) {
-    if (!frames_.empty()) {
+bool ImageAnimation::Load(const std::atomic<bool>& cancel, int displayHeight) {
+    if (!frames_.empty() && displayHeight == height_) {
         return true;
     }
+    height_ = displayHeight;
+    frames_.clear();
+    ends_.clear();
     ComPtr<IWICImagingFactory> factory;
     ComPtr<IWICBitmapDecoder> decoder;
     if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||

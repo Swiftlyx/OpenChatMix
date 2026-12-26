@@ -4,8 +4,10 @@
 
 #include <appmodel.h>
 #include <dwmapi.h>
+#include <tlhelp32.h>
 
 #include <algorithm>
+#include <map>
 
 namespace {
 
@@ -212,4 +214,34 @@ void OpenWithExplorer(const std::wstring& target) {
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
     }
+}
+
+std::vector<DWORD> RootProcesses(const std::function<bool(DWORD pid, const std::wstring& exe)>& belongs) {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) {
+        return {};
+    }
+    std::map<DWORD, DWORD> members;  // Process to parent.
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
+        if (entry.th32ProcessID && belongs(entry.th32ProcessID, entry.szExeFile)) {
+            members[entry.th32ProcessID] = entry.th32ParentProcessID;
+        }
+    }
+    CloseHandle(snapshot);
+    std::vector<DWORD> roots;
+    for (const auto& [pid, parent] : members) {
+        if (!members.count(parent)) {
+            roots.push_back(pid);
+        }
+    }
+    return roots;
+}
+
+std::vector<DWORD> RootProcesses(const std::wstring& exe) {
+    if (exe.empty()) {
+        return {};
+    }
+    return RootProcesses([&exe](DWORD, const std::wstring& name) { return _wcsicmp(name.c_str(), exe.c_str()) == 0; });
 }

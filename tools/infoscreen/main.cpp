@@ -1,5 +1,5 @@
 // OpenChatMix Info Screen: reads the options OpenChatMix passes, gathers the figures on threads of their own and sends
-// the screen to OpenChatMix's GameSense server as a 128x64 bitmap: often while it shows, every two seconds while it
+// the screen to OpenChatMix's GameSense server as a bitmap of the display's size: often while it shows, every two seconds while it
 // does not. Also renders a picture of the screen for the README (--png) and lists what the sensors see (--sources).
 
 #include "infoscreen.h"
@@ -24,6 +24,7 @@ namespace {
 constexpr char kGame[] = "OPENCHATMIX_INFO";
 constexpr char kEvent[] = "SCREEN";
 constexpr wchar_t kOptionsResource[] = L"OPENCHATMIX_OPTIONS";
+constexpr char kRowsField[] = R"("openchatmix-rows":)";  // In a reply: the display's height, when it is not 64.
 constexpr DWORD kScrollFrameMs = 70;   // A long track moves a pixel per frame.
 constexpr DWORD kShownFrameMs = 250;
 constexpr DWORD kHiddenFrameMs = 1000;
@@ -209,15 +210,26 @@ public:
         std::string bind = std::string(R"({"game":")") + kGame + R"(","event":")" + kEvent +
                            R"(","value_optional":true,"handlers":[{"device-type":"screened-128x64","zone":"one",)"
                            R"("mode":"screen","openchatmix-show":"idle","datas":[{"has-text":false,"image-data":[)";
-        for (int i = 0; i < kScreenWidth * kScreenHeight / 8; ++i) {
+        for (int i = 0; i < kScreenWidth * kMaxScreenHeight / 8; ++i) {
             bind += i ? ",0" : "0";
         }
         bind += "]}]}]}";
-        if (!Post("game_metadata", metadata, nullptr) || !Post("bind_game_event", bind, nullptr)) {
+        std::string reply;
+        if (!Post("game_metadata", metadata, nullptr) || !Post("bind_game_event", bind, &reply)) {
             Close();
             return false;
         }
+        rows_ = RowsOf(reply);
         return true;
+    }
+
+    // The display's height, as the server told it when the connection opened.
+    int Rows() const { return rows_; }
+
+    static int RowsOf(const std::string& reply) {
+        const size_t at = reply.find(kRowsField);
+        const int rows = at == std::string::npos ? 0 : atoi(reply.c_str() + at + sizeof(kRowsField) - 1);
+        return rows >= kMinScreenHeight && rows <= kMaxScreenHeight ? rows : kMaxScreenHeight;
     }
 
     void Close() {
@@ -267,14 +279,16 @@ public:
 private:
     HINTERNET session_ = nullptr;
     HINTERNET connection_ = nullptr;
+    int rows_ = kMaxScreenHeight;
 };
 
 // A game event with the frame packed as GameSense bitmaps are: row by row, eight pixels a byte, the leftmost in the
 // most significant bit.
 std::string FrameEvent(const Frame& frame, int value) {
     std::string json = std::string(R"({"game":")") + kGame + R"(","event":")" + kEvent +
-                       R"(","data":{"value":)" + std::to_string(value) + R"(,"frame":{"image-data-128x64":[)";
-    for (size_t i = 0; i < frame.pixels.size(); i += 8) {
+                       R"(","data":{"value":)" + std::to_string(value) + R"(,"frame":{"image-data-128x)" + std::to_string(frame.height) + "\":[";
+    const size_t count = static_cast<size_t>(kScreenWidth) * frame.height;
+    for (size_t i = 0; i < count; i += 8) {
         unsigned byte = 0;
         for (size_t bit = 0; bit < 8; ++bit) {
             byte = (byte << 1) | frame.pixels[i + bit];
@@ -293,10 +307,10 @@ bool SavePng(const Frame& frame, const std::wstring& path, int scale) {
         return false;
     }
     const UINT width = kScreenWidth * scale;
-    const UINT height = kScreenHeight * scale;
+    const UINT height = frame.height * scale;
     std::vector<uint32_t> pixels(static_cast<size_t>(width) * height, 0xFF000000u);
     const int lit = scale >= 4 ? scale - 1 : scale;
-    for (int y = 0; y < kScreenHeight; ++y) {
+    for (int y = 0; y < frame.height; ++y) {
         for (int x = 0; x < kScreenWidth; ++x) {
             if (!frame.pixels[y * kScreenWidth + x]) {
                 continue;
@@ -485,6 +499,7 @@ int Serve(const Options& options) {
     Frame sent;
     ULONGLONG sentAt = 0;
     int value = 0;
+    int rows = kMaxScreenHeight;
     std::optional<Track> lastTrack;
     ULONGLONG trackStart = start;
     for (;;) {
@@ -501,12 +516,17 @@ int Serve(const Options& options) {
         }
         data.trackMs = now - trackStart;
         Frame frame;
+        frame.height = rows;
         bool scrolling = false;
         DrawScreen(data, now - start, frame, scrolling);
         const bool due = now - sentAt >= kHiddenSendMs || (shown && frame != sent);
         if (due && !connected && now >= retryAt) {
             connected = server.Open();
             retryAt = now + kReconnectMs;
+            if (connected && server.Rows() != rows) {
+                rows = server.Rows();
+                continue;  // Drawn again to fit the display.
+            }
         }
         if (due && connected) {
             std::string reply;
@@ -514,6 +534,7 @@ int Serve(const Options& options) {
                 sent = frame;
                 sentAt = now;
                 shared.shown = reply.find(R"("openchatmix-shown":true)") != std::string::npos;
+                rows = GameSense::RowsOf(reply);
             } else {
                 server.Close();
                 connected = false;
@@ -540,6 +561,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     bool given = false;
     ULONGLONG at = 0;
     int scale = 4;
+    int rows = kMaxScreenHeight;
     for (int i = 1; i < count; ++i) {
         const std::wstring arg = args[i];
         const bool hasValue = i + 1 < count;
@@ -564,6 +586,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             at = _wtoi64(args[++i]);
         } else if (arg == L"--scale" && hasValue) {
             scale = std::clamp(_wtoi(args[++i]), 1, 16);
+        } else if (arg == L"--rows" && hasValue) {
+            rows = std::clamp(_wtoi(args[++i]), kMinScreenHeight, kMaxScreenHeight);
         }
     }
     LocalFree(args);
@@ -611,6 +635,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         }
         data.trackMs = at;
         Frame frame;
+        frame.height = rows;
         bool scrolling = false;
         DrawScreen(data, at, frame, scrolling);
         const bool saved = SavePng(frame, png, scale);

@@ -7,15 +7,20 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "chatmix_device.h"
 
-// GameDAC / base station OLED. Drawing protocol as documented by ggoled (github.com/JerwuQu/ggoled):
-// feature report [id] 93 [x] [y] [width <= 64] [height, multiple of 8] followed by column-major pixels;
-// output report [id] 95 hands the display back to the device's own interface.
+// GameDAC / base station OLED, 128 pixels wide and 64 or 48 tall (OledSpec in headset.h).
+// - Regions, as documented by ggoled (github.com/JerwuQu/ggoled): feature report [id] 93 [x] [y] [width <= 64]
+//   [height, multiple of 8] followed by column-major pixels; output report [id] 95 hands the display back to the
+//   device's own interface.
+// - Frames, as SteelSeries GG draws on the Arctis Pro Wireless in the captures of issue #30: feature report D2
+//   followed by the whole picture, eight rows at a time from the top, a byte per column with its top pixel in the
+//   lowest bit; output report D0 hands the display back.
 
 constexpr int kOledWidth = 128;
-constexpr int kOledHeight = 64;
+constexpr int kOledMaxHeight = 64;
 
 // Where an icon sits over the animation.
 enum class OledCorner : uint8_t { TopLeft, TopRight, BottomLeft, BottomRight };
@@ -24,14 +29,24 @@ enum class OledBlink : uint8_t { None, Slow, Fast };
 
 // One frame, one byte per pixel (0 off, 1 on), row-major.
 struct OledBitmap {
-    std::array<uint8_t, kOledWidth * kOledHeight> pixels{};
+    std::array<uint8_t, kOledWidth * kOledMaxHeight> pixels{};
+    int height = kOledMaxHeight;  // Rows of the display it is for; those below them stay off.
 
     void Clear() { pixels.fill(0); }
     bool Get(int x, int y) const { return pixels[y * kOledWidth + x] != 0; }
     // Ignores coordinates outside the screen.
     void Set(int x, int y, bool on = true) {
-        if (x >= 0 && x < kOledWidth && y >= 0 && y < kOledHeight) {
+        if (x >= 0 && x < kOledWidth && y >= 0 && y < height) {
             pixels[y * kOledWidth + x] = on ? 1 : 0;
+        }
+    }
+    // Puts a picture of another height in the middle; what is taller than this display is cut off above and below.
+    void Place(const OledBitmap& other) {
+        const int top = (height - other.height) / 2;
+        for (int y = 0; y < other.height; ++y) {
+            for (int x = 0; x < kOledWidth; ++x) {
+                Set(x, top + y, other.Get(x, y));
+            }
         }
     }
     bool operator==(const OledBitmap&) const = default;
@@ -40,14 +55,15 @@ struct OledBitmap {
 class IdleAnimation {
 public:
     virtual ~IdleAnimation() = default;
-    // Runs on the display thread (COM MTA) before the first frame; may take a while, e.g. to decode
-    // a GIF, and should return early once cancel is set.
-    virtual bool Load(const std::atomic<bool>& cancel) {
+    // Runs on the display thread (COM MTA) before the first frame, for a display of that many rows; may take a
+    // while, e.g. to decode a GIF, and should return early once cancel is set.
+    virtual bool Load(const std::atomic<bool>& cancel, int height) {
         (void)cancel;
+        (void)height;
         return true;
     }
-    // Draws the frame elapsedMs after the animation started; returns the milliseconds until the
-    // next frame is due.
+    // Draws the frame elapsedMs after the animation started, as tall as frame.height; returns the milliseconds
+    // until the next frame is due.
     virtual DWORD Render(ULONGLONG elapsedMs, OledBitmap& frame) = 0;
 };
 
@@ -91,6 +107,8 @@ private:
     // interrupted: a hold began before the frame was sent whole.
     bool Draw(const OledBitmap& frame, const OledBitmap* shown, bool& interrupted);
     bool SendRegion(const OledBitmap& frame, int x, int y, int width, int height);
+    bool SendFrame(const OledBitmap& frame);
+    bool Send(std::vector<uint8_t>& report);
     bool ReturnToDevice();
     // Draws the icon of badge_ into the frame; returns the milliseconds until it changes.
     static DWORD DrawBadge(OledBitmap& frame, uint8_t badge, ULONGLONG now);
@@ -99,6 +117,7 @@ private:
     USHORT featureLength_ = 0;
     USHORT outputLength_ = 0;
     uint8_t reportId_ = 0;
+    OledSpec spec_;
     HANDLE thread_ = nullptr;
     HANDLE wake_ = nullptr;      // Auto-reset: a request changed.
     HANDLE released_ = nullptr;  // Manual-reset: the device shows its own interface.

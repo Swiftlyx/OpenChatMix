@@ -29,6 +29,7 @@ struct DisplayCollection {
     USHORT featureLength = 0;
     USHORT outputLength = 0;
     uint8_t reportId = 0;
+    OledSpec spec;
 };
 
 // The wParam of what a charging case posts, so its messages are told from the headset's.

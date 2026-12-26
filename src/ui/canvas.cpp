@@ -31,7 +31,6 @@ constexpr StyleSpec kStyles[] = {
 };
 static_assert(std::size(kStyles) == static_cast<size_t>(TextStyle::Count));
 
-constexpr wchar_t kLocale[] = L"uk-UA";
 
 DWRITE_TEXT_ALIGNMENT ToDWrite(TextAlign align) {
     switch (align) {
@@ -58,18 +57,30 @@ bool Canvas::Init() {
         return false;
     }
 
+    iconFamily_ = ResolveFamily({L"Segoe Fluent Icons", L"Segoe MDL2 Assets"});
+    if (!CreateFormats()) {
+        Shutdown();
+        return false;
+    }
+    return true;
+}
+
+// Text formats for the current language: its locale picks the fonts of characters that Segoe UI does not have.
+bool Canvas::CreateFormats() {
     const std::wstring textFamily = ResolveFamily({L"Segoe UI Variable Text", L"Segoe UI"});
     const std::wstring displayFamily = ResolveFamily({L"Segoe UI Variable Display", L"Segoe UI"});
-    iconFamily_ = ResolveFamily({L"Segoe Fluent Icons", L"Segoe MDL2 Assets"});
+    language_ = CurrentLanguage();
+    const wchar_t* const locale = InfoOf(language_).locale;
 
     for (size_t i = 0; i < formats_.size(); ++i) {
         const StyleSpec& spec = kStyles[i];
         const std::wstring& family = spec.display ? displayFamily : textFamily;
+        ComPtr<IDWriteTextFormat> format;
         if (FAILED(dwrite_->CreateTextFormat(family.c_str(), nullptr, spec.weight, DWRITE_FONT_STYLE_NORMAL,
-                                             DWRITE_FONT_STRETCH_NORMAL, spec.size, kLocale, &formats_[i]))) {
-            Shutdown();
+                                             DWRITE_FONT_STRETCH_NORMAL, spec.size, locale, &format))) {
             return false;
         }
+        formats_[i] = std::move(format);
         formats_[i]->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         // Offset of the ink of capitals and digits from the center of a centered line.
         ComPtr<IDWriteTextLayout> probe;
@@ -320,6 +331,9 @@ void Canvas::FillPolygon(std::span<const D2D1_POINT_2F> points, D2D1_COLOR_F col
 }
 
 IDWriteTextFormat* Canvas::Format(TextStyle style, TextAlign align, bool wrap) {
+    if (language_ != CurrentLanguage()) {
+        CreateFormats();
+    }
     IDWriteTextFormat* format = formats_[static_cast<size_t>(style)].Get();
     format->SetTextAlignment(ToDWrite(align));
     format->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -400,7 +414,7 @@ IDWriteTextFormat* Canvas::GlyphFormat(float size) {
     auto& format = glyphFormats_[key];
     if (!format) {
         dwrite_->CreateTextFormat(iconFamily_.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-                                  DWRITE_FONT_STRETCH_NORMAL, size, kLocale, &format);
+                                  DWRITE_FONT_STRETCH_NORMAL, size, L"en-US", &format);
         if (format) {
             format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);

@@ -11,6 +11,7 @@
 #include "../app.h"
 #include "panel.h"
 #include "panel_internal.h"
+#include "widgets.h"
 
 namespace ui {
 
@@ -162,6 +163,38 @@ Panel::CardRow Panel::ValueItem(uint32_t id, const wchar_t* label, const std::ws
             id};
 }
 
+Panel::CardRow Panel::PercentItem(uint32_t id, const wchar_t* label, int percent, std::function<void(int)> set) {
+    return {design::kChoiceRowHeight, [this, id, label, percent, set = std::move(set)](float top) {
+                constexpr SliderStyle kStyle{12.0f, 5.0f, 32.0f};
+                const Palette& p = P();
+                const std::wstring value = Percent(percent);
+                const float valueLeft = width_ - kInset - canvas_.Measure(value, TextStyle::LabelLarge) - 1.0f;
+                DrawRowLabel(label, {kInset, top + design::kHintBottomGap, valueLeft - design::kSpace3, top + 34.0f},
+                             p.onSurface);
+                canvas_.Text(value, {valueLeft, top + design::kHintBottomGap, width_ - kInset, top + 34.0f},
+                             TextStyle::LabelLarge, p.onSurfaceVariant, TextAlign::Trailing);
+                const float left = kInset + design::kSpace1;
+                const float right = width_ - kInset - design::kSpace1;
+                const float centerY =
+                    top + design::kChoiceRowHeight - design::kHintBottomGap - design::kControlHeight / 2.0f;
+                const float shown = Animate(AnimKey(id, 0), percent / 100.0f, design::kSpringDefaultSpatial);
+                const float handle =
+                    Animate(AnimKey(id, 1), pressedId_ == id ? 2.0f : 4.0f, design::kSpringFastSpatial);
+                DrawValueSlider(canvas_, p, left, right, centerY, std::clamp(shown, 0.0f, 1.0f), handle, kStyle, true);
+                Hit hit;
+                hit.rect = {left - 12.0f, centerY - 18.0f, right + 12.0f, centerY + 18.0f};
+                hit.id = id;
+                hit.drag = [left, right, percent, set](float x, float) {
+                    const float ratio = std::clamp((x - left) / (right - left), 0.0f, 1.0f);
+                    const int next = static_cast<int>(std::lround(ratio * 100.0f));
+                    if (next != percent) {
+                        set(next);
+                    }
+                };
+                AddHit(std::move(hit));
+            }};
+}
+
 Panel::CardRow Panel::DropdownItem(uint32_t id, const wchar_t* label, int index, int count,
                                    std::function<std::wstring(int)> labelOf, std::function<void(int)> select,
                                    const wchar_t* hint, float fieldWidth) {
@@ -203,10 +236,24 @@ Panel::CardRow Panel::NumberItem(uint32_t id, const wchar_t* label, const std::w
             }};
 }
 
-Panel::CardRow Panel::HintItem(const wchar_t* text) {
+std::wstring Panel::LabelledValue(const wchar_t* label, const std::wstring& value) {
+    switch (CurrentLanguage()) {
+    case Language::Chinese:
+    case Language::Japanese: return label + (L"\uFF1A" + value) + L"\u3002";
+    case Language::French: return label + (L"\u00A0: " + value) + L". ";
+    default: return label + (L": " + value) + L". ";
+    }
+}
+
+Panel::CardRow Panel::HintItem(const wchar_t* text, bool error) {
     const float height = HintHeight(text) + design::kHintBottomGap;
-    return {height, [this, text, height](float top) {
-                DrawHint(text, top + design::kHintBottomGap, height - design::kHintBottomGap);
+    return {height, [this, text, height, error](float top) {
+                if (!error) {
+                    DrawHint(text, top + design::kHintBottomGap, height - design::kHintBottomGap);
+                    return;
+                }
+                canvas_.Text(text, {kInset, top + design::kHintBottomGap, width_ - kInset, top + height},
+                             TextStyle::BodySmall, P().error, TextAlign::Leading, true);
             }};
 }
 

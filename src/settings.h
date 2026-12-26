@@ -177,6 +177,11 @@ struct MicSettings {
     MicStageOrder order = kDefaultMicOrder;
     bool monitor = false;  // Also plays the result on the output, to listen to it.
     std::vector<ChainPlugin> plugins;
+    bool appSound = false;  // Others also hear the app below, added after the processing.
+    std::wstring appExe;    // File name of the app; empty until one is chosen.
+    std::wstring appPath;   // Its full path, for its name and icon; may be empty.
+    int appLevel = 50;      // Percent, as the others hear it.
+    bool appDuck = true;    // Quieter while the microphone hears speech.
 
     bool operator==(const MicSettings&) const = default;
 };

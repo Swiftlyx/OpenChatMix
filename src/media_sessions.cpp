@@ -9,11 +9,9 @@
 
 #include <appmodel.h>
 #include <shlobj.h>
-#include <tlhelp32.h>
 
 #include <algorithm>
 #include <atomic>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -73,47 +71,11 @@ bool IsPackagedApp(DWORD pid, const std::wstring& app) {
     return match;
 }
 
-// The roots of the processes that run an app: a process started by another one of the same app, such as a browser's
-// helper or the copy a portable app unpacks, belongs to its root's tree. More than one root runs when the app runs
-// more than once, or when its program hosts other things too, e.g. powershell.exe.
+// The roots of the processes that run an app, by its program or else by the packaged app they belong to.
 std::vector<DWORD> FindAppProcesses(const std::wstring& app) {
-    struct Entry {
-        DWORD pid;
-        DWORD parent;
-        std::wstring exe;
-    };
-    std::vector<Entry> entries;
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) {
-        return {};
-    }
-    PROCESSENTRY32W entry{};
-    entry.dwSize = sizeof(entry);
-    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
-        entries.push_back({entry.th32ProcessID, entry.th32ParentProcessID, entry.szExeFile});
-    }
-    CloseHandle(snapshot);
-    const std::wstring program = ProgramOf(app);
-    std::map<DWORD, DWORD> members;  // Process to parent.
-    for (const Entry& process : entries) {
-        if (!program.empty() && _wcsicmp(process.exe.c_str(), program.c_str()) == 0) {
-            members[process.pid] = process.parent;
-        }
-    }
-    if (members.empty()) {
-        for (const Entry& process : entries) {
-            if (process.pid && IsPackagedApp(process.pid, app)) {
-                members[process.pid] = process.parent;
-            }
-        }
-    }
-    std::vector<DWORD> roots;
-    for (const auto& [pid, parent] : members) {
-        if (!members.count(parent)) {
-            roots.push_back(pid);
-        }
-    }
-    return roots;
+    std::vector<DWORD> roots = RootProcesses(ProgramOf(app));
+    return roots.empty() ? RootProcesses([&app](DWORD pid, const std::wstring&) { return IsPackagedApp(pid, app); })
+                         : roots;
 }
 
 }  // namespace

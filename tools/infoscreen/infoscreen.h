@@ -10,18 +10,20 @@
 #include <vector>
 
 // OpenChatMix Info Screen: an add-on that draws what plays, the weather and the PC's sensors on the GameDAC's
-// 128x64 display. OpenChatMix starts it while SteelSeries GG is closed; it talks GameSense to OpenChatMix's server
+// display, 128 pixels wide and 64 or 48 tall. OpenChatMix starts it while SteelSeries GG is closed; it talks GameSense to OpenChatMix's server
 // and sends whole frames as bitmaps.
 
 constexpr int kScreenWidth = 128;
-constexpr int kScreenHeight = 64;
+constexpr int kMaxScreenHeight = 64;
+constexpr int kMinScreenHeight = 48;
 
 // One frame, one byte per pixel (0 off, 1 on), row-major.
 struct Frame {
-    std::array<uint8_t, kScreenWidth * kScreenHeight> pixels{};
+    std::array<uint8_t, kScreenWidth * kMaxScreenHeight> pixels{};
+    int height = kMaxScreenHeight;  // Rows of the display; those below them stay off.
 
     void Set(int x, int y) {
-        if (x >= 0 && x < kScreenWidth && y >= 0 && y < kScreenHeight) {
+        if (x >= 0 && x < kScreenWidth && y >= 0 && y < height) {
             pixels[y * kScreenWidth + x] = 1;
         }
     }
@@ -146,7 +148,7 @@ std::vector<Place> SearchPlaces(const std::wstring& text, const std::wstring& la
 std::optional<std::string> HttpGet(const std::wstring& url);
 
 // screen.cpp
-// Draws the screen; elapsedMs moves the burn-in shift and scrolls a long track. scrolling is set when the track
+// Draws the screen as tall as frame.height; elapsedMs moves the burn-in shift and scrolls a long track. scrolling is set when the track
 // does not fit and moves with time.
 void DrawScreen(const ScreenData& data, ULONGLONG elapsedMs, Frame& frame, bool& scrolling);
 std::wstring Utf16(const std::string& utf8);

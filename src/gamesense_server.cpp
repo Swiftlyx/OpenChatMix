@@ -270,8 +270,13 @@ void GameSenseServer::Serve(uintptr_t handle, const std::shared_ptr<std::atomic<
             requests_.push_back(std::move(request));
         }
         PostMessageW(notify_, message_, 0, 0);
-        // GameSense clients ignore the body; OpenChatMix's own add-ons read whether their idle screen shows.
-        const char* reply = idleShown_ ? R"({"openchatmix-shown":true})" : "{}";
+        // GameSense clients ignore the body; OpenChatMix's own add-ons read whether their idle screen shows and how
+        // tall the display is.
+        std::string reply = idleShown_ ? R"("openchatmix-shown":true)" : "";
+        if (const int rows = displayRows_; rows != 64) {
+            reply += (reply.empty() ? "" : ",") + std::string(R"("openchatmix-rows":)") + std::to_string(rows);
+        }
+        reply = "{" + reply + "}";
         open = SendAll(client, Response(200, "OK", reply)) && _stricmp(connection.c_str(), "close") != 0;
     }
     {

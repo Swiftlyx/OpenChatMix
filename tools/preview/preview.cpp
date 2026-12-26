@@ -520,6 +520,7 @@ void PushMic() {
         view.status = std::wstring(T(Text::RoutingRunning)) + L" · " + T(Text::AddsLatency) + L" ~6 " +
                       T(Text::MillisecondsShort);
     }
+    view.appName = mic.appExe.empty() ? L"" : AppDisplayName(mic.appPath, mic.appExe);
     g.panel->SetMic(view);
     // Plugins are listed by their file, as loaded; the preview loads none. DeepFilterNet and NVIDIA Audio Effects DLLs
     // show their settings.

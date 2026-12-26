@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+- **Nine more languages**: Chinese (Simplified), French, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Russian
+  and Spanish, thirteen in all, in the app and in both add-ons (*Settings → General → Language*). Corrections from
+  native speakers are welcome.
+- **An app's sound in the microphone.** *Settings → Microphone → Add an app's sound* lets others hear one app, such as a
+  music player, together with your voice. It joins after the effects, so noise suppression leaves it alone, has a volume
+  of its own for others and can get quieter while you speak. A hotkey and a quick action turn it on and off. It needs the
+  microphone processing and Windows 10 version 2004 or later.
+- **Arctis Pro Wireless: pictures on the base station's screen** (experimental). The screensavers, the visualizer and the
+  add-ons (Discord messages, the current track, weather and the PC's figures) now show on its 128×48 screen too, drawn
+  the way SteelSeries GG does it in [@Lasfecas](https://github.com/Lasfecas)'s USB captures in
+  [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30).
+- Arctis Pro Wireless: its equalizer and settings are no longer experimental, as they work on @Lasfecas's headset. Only
+  the surround sound switch does not change the sound yet.
+- Two hints were cut off: how an add-on starts, in the window, and the sidetone of the Nova Elite's built-in microphone,
+  in Ukrainian.
+- **DeepFilterNet no longer makes the microphone cut out.** A quiet voice, under about -50 dBFS as headset microphones
+  often give it, passed for noise and vanished, sometimes for seconds. OpenChatMix now raises it to the level the model
+  knows and takes the gain back after it, so the volume stays the same.
+- **DeepFilterNet no longer mutes held sounds.** It got used to a vowel or a note held for more than a second or two and
+  took it for steady noise. OpenChatMix now follows the pitch of the voice and brings back what gets lost, on the
+  microphone and on Chat. The built-in noise suppression, which lost some hums and high notes the same way, has this
+  too. A loud whine at the microphone, such as a vacuum cleaner's, can come through more than before.
+- **DeepFilterNet lets whispers through.** It took most of a whisper for noise. OpenChatMix now runs RNNoise beside it,
+  which tells whispers from breath, typing and fans, and takes a lost whisper from there. This works on the microphone
+  and on Chat. Breath and knocks close to the microphone may be a little easier to hear than before.
+- DeepFilterNet: clear speech comes through much closer to the original. The part of the model that restores the voice
+  was left out whenever speech was clear, and distorted it on its return; now it always runs, as in DeepFilterNet's own
+  plugin. The same goes for the voices on Chat.
+- DeepFilterNet's delay is shown as it is: about 30 ms on the microphone and 40 ms on Chat, 10 ms more than was said.
+
 ## 4.1.1 — 2026-12-25
 
 - **Arctis Pro Wireless: the rest of its settings** (experimental). The *Headset* tab has the mute LED brightness, the

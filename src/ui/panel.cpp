@@ -729,7 +729,7 @@ Page Panel::ParentOf(Page page) {
 
 Page Panel::TabOf(Page page) const {
     if (page == Page::AddApp) {
-        return addTarget_ == AddTarget::Profile ? Page::Settings : Page::Mixer;
+        return addTarget_ == AddTarget::Group ? Page::Mixer : Page::Settings;
     }
     if (page == Page::ColorPicker && pickerLightZone_) {
         return Page::Headset;
@@ -947,7 +947,9 @@ void Panel::GoTo(Page page) {
 
 void Panel::GoBack() {
     if (page_ == Page::AddApp) {
-        GoTo(addTarget_ == AddTarget::Profile ? Page::Profiles : Page::Group);
+        GoTo(addTarget_ == AddTarget::MicApp    ? Page::Microphone
+             : addTarget_ == AddTarget::Profile ? Page::Profiles
+                                                : Page::Group);
         return;
     }
     if (page_ == Page::PickDevice) {
@@ -2457,6 +2459,8 @@ void Panel::OnFileDialogDone(FileDialog kind, std::wstring* path) {
                 }
             });
             OpenProfile(app.exe);
+        } else if (addTarget_ == AddTarget::MicApp) {
+            ChooseMicApp(app);
         } else {
             host_.OnGroupChanged(app, addGroup_);
             GoTo(Page::Group);

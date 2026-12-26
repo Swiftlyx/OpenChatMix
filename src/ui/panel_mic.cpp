@@ -26,6 +26,46 @@ void Panel::SetMic(const MicView& mic) {
     Invalidate();
 }
 
+void Panel::ChooseMicApp(const AppItem& app) {
+    Edit([app](Settings& s) {
+        s.mic.appSound = true;
+        s.mic.appExe = app.exe;
+        s.mic.appPath = app.path;
+    });
+    GoTo(Page::Microphone);
+}
+
+// The app others hear together with the microphone.
+float Panel::DrawMicApp(float y) {
+    const MicSettings& mic = settings_.mic;
+    std::vector<CardRow> rows{
+        SwitchItem(
+            kIdMicApp, T(Text::MicAppSound), mic.appSound,
+            [this] {
+                // Without an app chosen there is nothing to turn on yet: the list of apps opens first.
+                if (!settings_.mic.appSound && settings_.mic.appExe.empty()) {
+                    OpenAddApp(AddTarget::MicApp);
+                    return;
+                }
+                Edit([](Settings& s) { s.mic.appSound = !s.mic.appSound; });
+            },
+            T(Text::MicAppSoundHint)),
+    };
+    if (mic.appSound) {
+        rows.push_back(ValueItem(kIdMicAppSource, T(Text::MicAppSource),
+                                 mic_.appName.empty() ? T(Text::NotSelected) : mic_.appName,
+                                 [this] { OpenAddApp(AddTarget::MicApp); }));
+        if (mic_.appUnavailable) {
+            rows.push_back(HintItem(T(Text::MicAppUnavailable), true));
+        }
+        rows.push_back(PercentItem(kIdMicAppLevel, T(Text::MicAppLevel), mic.appLevel,
+                                   [this](int level) { Edit([level](Settings& s) { s.mic.appLevel = level; }); }));
+        rows.push_back(SwitchItem(kIdMicAppDuck, T(Text::MicAppDuck), mic.appDuck,
+                                  [this] { Edit([](Settings& s) { s.mic.appDuck = !s.mic.appDuck; }); }));
+    }
+    return DrawCard(y, rows);
+}
+
 void Panel::DrawMicrophone() {
     const Palette& p = P();
     const MicSettings& mic = settings_.mic;
@@ -76,6 +116,9 @@ void Panel::DrawMicrophone() {
                                    T(Text::MicKeepLevelsHint)));
     y = DrawCard(y, listening) + design::kGroupGap;
 
+    y = SectionHeading(T(Text::SectionAppSound), NextSection(y));
+    y = DrawMicApp(y) + design::kGroupGap;
+
     // The built-in steps.
     y = SectionHeading(T(Text::SectionProcessing), NextSection(y));
     const EqChannelSettings& eq = settings_.micEq;
@@ -112,8 +155,7 @@ void Panel::DrawMicrophone() {
         design::kSectionGap;
     // Each microphone keeps its own processing; the hint names the one this is for.
     if (!settings_.micDeviceName.empty()) {
-        const std::wstring hint = std::wstring(T(Text::SoundDeviceLabel)) + L": " + settings_.micDeviceName + L". " +
-                                  T(Text::MicSoundHint);
+        const std::wstring hint = LabelledValue(T(Text::SoundDeviceLabel), settings_.micDeviceName) + T(Text::MicSoundHint);
         y = PageHint(hint.c_str(), y - design::kSectionGap + design::kSpace2) + design::kSectionGap - design::kPageHintGap;
     }
 

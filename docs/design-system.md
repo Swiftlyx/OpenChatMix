@@ -207,7 +207,7 @@ subtitle that does not fit wraps and its row grows, and a `ValueItem` value that
 its label moves below it, as in a two-line row. A button group label is never
 cut: the buttons share the width equally while every label fits; otherwise each button gets its label's
 width plus an equal share of the rest, and only a group that is still too tight drops to `LabelSmall`.
-Still prefer short words, so groups keep their even look in both languages.
+Still prefer short words, so groups keep their even look in every language.
 
 ## Color
 
@@ -498,8 +498,8 @@ plugin window. It fills with `secondaryContainer` while it is on, and its icon b
 - Use sentence case everywhere.
 - Labels name the setting; supporting text says what happens. Don't repeat the label in the hint.
 - Use the user's words ("headset", "game", "chat"), not driver or API terms.
-- Every string exists in English and Ukrainian (`src/i18n.cpp`). Labels in button groups must fit
-  both.
+- Every string exists in every language (`src/i18n_<code>.cpp`, in the order of `Text`). Labels in button groups must
+  fit all of them.
 
 ## Checklist for a new page or setting
 
@@ -507,7 +507,7 @@ plugin window. It fills with `secondaryContainer` while it is on, and its icon b
 2. The control matches the kind of choice (see *Controls*). No setting offers two controls for one
    choice.
 3. Each group holds one topic. Sections have titles, and lists that need it have a page hint.
-4. Every non-obvious setting has supporting text, in both languages.
+4. Every non-obvious setting has supporting text, in every language.
 5. It works with reduced motion, light and dark themes, every contrast level, and any Game and Chat
    colors.
 6. Every control can be reached with `Tab` and used with `Enter` or the arrows: it registers its hit

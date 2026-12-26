@@ -173,6 +173,22 @@ struct SaveCommand {
     uint8_t length;
 };
 
+// How a base station's display takes pictures (oled.h has the reports).
+enum class OledProtocol : uint8_t {
+    Regions,  // Any area of the display (Nova Pro).
+    Frames,   // Only the whole picture (Arctis Pro Wireless).
+};
+
+// A display that accepts drawing reports, 128 pixels wide.
+struct OledSpec {
+    int height = 0;  // 0: no display.
+    OledProtocol protocol = OledProtocol::Regions;
+    bool experimental = false;  // Follows captures of SteelSeries GG, not yet confirmed on the base station.
+
+    constexpr explicit operator bool() const { return height > 0; }
+    bool operator==(const OledSpec&) const = default;
+};
+
 struct HeadsetFeatures {
     std::span<const SettingSection> sections;
     EqualizerSpec equalizer;
@@ -195,7 +211,7 @@ struct HeadsetFeatures {
     // repeats counts as switched off, and any other battery as on.
     bool offAtZeroBattery = false;
     unsigned batteryPollMs = 0;          // How often the battery and link are asked for; 0 for the default.
-    bool oled = false;                   // 128x64 display that accepts drawing reports (06 93).
+    OledSpec oled;                       // The base station's display, where there is one to draw on.
     bool bluetooth = false;              // The battery reply also tells the base station's Bluetooth.
     bool experimental = false;           // Settings written from protocol descriptions only; the tab says so.
     bool volumeKnob = false;             // A knob that sets the volume itself and reports it (07 25).
