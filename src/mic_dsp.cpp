@@ -81,14 +81,20 @@ void MicProcessor::Denoise(float* block, bool gate) {
     if (!denoise_) {
         return;
     }
+    static_assert(kBlock == VoiceKeeper::kFrame);
+    keeper_.Feed(block);
     float frame[kBlock];
     for (size_t i = 0; i < kBlock; ++i) {
         frame[i] = block[i] * kRnnoiseScale;
     }
     const float voice = rnnoise_process_frame(denoise_, frame, frame);
+    for (size_t i = 0; i < kBlock; ++i) {
+        block[i] = frame[i] / kRnnoiseScale;
+    }
+    const bool repaired = keeper_.Repair(block);
     float target = 1.0f;
     if (gate) {
-        if (voice >= kGateOpen) {
+        if (voice >= kGateOpen || repaired) {
             gateHold_ = kGateHoldBlocks;
         } else if (gateHold_ > 0) {
             --gateHold_;
@@ -99,8 +105,7 @@ void MicProcessor::Denoise(float* block, bool gate) {
     const float start = gateGain_;
     gateGain_ = target > gateGain_ ? target : gateGain_ + (target - gateGain_) * 0.2f;
     for (size_t i = 0; i < kBlock; ++i) {
-        const float gain = start + (gateGain_ - start) * (i + 1) / kBlock;
-        block[i] = frame[i] / kRnnoiseScale * gain;
+        block[i] *= start + (gateGain_ - start) * (i + 1) / kBlock;
     }
 }
 

@@ -7,6 +7,7 @@
 
 #include "eq_processor.h"
 #include "parametric_eq.h"
+#include "voice_keeper.h"
 
 struct DenoiseState;
 
@@ -61,6 +62,7 @@ private:
 
     DenoiseState* denoise_ = nullptr;
     EqProcessor eq_{kRate, 1};
+    VoiceKeeper keeper_{kBlock};  // RNNoise is one block behind.
     float gateGain_ = 1.0f;
     int gateHold_ = 0;           // Blocks the gate stays open after the last speech.
     float envelopeDb_ = -120.0f;  // Compressor level detector.

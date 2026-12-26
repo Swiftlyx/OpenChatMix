@@ -5,13 +5,17 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "log.h"
 #include "plugin_editor.h"
+#include "voice_keeper.h"
+#include "whisper_keeper.h"
 
 namespace {
 
@@ -23,17 +27,92 @@ using SampleRateFn = uint32_t (*)(void*);
 using FrameLengthFn = size_t (*)(void*);
 using ProcessFn = int32_t (*)(void*, const float*, float*);
 using SetFloatFn = void (*)(void*, float);
+using SetThresholdsFn = void (*)(void*, float, float, float);
 using FreeFn = void (*)(void*);
 
 constexpr uint32_t kAbiVersion = 1;
 constexpr float kPostFilterBeta = 0.02f;    // libDF's post-filter strength when it is on.
-constexpr int kLookAheadSamples = 960;      // Two frames of look-ahead beyond the block the chain hands over.
+constexpr int kDelaySamples = 1440;  // Input to output: two frames of look-ahead and one of the overlapping windows.
 constexpr int kMinReductionDb = 6;
+
+// Local signal-to-noise ratios in dB at which libDF leaves out a stage: below the first only noise is assumed,
+// above the second nothing is filtered, above the third the deep filter rests. The deep filter is recurrent and
+// distorts speech when it misses frames, which libDF's defaults (-10, 30, 20) make it do on clear speech. These are
+// the values of DeepFilterNet's own plugin.
+constexpr float kNoiseOnlyDb = -15.0f;
+constexpr float kMaxGainsDb = 35.0f;
+constexpr float kMaxDeepFilterDb = 35.0f;
 
 template <typename Function>
 Function Export(HMODULE module, const char* name) {
     return reinterpret_cast<Function>(GetProcAddress(module, name));
 }
+
+// Brings speech to the level the model knows. Its input has an absolute floor: speech below about -50 dBFS, usual for
+// headset microphones, passes for noise and disappears for seconds. The gain is taken back after the filter,
+// sample by sample and kDelaySamples later, so the volume stays as it was.
+class LevelMatcher {
+public:
+    void Reset(size_t frameLength) {
+        frameLength_ = frameLength;
+        gains_.assign(kDelaySamples + frameLength, 1.0f);
+    }
+
+    // Writes the frame raised to the target level.
+    void Raise(const float* in, float* out) {
+        float energy = 0.0f;
+        for (size_t i = 0; i < frameLength_; ++i) {
+            energy += in[i] * in[i];
+        }
+        const float level = 10.0f * std::log10(energy / frameLength_ + 1e-14f);
+        // Silence says nothing about the level of speech.
+        if (level > kSilenceDb) {
+            speechDb_ = level > speechDb_ ? speechDb_ + (level - speechDb_) * kAttack : speechDb_ - kReleaseDb;
+        }
+        const float wanted = std::clamp(kTargetDb - speechDb_, 0.0f, kMaxGainDb);
+        const float next = gainDb_ + std::clamp(wanted - gainDb_, -kGainDownDb, kGainUpDb);
+        // The gain moves evenly in dB within the frame.
+        const float step = std::pow(10.0f, (next - gainDb_) / 20.0f / frameLength_);
+        float gain = std::pow(10.0f, gainDb_ / 20.0f);
+        gainDb_ = next;
+        std::copy(gains_.begin() + frameLength_, gains_.end(), gains_.begin());
+        float* gains = gains_.data() + kDelaySamples;
+        for (size_t i = 0; i < frameLength_; ++i) {
+            gain *= step;
+            gains[i] = gain;
+            out[i] = in[i] * gain;
+        }
+    }
+
+    // The gain of the last raised frame, in dB.
+    float GainDb() const { return gainDb_; }
+
+    // The gain the filtered frame went in with, in dB.
+    float FilteredGainDb() const { return 20.0f * std::log10(gains_.front()); }
+
+    // Takes back the gain the filtered frame went in with.
+    void Restore(float* frame) const {
+        for (size_t i = 0; i < frameLength_; ++i) {
+            frame[i] /= gains_[i];
+        }
+    }
+
+private:
+    static constexpr float kTargetDb = -20.0f;  // Level of the loud frames.
+    static constexpr float kStartGainDb = 20.0f;
+    static constexpr float kMaxGainDb = 40.0f;
+    static constexpr float kSilenceDb = -85.0f;
+    static constexpr float kAttack = 0.25f;     // Part of the way to a louder frame.
+    // Per frame of 10 ms.
+    static constexpr float kReleaseDb = 0.1f;
+    static constexpr float kGainUpDb = 0.1f;
+    static constexpr float kGainDownDb = 3.0f;
+
+    size_t frameLength_ = 0;
+    std::vector<float> gains_;  // Of the last kDelaySamples samples and the current frame.
+    float speechDb_ = kTargetDb - kStartGainDb;
+    float gainDb_ = kStartGainDb;
+};
 
 class DeepFilterPlugin final : public AudioPlugin {
 public:
@@ -52,8 +131,10 @@ public:
         process_ = Export<ProcessFn>(module, "ocm_df_process");
         setLimit_ = Export<SetFloatFn>(module, "ocm_df_set_atten_lim");
         setPostFilter_ = Export<SetFloatFn>(module, "ocm_df_set_post_filter_beta");
+        const auto setThresholds = Export<SetThresholdsFn>(module, "ocm_df_set_thresholds");
         free_ = Export<FreeFn>(module, "ocm_df_free");
-        if (!description || !create || !rate || !frame || !process_ || !setLimit_ || !setPostFilter_ || !free_) {
+        if (!description || !create || !rate || !frame || !process_ || !setLimit_ || !setPostFilter_ ||
+            !setThresholds || !free_) {
             Log("deepfilter: the DLL lacks part of ABI %u", kAbiVersion);
             return false;
         }
@@ -67,6 +148,13 @@ public:
             Log("deepfilter: works at %u Hz, the chain at %.0f Hz", rate(state_), sampleRate);
             return false;
         }
+        setThresholds(state_, kNoiseOnlyDb, kMaxGainsDb, kMaxDeepFilterDb);
+        level_.Reset(frameLength_);
+        if (frameLength_ == VoiceKeeper::kFrame) {
+            keeper_.emplace(kDelaySamples);
+            whisperKeeper_.emplace(kDelaySamples);
+        }
+        raised_.assign(frameLength_, 0.0f);
         // Anything but mono in whole frames goes through the frame buffers.
         buffered_ = channels != 1 || frameLength_ != static_cast<size_t>(blockSize);
         if (buffered_) {
@@ -134,7 +222,7 @@ public:
     }
 
     int LatencySamples() const override {
-        return failed_ ? 0 : kLookAheadSamples + (buffered_ ? static_cast<int>(frameLength_) : 0);
+        return failed_ ? 0 : kDelaySamples + (buffered_ ? static_cast<int>(frameLength_) : 0);
     }
 
     std::optional<DeepFilterSettings> DeepFilter() const override {
@@ -162,10 +250,22 @@ private:
             setPostFilter_(state_, postFilter ? kPostFilterBeta : 0.0f);
             appliedPostFilter_ = postFilter;
         }
-        if (process_(state_, in, out) != 0) {
+        level_.Raise(in, raised_.data());
+        if (keeper_) {
+            keeper_->Feed(raised_.data());
+            whisperKeeper_->Feed(raised_.data(), level_.GainDb());
+        }
+        if (process_(state_, raised_.data(), raised_.data()) != 0) {
             failed_ = true;
             Log("deepfilter: processing failed, the sound passes through unprocessed");
+            return;
         }
+        if (keeper_) {
+            keeper_->Repair(raised_.data(), level_.FilteredGainDb());
+            whisperKeeper_->Repair(raised_.data());
+        }
+        level_.Restore(raised_.data());
+        std::copy(raised_.begin(), raised_.end(), out);
     }
 
     void* state_ = nullptr;
@@ -184,6 +284,10 @@ private:
     // Audio thread only.
     int appliedReduction_ = -1;
     bool appliedPostFilter_ = false;
+    LevelMatcher level_;
+    std::optional<VoiceKeeper> keeper_;
+    std::optional<WhisperKeeper> whisperKeeper_;
+    std::vector<float> raised_;  // The frame at the model's level.
     std::atomic<bool> failed_{false};
 };
 
