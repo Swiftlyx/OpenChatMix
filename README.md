@@ -656,12 +656,13 @@ under *Processing order* to change it, for example to run a plugin before the no
   the room noise between words down instead of raising it.
 - **Plugins**: any VST 2 (`.dll`) or VST 3 (`.vst3`) effect, top to bottom; drag them to reorder.
   Click a plugin to open its own window; its settings are kept in `%APPDATA%\OpenChatMix\PluginStates`.
+  A plugin that is switched off closes and frees its memory, and loads with its settings when it is on again.
   Plugins run on their own thread, as mono; stereo plugins get the microphone on both sides.
 - **AI noise suppression** (optional): download [`DeepFilterNet-OpenChatMix.dll`](https://github.com/Swiftlyx/OpenChatMix/releases/latest/download/DeepFilterNet-OpenChatMix.dll) and add it under
   *Plugins*. It is OpenChatMix's build of [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural network that removes noise more
   thoroughly than RNNoise, with its DeepFilterNet3 model inside (about 17 MB). *Max noise reduction*
   (6–60 dB or unlimited) and *Post-filter* appear below the plugin list. It adds about 30 ms and takes
-  about 6% of one CPU core; nothing of it is loaded until you add it. OpenChatMix raises a quiet voice to the level
+  about 6% of one CPU core; nothing of it is loaded until you add it, or while it is off. OpenChatMix raises a quiet voice to the level
   the model knows, and brings back the held notes and whispers it takes for noise.
 - **NVIDIA noise removal** (optional, RTX graphics cards): install NVIDIA's Audio Effects redistributable
   for your card from [NVIDIA's SDK page](https://www.nvidia.com/broadcast-sdk-resources), then add `NVAudioEffects.dll` from `C:\Program Files\NVIDIA Corporation\NVIDIA Audio Effects SDK` under *Plugins*. It runs NVIDIA's

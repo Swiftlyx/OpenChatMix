@@ -523,22 +523,26 @@ void PushMic() {
     view.appName = mic.appExe.empty() ? L"" : AppDisplayName(mic.appPath, mic.appExe);
     g.panel->SetMic(view);
     // Plugins are listed by their file, as loaded; the preview loads none. DeepFilterNet and NVIDIA Audio Effects DLLs
-    // show their settings.
+    // show their settings while they are on.
     for (const EqChannel channel : {EqChannel::Mic, EqChannel::Game, EqChannel::Chat, EqChannel::Media, EqChannel::Aux}) {
         ui::PluginChainView chain;
         for (const ChainPlugin& plugin : PluginsOf(g.settings, channel)) {
             std::wstring name = FileNameOf(plugin.path);
             name = name.substr(0, name.find_last_of(L'.'));
-            ui::PluginView row{name, plugin.path, plugin.enabled, true, true};
+            ui::PluginView row{name, plugin.path, plugin.enabled, true, plugin.enabled};
             if (name.find(L"DeepFilterNet") != std::wstring::npos) {
                 row.name = L"DeepFilterNet";
                 row.hasEditor = false;
-                row.deepFilter = g.deepFilter;
-                chain.latencyMs += channel == EqChannel::Mic ? 20 : 30;
+                if (plugin.enabled) {
+                    row.deepFilter = g.deepFilter;
+                    chain.latencyMs += channel == EqChannel::Mic ? 30 : 40;
+                }
             } else if (_wcsicmp(name.c_str(), L"NVAudioEffects") == 0) {
                 row.name = L"NVIDIA Audio Effects";
                 row.hasEditor = false;
-                row.nvidiaAfx = g.nvidiaAfx;
+                if (plugin.enabled) {
+                    row.nvidiaAfx = g.nvidiaAfx;
+                }
             }
             chain.plugins.push_back(std::move(row));
         }

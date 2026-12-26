@@ -246,8 +246,8 @@ struct TrayMotion {
     LARGE_INTEGER last{};
 };
 
-// Loaded plugins of one chain, in the order of its settings; null where loading failed. Owned and destroyed on
-// the plugin thread.
+// Loaded plugins of one chain, in the order of its settings; null for one that is switched off and where loading
+// failed. Owned and destroyed on the plugin thread.
 struct LoadedPlugins {
     std::vector<std::unique_ptr<AudioPlugin>> plugins;
     bool loaded = false;
@@ -307,6 +307,7 @@ struct App {
     LevelKeeper micLevels;
     PluginThread pluginThread;
     std::array<LoadedPlugins, std::size(kPluginChains)> plugins;  // By EqChannel.
+    std::map<std::wstring, std::wstring> pluginNames;  // By path: names of plugins loaded since the start.
     std::wstring micInputId;    // The microphone the running chain records from.
     std::wstring micMonitorId;  // Where the running chain is listened to; empty when it is not.
     std::wstring micCableId;    // The recording side of the cable the chain plays into; empty when unknown.
@@ -1903,8 +1904,11 @@ void PushPluginViews(EqChannel channel) {
                 latency += instance.LatencySamples();
             }
         } else {
-            // Not loaded yet while the chain is off; only a failed load counts as an error.
-            plugin.loaded = !loaded.loaded;
+            const auto name = g_app.pluginNames.find(plugin.path);
+            const std::wstring file = FileNameOf(plugin.path);
+            plugin.name = name != g_app.pluginNames.end() ? name->second : file.substr(0, file.find_last_of(L'.'));
+            // Not loaded while it or the chain is off; only a failed load counts as an error.
+            plugin.loaded = !loaded.loaded || !plugin.enabled;
         }
         view.plugins.push_back(std::move(plugin));
     }
@@ -1943,7 +1947,9 @@ std::unique_ptr<AudioPlugin> LoadPlugin(EqChannel channel, const ChainPlugin& pl
             loaded->LoadState(ReadFileBytes(PluginStatePath(plugin)));
         }
     });
-    if (!loaded) {
+    if (loaded) {
+        g_app.pluginNames[plugin.path] = loaded->Name();
+    } else {
         Log("plugin not loaded: %s", Utf8(plugin.path).c_str());
     }
     return loaded;
@@ -1986,7 +1992,8 @@ void UnloadPlugins(EqChannel channel) {
     }
 }
 
-// Loads a chain's plugins for rate, or again with their saved settings when they were loaded for another rate.
+// Loads a chain's enabled plugins for rate, or again with their saved settings when they were loaded for another
+// rate.
 void LoadPlugins(EqChannel channel, UINT32 rate) {
     LoadedPlugins& loaded = LoadedOf(channel);
     if (loaded.loaded && loaded.rate == rate) {
@@ -1999,9 +2006,39 @@ void LoadPlugins(EqChannel channel, UINT32 rate) {
     loaded.loaded = true;
     loaded.rate = rate;
     for (const ChainPlugin& plugin : PluginsOf(g_app.settings, channel)) {
-        loaded.plugins.push_back(LoadPlugin(channel, plugin));
+        loaded.plugins.push_back(plugin.enabled ? LoadPlugin(channel, plugin) : nullptr);
     }
     SetTimer(g_app.window, kTimerSavePlugins, kSavePluginsMs, nullptr);
+}
+
+// Closes the plugins of a loaded chain that were switched off since before, their settings saved, and loads those that
+// were switched on.
+void SwitchPlugins(EqChannel channel, const std::vector<ChainPlugin>& before) {
+    LoadedPlugins& loaded = LoadedOf(channel);
+    const std::vector<ChainPlugin>& plugins = PluginsOf(g_app.settings, channel);
+    std::vector<std::pair<std::unique_ptr<AudioPlugin>, std::wstring>> closing;  // With the paths of their settings.
+    for (size_t index = 0; index < loaded.plugins.size() && index < plugins.size() && index < before.size(); ++index) {
+        const ChainPlugin& plugin = plugins[index];
+        if (plugin.enabled == before[index].enabled) {
+            continue;
+        }
+        if (plugin.enabled) {
+            loaded.plugins[index] = LoadPlugin(channel, plugin);
+        } else if (loaded.plugins[index]) {
+            Log("plugin closed: %s", Utf8(loaded.plugins[index]->Name()).c_str());
+            closing.emplace_back(std::move(loaded.plugins[index]), PluginStatePath(plugin));
+        }
+    }
+    // The audio thread lets go of them before they are destroyed on their own thread.
+    PushPlugins(channel);
+    if (!closing.empty()) {
+        g_app.pluginThread.Run([&closing] {
+            for (auto& [plugin, path] : closing) {
+                WriteFileBytes(path, plugin->SaveState());
+                plugin.reset();
+            }
+        });
+    }
 }
 
 // Plugins of the virtual device channels run with the equalizer. A chain loads at its bridge's rate once the
@@ -4402,7 +4439,7 @@ void Host::OnSettingsEdit(const std::function<void(Settings&)>& edit) {
     for (const EqChannel channel : kPluginChains) {
         if (PluginsOf(before, channel) != PluginsOf(after, channel)) {
             if (LoadedOf(channel).loaded) {
-                PushPlugins(channel);
+                SwitchPlugins(channel, PluginsOf(before, channel));
             }
             PushPluginViews(channel);
         }

@@ -120,10 +120,14 @@ public:
         if (state_) {
             free_(state_);
         }
-        // The module stays loaded; see PluginModulesLoaded().
+        FreeLibrary(module_);
     }
 
-    bool Load(HMODULE module, double sampleRate, int blockSize, int channels) {
+    // Takes over the reference to the module.
+    explicit DeepFilterPlugin(HMODULE module) : module_(module) {}
+
+    bool Load(double sampleRate, int blockSize, int channels) {
+        const HMODULE module = module_;
         const auto description = Export<DescriptionFn>(module, "ocm_df_description");
         const auto create = Export<CreateFn>(module, "ocm_df_create");
         const auto rate = Export<SampleRateFn>(module, "ocm_df_sample_rate");
@@ -268,6 +272,7 @@ private:
         std::copy(raised_.begin(), raised_.end(), out);
     }
 
+    HMODULE module_ = nullptr;
     void* state_ = nullptr;
     size_t frameLength_ = 0;
     bool buffered_ = false;
@@ -307,10 +312,11 @@ std::unique_ptr<AudioPlugin> LoadDeepFilterPlugin(const std::wstring& path, doub
     recognized = true;
     if (version() != kAbiVersion) {
         Log("deepfilter: ABI %u, this version of OpenChatMix needs %u", version(), kAbiVersion);
+        FreeLibrary(module);
         return nullptr;
     }
-    auto plugin = std::make_unique<DeepFilterPlugin>();
-    if (!plugin->Load(module, sampleRate, blockSize, channels)) {
+    auto plugin = std::make_unique<DeepFilterPlugin>(module);
+    if (!plugin->Load(sampleRate, blockSize, channels)) {
         return nullptr;
     }
     return plugin;

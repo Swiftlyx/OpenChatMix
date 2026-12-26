@@ -332,6 +332,9 @@ std::wstring BinaryPath(const std::wstring& path) {
     return path + L"\\Contents\\x86_64-win\\" + name;
 }
 
+// How many plugins use each module: InitDll runs for the first of them and ExitDll after the last. Plugin thread only.
+std::map<HMODULE, int> g_moduleUses;
+
 class Vst3Plugin final : public AudioPlugin, private EditorWindow::Client {
 public:
     Vst3Plugin() : handler_(*this), frame_(*this) {}
@@ -370,13 +373,13 @@ public:
         if (factory_) {
             factory_->release();
         }
-        if (module_) {
+        if (initialized_ && --g_moduleUses[module_] == 0) {
             using ExitDll = bool (*)();
             if (const auto exit = reinterpret_cast<ExitDll>(GetProcAddress(module_, "ExitDll"))) {
                 exit();
             }
-            // The module stays loaded; see PluginModulesLoaded().
         }
+        // The module stays loaded; see PluginModulesLoaded().
     }
 
     bool Load(const std::wstring& path, double rate, int block, int channels) {
@@ -389,10 +392,13 @@ public:
             return false;
         }
         using InitDll = bool (*)();
-        if (const auto init = reinterpret_cast<InitDll>(GetProcAddress(module_, "InitDll")); init && !init()) {
+        if (const auto init = reinterpret_cast<InitDll>(GetProcAddress(module_, "InitDll"));
+            init && g_moduleUses[module_] == 0 && !init()) {
             Log("vst3: InitDll failed for %s", Utf8(binary).c_str());
             return false;
         }
+        ++g_moduleUses[module_];
+        initialized_ = true;
         using GetFactory = IPluginFactory* (PLUGIN_API*)();
         const auto getFactory = reinterpret_cast<GetFactory>(GetProcAddress(module_, "GetPluginFactory"));
         factory_ = getFactory ? getFactory() : nullptr;
@@ -759,6 +765,7 @@ private:
     }
 
     HMODULE module_ = nullptr;
+    bool initialized_ = false;
     IPluginFactory* factory_ = nullptr;
     IComponent* component_ = nullptr;
     IAudioProcessor* processor_ = nullptr;

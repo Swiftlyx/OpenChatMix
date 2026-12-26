@@ -101,8 +101,8 @@ struct PluginView {
     bool enabled = true;
     bool loaded = false;
     bool hasEditor = false;
-    std::optional<DeepFilterSettings> deepFilter;  // Set for the DeepFilterNet plugin once it loaded.
-    std::optional<NvidiaAfxSettings> nvidiaAfx;    // Set for the NVIDIA Audio Effects plugin once it loaded.
+    std::optional<DeepFilterSettings> deepFilter;  // Set for the DeepFilterNet plugin while it is loaded.
+    std::optional<NvidiaAfxSettings> nvidiaAfx;    // Set for the NVIDIA Audio Effects plugin while it is loaded.
 };
 
 // The plugins of the microphone chain or of a virtual device channel, in the order of their settings.

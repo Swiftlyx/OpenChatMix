@@ -95,7 +95,7 @@ private:
 };
 
 // Whether a plugin module was loaded in this process. Modules stay loaded until the process ends: some plugins
-// (Supertone Clear) crash in their own unload code.
+// (Supertone Clear) crash in their own unload code. Only OpenChatMix's own DeepFilterNet DLL goes with its plugin.
 bool PluginModulesLoaded();
 
 // A plugin's own state changed outside a call from the panel, e.g. a model finished loading: posts
