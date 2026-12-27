@@ -127,9 +127,11 @@ private:
     }
 
 public:
+    static constexpr float kSoftLimitKnee = 0.89f;
+
     // Transparent below -1 dBFS, then approaches full scale smoothly instead of clipping.
     static float SoftLimit(float x) {
-        constexpr float kKnee = 0.89f;
+        constexpr float kKnee = kSoftLimitKnee;
         const float magnitude = std::fabs(x);
         if (magnitude <= kKnee) {
             return x;

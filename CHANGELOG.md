@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- App sound in the microphone: *Volume for others* now goes up to 200%, for apps that are too quiet for the others. A
+  limiter of its own keeps a loud app from distorting.
+
 ## 4.2.1 — 2026-12-26
 
 - The microphone's equalizer no longer has Smart Volume, which did much the same as the microphone's compressor. If you

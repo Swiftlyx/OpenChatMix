@@ -9,6 +9,7 @@
 
 #include "app_info.h"
 #include "drift_queue.h"
+#include "eq_processor.h"
 #include "log.h"
 #include "mic_dsp.h"
 #include "process_loopback.h"
@@ -48,7 +49,7 @@ struct AppSound::Source {
     bool playing = false;                                       // Under lock_; false until enough is queued.
 };
 
-AppSound::AppSound() = default;
+AppSound::AppSound() : limiter_(kLoopbackRate, EqProcessor::kSoftLimitKnee) {}
 
 AppSound::~AppSound() {
     Stop();
@@ -89,7 +90,7 @@ void AppSound::Stop() {
 }
 
 void AppSound::SetMix(const AppSoundMix& mix) {
-    level_ = std::clamp(mix.level, 0.0f, 1.0f);
+    level_ = std::max(mix.level, 0.0f);
     duck_ = mix.duck;
     appLevel_ = std::clamp(mix.appLevel, 0.0f, 1.0f);
 }
@@ -248,7 +249,10 @@ float AppSound::NextGain(float micRms) {
 
 void AppSound::AddTo(float* block, size_t count) {
     if (!active_) {
-        gain_ = 0.0f;
+        if (gain_ > 0.0f) {
+            gain_ = 0.0f;
+            limiter_.Reset();
+        }
         return;
     }
     float energy = 0.0f;
@@ -260,7 +264,6 @@ void AppSound::AddTo(float* block, size_t count) {
 
     mixed_.assign(count, 0.0f);
     scratch_.resize(count);
-    bool heard = false;
     AcquireSRWLockExclusive(&lock_);
     for (const std::unique_ptr<Source>& source : sources_) {
         DriftQueue& queue = source->queue;
@@ -278,7 +281,6 @@ void AppSound::AddTo(float* block, size_t count) {
         for (size_t i = 0; i < frames; ++i) {
             mixed_[i] += scratch_[i];
         }
-        heard = heard || frames > 0;
         if (frames < count) {
             // The app stopped playing; it starts again once enough is queued.
             queue.Hold();
@@ -286,11 +288,9 @@ void AppSound::AddTo(float* block, size_t count) {
         }
     }
     ReleaseSRWLockExclusive(&lock_);
-    if (!heard) {
-        return;
-    }
+    // Silence goes through as well: the limiter still holds the last samples.
     for (size_t i = 0; i < count; ++i) {
         const float gain = from + (gain_ - from) * static_cast<float>(i + 1) / static_cast<float>(count);
-        block[i] += mixed_[i] * gain;
+        block[i] += limiter_.Process(mixed_[i] * gain);
     }
 }

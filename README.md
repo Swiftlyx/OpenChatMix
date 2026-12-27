@@ -672,9 +672,9 @@ under *Processing order* to change it, for example to run a plugin before the no
   the sound passes unchanged until then.
 - **App sound** (*Add an app's sound*, off by default): others hear one app you choose, such as a music player or a
   game, together with your voice. It joins after the effects, so noise suppression does not cut it, and *Volume for
-  others* sets how loud it is for them without changing what you hear; *Quieter while I speak* lowers it under your
-  voice. A hotkey and a quick action in the window turn it on and off. Turn off the noise suppression in Discord, or it
-  takes music for noise. It needs Windows 10 version 2004 or later.
+  others* sets how loud it is for them, up to 200% for a quiet app, without changing what you hear; *Quieter while I
+  speak* lowers it under your voice. A hotkey and a quick action in the window turn it on and off. Turn off the noise
+  suppression in Discord, or it takes music for noise. It needs Windows 10 version 2004 or later.
 - A limiter at the end keeps the result from clipping.
 
 Each microphone keeps its own noise suppression, equalizer, compressor, order and plugins: another microphone

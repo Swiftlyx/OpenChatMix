@@ -165,6 +165,8 @@ struct ChainPlugin {
     bool operator==(const ChainPlugin&) const = default;
 };
 
+inline constexpr int kMaxMicAppLevel = 200;  // Percent; above 100 raises a quiet app.
+
 // The microphone through noise suppression, equalizer, compressor and plugins into a virtual cable.
 struct MicSettings {
     bool enabled = false;
@@ -180,7 +182,7 @@ struct MicSettings {
     bool appSound = false;  // Others also hear the app below, added after the processing.
     std::wstring appExe;    // File name of the app; empty until one is chosen.
     std::wstring appPath;   // Its full path, for its name and icon; may be empty.
-    int appLevel = 50;      // Percent, as the others hear it.
+    int appLevel = 50;      // Percent, as the others hear it, up to kMaxMicAppLevel.
     bool appDuck = true;    // Quieter while the microphone hears speech.
 
     bool operator==(const MicSettings&) const = default;

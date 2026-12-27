@@ -427,7 +427,9 @@ private:
                          std::function<std::wstring(int)> labelOf, std::function<void(int)> select,
                          const wchar_t* hint = nullptr, float fieldWidth = 200.0f);
     // A percentage on a slider below its label.
-    CardRow PercentItem(uint32_t id, const wchar_t* label, int percent, std::function<void(int)> set);
+    // Beyond 100, maximum also marks 100% on the slider.
+    CardRow PercentItem(uint32_t id, const wchar_t* label, int percent, std::function<void(int)> set,
+                        int maximum = 100);
     // A label with − value +: a number stepped by the buttons or typed into the value.
     CardRow NumberItem(uint32_t id, const wchar_t* label, const std::wstring& value, bool canDecrease,
                        bool canIncrease, std::function<void()> decrease, std::function<void()> increase,

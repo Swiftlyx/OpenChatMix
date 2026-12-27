@@ -59,7 +59,8 @@ float Panel::DrawMicApp(float y) {
             rows.push_back(HintItem(T(Text::MicAppUnavailable), true));
         }
         rows.push_back(PercentItem(kIdMicAppLevel, T(Text::MicAppLevel), mic.appLevel,
-                                   [this](int level) { Edit([level](Settings& s) { s.mic.appLevel = level; }); }));
+                                   [this](int level) { Edit([level](Settings& s) { s.mic.appLevel = level; }); },
+                                   kMaxMicAppLevel));
         rows.push_back(SwitchItem(kIdMicAppDuck, T(Text::MicAppDuck), mic.appDuck,
                                   [this] { Edit([](Settings& s) { s.mic.appDuck = !s.mic.appDuck; }); }));
     }

@@ -163,8 +163,9 @@ Panel::CardRow Panel::ValueItem(uint32_t id, const wchar_t* label, const std::ws
             id};
 }
 
-Panel::CardRow Panel::PercentItem(uint32_t id, const wchar_t* label, int percent, std::function<void(int)> set) {
-    return {design::kChoiceRowHeight, [this, id, label, percent, set = std::move(set)](float top) {
+Panel::CardRow Panel::PercentItem(uint32_t id, const wchar_t* label, int percent, std::function<void(int)> set,
+                                  int maximum) {
+    return {design::kChoiceRowHeight, [this, id, label, percent, maximum, set = std::move(set)](float top) {
                 constexpr SliderStyle kStyle{12.0f, 5.0f, 32.0f};
                 const Palette& p = P();
                 const std::wstring value = Percent(percent);
@@ -177,16 +178,26 @@ Panel::CardRow Panel::PercentItem(uint32_t id, const wchar_t* label, int percent
                 const float right = width_ - kInset - design::kSpace1;
                 const float centerY =
                     top + design::kChoiceRowHeight - design::kHintBottomGap - design::kControlHeight / 2.0f;
-                const float shown = Animate(AnimKey(id, 0), percent / 100.0f, design::kSpringDefaultSpatial);
+                const float shown = std::clamp(Animate(AnimKey(id, 0), percent / static_cast<float>(maximum),
+                                                       design::kSpringDefaultSpatial),
+                                               0.0f, 1.0f);
                 const float handle =
                     Animate(AnimKey(id, 1), pressedId_ == id ? 2.0f : 4.0f, design::kSpringFastSpatial);
-                DrawValueSlider(canvas_, p, left, right, centerY, std::clamp(shown, 0.0f, 1.0f), handle, kStyle, true);
+                DrawValueSlider(canvas_, p, left, right, centerY, shown, handle, kStyle, true);
+                if (maximum > 100) {
+                    const float mark = left + (right - left) * 100.0f / maximum;
+                    const float fromHandle = mark - (left + (right - left) * shown);
+                    if (std::fabs(fromHandle) > handle / 2.0f + kStyle.gap + 2.0f) {
+                        canvas_.FillCircle({mark, centerY}, 1.5f,
+                                           fromHandle > 0.0f ? p.onSecondaryContainer : p.onPrimary);
+                    }
+                }
                 Hit hit;
                 hit.rect = {left - 12.0f, centerY - 18.0f, right + 12.0f, centerY + 18.0f};
                 hit.id = id;
-                hit.drag = [left, right, percent, set](float x, float) {
+                hit.drag = [left, right, percent, maximum, set](float x, float) {
                     const float ratio = std::clamp((x - left) / (right - left), 0.0f, 1.0f);
-                    const int next = static_cast<int>(std::lround(ratio * 100.0f));
+                    const int next = static_cast<int>(std::lround(ratio * maximum));
                     if (next != percent) {
                         set(next);
                     }

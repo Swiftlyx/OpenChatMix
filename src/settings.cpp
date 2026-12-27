@@ -350,7 +350,7 @@ void LoadMic(const std::wstring& path, MicSettings& mic) {
     mic.appSound = ReadSectionInt(path, kMicSection, L"AppSound", 0) != 0;
     mic.appPath = ReadString(path, kMicSection, L"App", L"");
     mic.appExe = FileNameOf(mic.appPath);
-    mic.appLevel = std::clamp(ReadSectionInt(path, kMicSection, L"AppLevel", 50), 0, 100);
+    mic.appLevel = std::clamp(ReadSectionInt(path, kMicSection, L"AppLevel", 50), 0, kMaxMicAppLevel);
     mic.appDuck = ReadSectionInt(path, kMicSection, L"AppDuck", 1) != 0;
     LoadPlugins(path, kMicSection, mic.plugins);
 }

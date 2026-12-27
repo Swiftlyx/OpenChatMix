@@ -7,9 +7,11 @@
 #include <string>
 #include <vector>
 
+#include "peak_limiter.h"
+
 // How an app's sound joins the microphone.
 struct AppSoundMix {
-    float level = 0.5f;     // 0-1, as the others hear it.
+    float level = 0.5f;     // As the others hear it; 1 is the app's own loudness, more is louder.
     bool duck = false;      // Quieter while the microphone hears speech.
     float appLevel = 1.0f;  // The volume the app plays at, which the capture hears; made up for.
 
@@ -71,4 +73,5 @@ private:
     int speechHold_ = 0;     // Blocks the app stays quieter after the last speech.
     float makeUp_ = 1.0f;    // Makes up for appLevel_.
     int makeUpDelay_ = 0;    // Blocks until makeUp_ may rise.
+    PeakLimiter limiter_;    // A raised level would distort loud sound.
 };
