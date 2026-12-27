@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.2 — 2026-12-27
 
 - App sound in the microphone: *Volume for others* now goes up to 200%, for apps that are too quiet for the others. A
   limiter of its own keeps a loud app from distorting.
