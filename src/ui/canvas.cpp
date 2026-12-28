@@ -424,6 +424,9 @@ IDWriteTextFormat* Canvas::GlyphFormat(float size) {
     return format.Get();
 }
 
+// Both Segoe icon fonts lay the sliders of this glyph sideways; Glyph() turns it, as an equalizer's go up and down.
+constexpr wchar_t kSidewaysSliders = 0xE9E9;
+
 void Canvas::Glyph(wchar_t glyph, D2D1_POINT_2F center, float size, D2D1_COLOR_F color) {
     IDWriteTextFormat* format = GlyphFormat(size);
     if (!format) {
@@ -431,7 +434,15 @@ void Canvas::Glyph(wchar_t glyph, D2D1_POINT_2F center, float size, D2D1_COLOR_F
     }
     brush_->SetColor(color);
     const D2D1_RECT_F rect{center.x - size, center.y - size, center.x + size, center.y + size};
+    if (glyph != kSidewaysSliders) {
+        target_->DrawText(&glyph, 1, format, rect, brush_.Get());
+        return;
+    }
+    D2D1_MATRIX_3X2_F transform;
+    target_->GetTransform(&transform);
+    target_->SetTransform(D2D1::Matrix3x2F::Rotation(-90.0f, center) * transform);
     target_->DrawText(&glyph, 1, format, rect, brush_.Get());
+    target_->SetTransform(transform);
 }
 
 void Canvas::Bitmap(ID2D1Bitmap* bitmap, const D2D1_RECT_F& rect, float opacity) {
