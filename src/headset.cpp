@@ -1082,9 +1082,10 @@ const HeadsetFeatures kArctis9{
 //   Bluetooth with the headset 62, a call lowers the game by 12 dB or mutes it 63 [0-1].
 // - Equalizer: 2e [0-5 a preset, 6 the custom curve]; the custom curve is 83 AA 06 [five levels] "PROFILE 1", a level
 //   being 6 for 0 dB and 2 dB a step (0: -12 dB, 12: +12 dB).
-// - DTS Headphone:X: only 55 [0-1] goes out. Its profiles and enhancements send nothing but the save, and the base
-//   station takes stereo at most, so GG mixes 7.1 down on the computer; alone the switch only lights the base
-//   station's icon, as tried in issue #30.
+// - DTS Headphone:X: 55 [0-1] only lights the base station's icon. The sound itself changes on the computer, in the
+//   audio enhancement for Windows that GG installs for the headset ("DTS HeadphoneX v2" in the Windows sound settings),
+//   and stays so after GG is closed; its profiles and enhancements send nothing but the save. The app switches that
+//   enhancement along with the icon.
 // - Queries, whose replies hold only the values: 41 AA the link (02 off, 04 on), 40 AA the headset's battery and 42 AA
 //   the one in the base station, both 0-4, 12 AA the settings (see kProWirelessState*).
 constexpr uint8_t kProWirelessArgument = 0xAA;
@@ -1093,6 +1094,8 @@ constexpr uint8_t kProWirelessMuteLight = 0x3E;
 constexpr uint8_t kProWirelessBrightness = 0x85;
 constexpr uint8_t kProWirelessScreenTimeout = 0x60;
 constexpr uint8_t kProWirelessScreenMode = 0x89;
+constexpr uint8_t kProWirelessAutoOffTime = 0x3C;
+constexpr uint8_t kProWirelessSurround = 0x55;
 constexpr SettingOption kProWirelessAutoOff[] = {
     {0, OptNever},      {1, OptNever, 10},  {2, OptNever, 20},   {3, OptNever, 30},   {4, OptNever, 40},
     {5, OptNever, 50},  {6, OptNever, 60},  {7, OptNever, 70},   {8, OptNever, 80},   {9, OptNever, 90},
@@ -1109,7 +1112,8 @@ constexpr SettingSpec kProWirelessMicrophone[] = {
     {kProWirelessMuteLight, MicLed, SettingKind::Slider, 0, 10, {}, 0, 0, SettingWire::Prefixed, 0xAA},
 };
 constexpr SettingSpec kProWirelessSound[] = {
-    {0x55, SurroundSound, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA},
+    {kProWirelessSurround, SurroundSound, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA, 0,
+     SurroundHint},
     {0x27, VolumeLimiter, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA},
 };
 constexpr SettingSpec kProWirelessDisplay[] = {
@@ -1120,7 +1124,8 @@ constexpr SettingSpec kProWirelessDisplay[] = {
      SettingWire::Prefixed, 0xAA},
 };
 constexpr SettingSpec kProWirelessPower[] = {
-    {0x3C, AutoOff, SettingKind::Choice, 0, 12, kProWirelessAutoOff, 0, 0, SettingWire::Prefixed, 0xAA},
+    {kProWirelessAutoOffTime, AutoOff, SettingKind::Choice, 0, 12, kProWirelessAutoOff, 0, 0, SettingWire::Prefixed,
+     0xAA},
 };
 constexpr SettingSpec kProWirelessBluetooth[] = {
     {0x62, BluetoothPowerOn, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA},
@@ -1135,13 +1140,13 @@ constexpr SettingSection kProWirelessSections[] = {
 };
 constexpr SaveCommand kProWirelessSave[] = {{{0x09, 0xAA}, 2}};
 constexpr unsigned kProWirelessGapMs = 40;
-// In the order of their numbers, with the curves GG shows; Entertainment and Music are not known yet.
+// In the order of their numbers, with the curves GG shows.
 constexpr EqPreset kProWirelessPresets[] = {
     {L"Balanced", {}},
     {L"Immersion", {8, 4, 0, 4, 0}},
     {L"Performance", {-4, 0, 4, 8, 12}},
-    {L"Entertainment", {}, nullptr, -1, false},
-    {L"Music", {}, nullptr, -1, false},
+    {L"Entertainment", {4, 0, 0, 0, 4}},
+    {L"Music", {4, 8, -8, 4, 12}},
     {L"Voice", {-12, -24, 16, 12, 12}},
 };
 constexpr const wchar_t* kProWirelessBandLabels[] = {L"100", L"300", L"900", L"2.5k", L"8k"};
@@ -1156,13 +1161,13 @@ constexpr uint8_t kProWirelessHeadsetOff = 0x02;
 constexpr uint8_t kProWirelessHeadsetOn = 0x04;
 constexpr int kProWirelessBatterySteps = 4;
 // Where the reply to 12 AA holds a setting: each was the only byte of its value in a reply that GG followed with the
-// same settings one by one. The limiter, auto-off, Bluetooth and DTS were all 0 there, so their places are not known.
+// same settings one by one. The limiter and both Bluetooth settings were 0 in all of them, so their places are not known.
 constexpr size_t kProWirelessStateSize = 20;
 constexpr size_t kProWirelessStatePreset = 3;
 constexpr size_t kProWirelessStateBands = 15;
 constexpr std::pair<size_t, uint8_t> kProWirelessStateSettings[] = {
-    {0, kProWirelessSidetone},   {4, kProWirelessMuteLight},   {6, kProWirelessBrightness},
-    {11, kProWirelessScreenTimeout}, {12, kProWirelessScreenMode},
+    {0, kProWirelessSidetone}, {2, kProWirelessAutoOffTime},    {4, kProWirelessMuteLight}, {5, kProWirelessSurround},
+    {6, kProWirelessBrightness}, {11, kProWirelessScreenTimeout}, {12, kProWirelessScreenMode},
 };
 const HeadsetFeatures kArctisProWireless{
     .sections = kProWirelessSections,
@@ -1185,6 +1190,7 @@ const HeadsetFeatures kArctisProWireless{
     .spareQuery = kProWirelessSpare,
     .queryChain = kProWirelessQueries,
     .oled = {.height = 48, .protocol = OledProtocol::Frames, .experimental = true},
+    .windowsSurround = kProWirelessSurround,
 };
 
 constexpr SettingOption kGameDacTimeouts[] = {

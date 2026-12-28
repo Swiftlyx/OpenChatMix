@@ -143,7 +143,7 @@ native settings, so GG and Sonar can stay closed:
   animation, even without sound, the screensaver stops drawing over it until GG is done. With the Nova
   Pro Wireless it can show a Bluetooth icon in a corner while the base station's Bluetooth is on:
   steady with a device connected, blinking slowly while it waits for one and fast while it pairs.
-  The 128×48 screen of the Arctis Pro Wireless base station gets the screensaver, the visualizer and the add-ons
+  The screen of the Arctis Pro Wireless base station gets the screensaver, the visualizer and the add-ons
   below as well (experimental).
 - **Visualizer for the GameDAC screen** (Nova Pro). Bars that follow the sound fill the whole screen while
   music or a video plays, or for any sound if you like. Music and video are told apart the way Windows
@@ -315,7 +315,7 @@ works with any headset.
 | Arctis Pro | `1252` | Experimental: sidetone, lights and the dial's position, as on the Arctis 7 |
 | Arctis Pro + GameDAC | `1280`, sound `1282` | ✅ Sidetone, gain, surround sound (DTS), the line out, the screen's brightness and dimming, the ten-band equalizer with its presets and the color of each light (earcups, microphone, muted microphone) work, also when changed on the GameDAC, reported by [@Omjihn](https://github.com/Omjihn) in [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21); the dial mixes in the GameDAC and is not read, and OpenChatMix gives Game and Chat its two devices, or balances them itself with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 9 | `12C2`, `12C4` | Experimental: the battery and whether it charges, sidetone, surround sound, the choice of its five equalizer presets (numbered), auto power-off, Bluetooth with the headset and during calls, and the dial's position; Game and Chat on its two devices, as on the Arctis 7 |
-| Arctis Pro Wireless | `1290`, sound `1294` | ✅ Works, checked by [@Lasfecas](https://github.com/Lasfecas), whose captures of GG it follows, in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen's settings, auto power-off and Bluetooth. Pictures on the screen are experimental. The surround sound switch changes the base station's icon but not yet the sound. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
+| Arctis Pro Wireless | `1290`, sound `1294` | ✅ Works, checked by [@Lasfecas](https://github.com/Lasfecas), whose captures of GG it follows, in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen's settings, auto power-off and Bluetooth. Pictures on the screen are experimental. The surround sound switch lights the base station's icon and turns the DTS audio enhancement that GG installs in Windows on and off (not tried on the headset yet); the sound comes from that enhancement, which works with GG closed and keeps the profile chosen in GG. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 1 Wireless / 1 Xbox / Cyberpunk 2077 / 7X / 7P | `12B3`, `12B6`, `12D0`, `12D2`, `12D7`, `12D5` | Experimental: the battery, whether the headset is on, sidetone and auto power-off; on the Arctis 1 Wireless also the microphone volume and the Arctis 7's equalizer; no dial, so the balance comes from the panel and the hotkeys |
 | Arctis Nova 7P / 7P Gen 2 | `220A`, `22A7`, `2298` | Experimental: as the Nova 7 (on `22A7` and `2298` as the Nova 7 Gen 2), without the sidetone: its dial sets the sidetone in the headset ([HeadsetControl #450](https://github.com/Sapd/HeadsetControl/issues/450)), so the balance comes from the panel and the hotkeys |
 | Arctis Nova 3 (wired) | `12EC` | Experimental: the six-band equalizer (±6 dB; the bands are numbered, as no description gives their frequencies), microphone volume, sidetone and the mute light; no dial |
@@ -346,7 +346,6 @@ USB capture of SteelSeries GG or Engine doing them ([how to make one](https://gi
 | Arctis 9 | Its own equalizer (no source gives the conversion for its chip), and the names and curves of its five presets, which the app can only number |
 | Arctis 9X | Any support at all: it talks to the computer through another SteelSeries channel than plain HID |
 | Arctis Nova 7 Gen 2 | The filter types other than peaks |
-| Arctis Pro Wireless | Surround sound: a capture with sound playing while GG turns it on, changes its profile and turns it off, and one of GG closing and starting again with it on |
 | Arctis 5 | Noise reduction and compression, as Engine set their levels |
 | Arctis 7 | Compression, as Engine sets its levels (Off, Low, Medium, High) |
 | Arctis GameBuds | The equalizer beyond peaks |
@@ -726,11 +725,13 @@ Each drawing report takes the GameDAC about 30 ms, so a full-screen animation ru
 15 frames per second; small moving objects update faster because only the changed area is sent.
 When OpenChatMix exits or the PC goes to sleep, the display is handed back to the GameDAC.
 
-The base station of the Arctis Pro Wireless has a 128×48 screen, and OpenChatMix draws on it the way SteelSeries GG
-does: the whole picture at once, up to 20 times a second, resent every second while it stands still. This follows USB
-captures by [@Lasfecas](https://github.com/Lasfecas) in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30) and is experimental:
-whether the station's own timeout leaves such a picture on is not known yet, and turning its knob does not bring the
-usual screen back, since the station does not report the knob.
+OpenChatMix draws on the screen of the Arctis Pro Wireless base station the way SteelSeries GG does: the whole picture
+at once on the upper 128×48 of its 128×64 pixels, up to 20 times a second, resent every second while it stands still,
+with half a second of rest before the screen goes back to the station and before the next picture. This follows USB
+captures and videos by [@Lasfecas](https://github.com/Lasfecas) in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30) and is
+experimental. The station's own screen timeout leaves such a picture on. Turning its knob does not bring the usual
+screen back, since the station does not report the knob. The station has a screensaver of its own, which starts after
+*Screen timeout*; with a shorter *Start after*, OpenChatMix's shows instead of it.
 
 **Visualizer.** *Headset → Visualizer* fills the screen with 32 bars from 20 Hz to 20 kHz, with falling
 peak marks, while something plays: music and video (an app that tells the media controls of Windows it
@@ -765,7 +766,7 @@ what plays, the weather and the PC's figures on the GameDAC screen while the hea
 
 <p align="center">
   <img src="docs/screenshots/info-screen-settings.png" width="260" alt="The Info Screen's settings in OpenChatMix: now playing and weather">
-  <img src="docs/screenshots/info-screen-settings-pc.png" width="260" alt="The Info Screen's settings in OpenChatMix: memory and fans">
+  <img src="docs/screenshots/info-screen-settings-pc.png" width="260" alt="The Info Screen's settings in OpenChatMix: CPU temperature and what it needs">
 </p>
 
 **When it shows.** In the screensaver's place: after the screensaver's delay without the headset or
@@ -799,20 +800,23 @@ do not fit take turns every 4 seconds.
 |---|---|
 | CPU load, memory | Windows |
 | GPU temperature, load and fan | Windows, as Task Manager shows them (D3DKMT performance data and the *GPU Engine* counters); NVIDIA's [NVML](https://developer.nvidia.com/management-library-nvml), part of the NVIDIA driver, only for what Windows does not tell |
-| CPU temperature, case fans | [HWiNFO](https://www.hwinfo.com/) or [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (or [Open Hardware Monitor](https://openhardwaremonitor.org/)), while one of them runs; else [PawnIO](https://pawnio.eu/) when it is installed and the add-on runs as administrator |
+| CPU temperature, case fans | [PawnIO](https://pawnio.eu/), when it is installed and OpenChatMix runs as administrator; or [HWiNFO](https://www.hwinfo.com/) or [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (or [Open Hardware Monitor](https://openhardwaremonitor.org/)), which come first while one of them runs |
 | Weather | [Open-Meteo](https://open-meteo.com/), no account or key needed |
 
-Only a kernel driver can read the CPU temperature and the motherboard's fans. Instead of shipping one (the
-WinRing0 driver that many tools used is flagged by antivirus software), the add-on reads them from the sensor tool
-you run: HWiNFO with *Shared Memory Support* on (*Settings* → *General*; the free version turns it off after
-12 hours) or with *Report value in Gadget* turned on for the readings you want (no time limit), or
-LibreHardwareMonitor.
+Only a kernel driver can read the CPU temperature and the motherboard's fans, and the add-on does not ship one (the
+WinRing0 driver that many tools used is flagged by antivirus software). To see them:
 
-Without them the add-on can read these itself through [PawnIO](https://pawnio.eu/), the signed driver
-LibreHardwareMonitor uses, when PawnIO is installed. PawnIO opens only to programs run as administrator: tick *Run
-this program as an administrator* under *Properties* → *Compatibility* for both `OpenChatMix.exe` and
-`OpenChatMix-InfoScreen.exe` (OpenChatMix starts the add-on with its own rights, and Windows does not let a program
-without them start one marked this way). The add-on then reads the temperature of AMD Ryzen processors (Tctl) and of
+1. Install [PawnIO](https://pawnio.eu/), the signed driver LibreHardwareMonitor uses.
+2. In the *Properties* of `OpenChatMix.exe`, on the *Compatibility* tab, tick *Run this program as an administrator*:
+   PawnIO opens only to such programs. The add-on needs no tick of its own, as OpenChatMix starts it with its own
+   rights; ticked alone, it would not start at all.
+3. Restart OpenChatMix.
+
+If you run a sensor tool anyway, that is enough, without PawnIO or administrator rights for OpenChatMix: HWiNFO with
+*Shared Memory Support* on (*Settings* → *General*; the free version turns it off after 12 hours) or with *Report value
+in Gadget* turned on for the readings you want (no time limit), or LibreHardwareMonitor.
+
+Through PawnIO the add-on reads the temperature of AMD Ryzen processors (Tctl) and of
 Intel processors, and the fans of the motherboard's Nuvoton chip (NCT6779D to NCT6799D and NCT6701D, found on many
 ASUS, MSI and ASRock boards; the ITE chips of Gigabyte boards are not read), with their duty in percent. The chip
 does not know which header of the board each of its seven channels serves; that is the board's own wiring. For
@@ -933,9 +937,9 @@ its own and waits for OpenChatMix to tell it about a change, so between changes 
 | Arctis 9 (interface 0) | PC → device | `20` · `06 00 nn` · `04 00 ss ss` · `90 00` | Experimental: status, polled every 250 ms (`aa 01` while the headset is on, the battery `64`–`9a` at byte 3, `01` at 4 while it charges, game and chat 0–19 at 9 and 10; `55` or `03` while it is off), sidetone `c0` (off) to `fd`, auto power-off in seconds, save |
 | Arctis Pro + GameDAC (interface 0, events on 2) | PC → device | `2E p` · `31 b 00 00 gg gg` · `39 n` · `27 n` · `2A n` · `43 n` · `85 n` · `83 ms ms ms ms` · `A3 00` `AC 00` `09 00` | From captures of GG by [@Omjihn](https://github.com/Omjihn) in [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21): the equalizer preset (0 Flat, 1 Bass Boost, 2 Reference, 3 Smiley, 4 custom), one band's gain (signed 16-bit little-endian, 128 per dB, ±10 dB), sidetone 0–3, gain (1 low, 2 high), surround sound, the line out (1 speakers, 2 streaming), brightness 1–10 times `18`, screen dimming in milliseconds (32-bit little-endian), save; unnumbered reports about 55 ms apart, as GG sends them. Changes made on the GameDAC come back in the same form. The dial mixes Game and Chat in the GameDAC and is not reported |
 | | PC → device | feature `AA z rr gg bb FF 32 C8 C8 00 z 01` · `A5 m 0A` | A light: the zone (0 left earcup, 1 right, 2 microphone, 3 muted microphone) and its color, black for off; then `A5` with the zone's LEDs (`03` the earcups, `04` the microphone, `08` the muted microphone) |
-| Arctis Pro Wireless (interface 0) | PC → device | `41 AA` · `40 AA` · `42 AA` · `12 AA` | Queries, whose replies hold only the values: whether the headset is on (`02` off, `04` on), its battery 0–4, the battery in the base station 0–4, the settings: sidetone (byte 0), equalizer preset (3), mute LED (4), screen brightness (6), screen timeout (11), what follows it (12), the custom curve (15–19) |
+| Arctis Pro Wireless (interface 0) | PC → device | `41 AA` · `40 AA` · `42 AA` · `12 AA` | Queries, whose replies hold only the values: whether the headset is on (`02` off, `04` on), its battery 0–4, the battery in the base station 0–4, the settings: sidetone (byte 0), auto power-off (2), equalizer preset (3), mute LED (4), DTS (5), screen brightness (6), screen timeout (11), what follows it (12), the custom curve (15–19) |
 | Arctis Pro Wireless (interface 0) | PC → device | `39` · `3E` · `27` · `55` · `85` · `60` · `89` · `3C` · `62` · `63`, each `AA nn` | Sidetone 0–9, mute LED 0–10, volume limiter, DTS on or off, screen brightness 0–10, screen timeout in tens of seconds, after it `00` dim, `01` off, `02` screensaver, auto power-off in tens of minutes, Bluetooth with the headset, game during calls `00` −12 dB, `01` mute; then `09 AA` to save |
-| Arctis Pro Wireless (interface 0) | PC → device | feature `D2` + 768 bytes · `D0` | Experimental: the whole 128×48 picture, six rows of 128 bytes with 8 pixels each, the lowest bit on top; the screen back to the base station |
+| Arctis Pro Wireless (interface 0) | PC → device | feature `D2 00` + 768 bytes · `D0` | Experimental: the upper 128×48 of the screen, six rows of 128 bytes with 8 pixels each, the lowest bit on top; the screen back to the base station |
 | Arctis Pro Wireless (interface 0) | PC → device | `2E AA pp` · `83 AA 06 b1…b5 name` · `09 AA` | Equalizer: preset 0–5 or 6 for the custom curve, the custom curve's five levels (`06` is 0 dB, 2 dB a step, `00`–`0C`) and its name `PROFILE 1`, save; no replies |
 
 **Audio.** The balance is applied with the Windows audio session API on the headset's playback
@@ -1117,7 +1121,7 @@ writes `OpenChatMix-hang-<time>.dmp` there; please attach that as well.
   whether it reached the broker. Check that discovery is on in the MQTT integration with the same prefix
   (`homeassistant`), and that the broker takes connections without TLS on its port.
 - **The Info Screen has no CPU temperature or case fans, or no weather.** The CPU temperature and the case fans
-  need HWiNFO or LibreHardwareMonitor running, or PawnIO with both programs run as administrator
+  need PawnIO with OpenChatMix run as administrator, or HWiNFO or LibreHardwareMonitor running
   ([where the figures come from](#info-screen-add-on-arctis-nova-pro)),
   and the weather a place it can find. `OpenChatMix-InfoScreen.exe --sources sources.txt` lists what the add-on
   finds, with the answer for the place you set.

@@ -15,9 +15,9 @@
 // - Regions, as documented by ggoled (github.com/JerwuQu/ggoled): feature report [id] 93 [x] [y] [width <= 64]
 //   [height, multiple of 8] followed by column-major pixels; output report [id] 95 hands the display back to the
 //   device's own interface.
-// - Frames, as SteelSeries GG draws on the Arctis Pro Wireless in the captures of issue #30: feature report D2
+// - Frames, as SteelSeries GG draws on the Arctis Pro Wireless in the captures of issue #30: feature report D2 00
 //   followed by the whole picture, eight rows at a time from the top, a byte per column with its top pixel in the
-//   lowest bit; output report D0 hands the display back.
+//   lowest bit; output report D0 hands the display back. GG fills the upper 48 of the display's 64 rows.
 
 constexpr int kOledWidth = 128;
 constexpr int kOledMaxHeight = 64;
@@ -85,7 +85,7 @@ public:
     // animation it starts again at elapsed time 0.
     void Play(std::shared_ptr<IdleAnimation> animation);
     // Returns the display to the device and waits until it shows its own interface again, so commands
-    // sent right after appear on it; Play() resumes.
+    // sent right after appear on it; Play() resumes. Does not wait for a display that takes whole pictures.
     void Pause();
     bool IsPlaying() const { return playing_.load(); }
     // Stops drawing but keeps the display, so what another app (SteelSeries GG) draws meanwhile stays
@@ -110,6 +110,9 @@ private:
     bool SendFrame(const OledBitmap& frame);
     bool Send(std::vector<uint8_t>& report);
     bool ReturnToDevice();
+    // The milliseconds a display that takes whole pictures still needs before the hand-back, or before the first
+    // picture after one; 0 for the others.
+    DWORD HandBackPause() const;
     // Draws the icon of badge_ into the frame; returns the milliseconds until it changes.
     static DWORD DrawBadge(OledBitmap& frame, uint8_t badge, ULONGLONG now);
 
@@ -138,4 +141,7 @@ private:
         int logged = 0;  // Failed or slow reports logged one by one.
     };
     SendStats stats_;
+    // The last picture or hand-back of a display that takes whole pictures. Kept from one thread to the next, as the
+    // display may be closed and opened again at once.
+    ULONGLONG lastExchangeTick_ = 0;
 };

@@ -34,8 +34,11 @@ public:
     virtual HRESULT STDMETHODCALLTYPE SetProcessingPeriod(PCWSTR, PINT64) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetShareMode(PCWSTR, void*) = 0;
     virtual HRESULT STDMETHODCALLTYPE SetShareMode(PCWSTR, void*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetPropertyValue(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetPropertyValue(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) = 0;
+    // effects: the store of the device's audio enhancements instead of its properties.
+    virtual HRESULT STDMETHODCALLTYPE GetPropertyValue(PCWSTR deviceId, BOOL effects, const PROPERTYKEY& key,
+                                                       PROPVARIANT* value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetPropertyValue(PCWSTR deviceId, BOOL effects, const PROPERTYKEY& key,
+                                                       PROPVARIANT* value) = 0;
     virtual HRESULT STDMETHODCALLTYPE SetDefaultEndpoint(PCWSTR deviceId, ERole role) = 0;
     virtual HRESULT STDMETHODCALLTYPE SetEndpointVisibility(PCWSTR deviceId, INT visible) = 0;
 };
@@ -45,6 +48,14 @@ class DECLSPEC_UUID("870af99c-171d-4f9e-af0d-e63df40c2bc9") CPolicyConfigClient;
 // PKEY_AudioEndpoint_FormFactor, an EndpointFormFactor value.
 constexpr PROPERTYKEY kFormFactorKey = {
     {0x1da5d803, 0xd492, 0x4edd, {0x8c, 0x23, 0xe0, 0xc0, 0xff, 0xee, 0x7f, 0x0e}}, 0};
+
+// PKEY_AudioEndpoint_Disable_SysFx in the effects store: 1 while "Audio enhancements" of the Windows sound settings is
+// off, 0 or no value while it is on.
+constexpr PROPERTYKEY kEffectsOffKey = {
+    {0x1da5d803, 0xd492, 0x4edd, {0x8c, 0x23, 0xe0, 0xc0, 0xff, 0xee, 0x7f, 0x0e}}, 5};
+// PKEY_ItemNameDisplay in the effects store: the name those settings show for the enhancement.
+constexpr PROPERTYKEY kEffectNameKey = {
+    {0xb725f130, 0x47ef, 0x101a, {0xa5, 0xf1, 0x02, 0x60, 0x8c, 0x9e, 0xeb, 0xac}}, 10};
 
 // PKEY_Device_ContainerId / DEVPKEY_Device_ContainerId: every device node of one physical device shares it,
 // its audio endpoints included.
@@ -555,6 +566,37 @@ bool SetDefaultCaptureEndpoint(const std::wstring& id, ERole role) {
 bool SetEndpointEnabled(const std::wstring& id, bool enabled) {
     const ComPtr<IPolicyConfig> config = PolicyConfig();
     return config && !id.empty() && SUCCEEDED(config->SetEndpointVisibility(id.c_str(), enabled ? TRUE : FALSE));
+}
+
+std::wstring AudioEnhancementName(const std::wstring& id) {
+    const ComPtr<IPolicyConfig> config = PolicyConfig();
+    std::wstring name;
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    if (config && !id.empty() && SUCCEEDED(config->GetPropertyValue(id.c_str(), TRUE, kEffectNameKey, &value)) &&
+        value.vt == VT_LPWSTR && value.pwszVal) {
+        name = value.pwszVal;
+    }
+    PropVariantClear(&value);
+    return name;
+}
+
+HRESULT SetAudioEnhancements(const std::wstring& id, bool enabled) {
+    const ComPtr<IPolicyConfig> config = PolicyConfig();
+    if (!config || id.empty()) {
+        return E_FAIL;
+    }
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    const bool off = SUCCEEDED(config->GetPropertyValue(id.c_str(), TRUE, kEffectsOffKey, &value)) &&
+                     value.vt == VT_UI4 && value.ulVal != 0;
+    PropVariantClear(&value);
+    if (off != enabled) {
+        return S_FALSE;
+    }
+    value.vt = VT_UI4;
+    value.ulVal = enabled ? 0 : 1;
+    return config->SetPropertyValue(id.c_str(), TRUE, kEffectsOffKey, &value);
 }
 
 std::optional<VirtualDevicePair> FindVirtualDevices(const std::vector<AudioEndpoint>& endpoints) {

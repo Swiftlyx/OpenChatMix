@@ -690,6 +690,8 @@ enum class Text {
     MicAppToggle,
     MicAppUnavailable,
     DisplayExperimental,
+    ScreenTimeoutHint,
+    SurroundHint,
     Count,
 };
 

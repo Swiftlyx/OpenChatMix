@@ -668,5 +668,7 @@ constexpr TextTable kTurkish = {
     L"Mikrofonda uygulama sesi",
     L"Windows burada tek bir uygulamayı kaydedemiyor: bunun için Windows 10 sürüm 2004 veya sonrası gerekir.",
     L"Bu baz istasyonunda deneyseldir: ekranı SteelSeries GG'nin yaptığı gibi çizilir, ancak bu henüz üzerinde doğrulanmadı. Bir şey yanlış görünüyorsa lütfen GitHub'da bildirin.",
+    L"Bu, baz istasyonunun kendi zaman aşımıdır. OpenChatMix'in ekran koruyucusu gösterilirken baz istasyonu kendisininkini başlatmaz. “Başlama süresi”, “Ekran zaman aşımı” değerinden uzunsa önce baz istasyonu devreye girer.",
+    L"SteelSeries GG'nin Windows'a kurduğu DTS efektini ve onunla birlikte baz istasyonundaki simgeyi açıp kapatır. GG kapalı kalabilir; DTS profili GG'de seçilir. Bu efekt yoksa yalnızca simge değişir.",
 };
 static_assert(IsComplete(kTurkish), "every Text needs a translation");

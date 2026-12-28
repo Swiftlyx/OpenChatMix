@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Arctis Pro Wireless: after a screensaver or the visualizer, the base station's own screen could stay moved down, with
+  its bottom at the top, until the station was unplugged. OpenChatMix now pauses before it gives the screen back, as
+  SteelSeries GG does. Found with [@Lasfecas](https://github.com/Lasfecas)'s videos in
+  [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30).
+- Arctis Pro Wireless: pictures on the screen no longer sit one column too far to the left.
+- Arctis Pro Wireless: the Entertainment and Music presets show their curves, and the auto power-off and surround sound
+  settings show what the base station has.
+- **Arctis Pro Wireless: *Surround sound* changes the sound.** The base station only lights its icon; the sound is a DTS
+  effect that SteelSeries GG installs in Windows. The switch now turns that effect on and off too, with GG closed. Not
+  tried on the headset yet.
+- Arctis Pro Wireless: a hint under *After the timeout* tells how the base station's own screensaver and OpenChatMix's
+  get along.
+- Info Screen: the settings tell right at *CPU temperature* what it needs: PawnIO, and OpenChatMix run as administrator.
+  Marking `OpenChatMix.exe` alone is enough, as the add-on gets its rights.
+- The equalizer's icon has upright sliders.
+
 ## 4.2.2 — 2026-12-27
 
 - App sound in the microphone: *Volume for others* now goes up to 200%, for apps that are too quiet for the others. A

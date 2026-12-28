@@ -194,9 +194,19 @@ void Panel::DrawHeadset() {
                 continue;
             }
             const SettingSpec* spec = &setting;
-            const bool toggle = setting.kind == SettingKind::Toggle;
-            rows.push_back({SettingRowHeight(setting, headset_), [this, spec](float top) { DrawSettingRow(*spec, top); },
-                            toggle ? HashId(kKindSetting, std::to_wstring(setting.command)) : 0u});
+            if (setting.kind == SettingKind::Toggle) {
+                const int value = headset_.values[setting.command];
+                rows.push_back(SwitchItem(HashId(kKindSetting, std::to_wstring(setting.command)), T(setting.label),
+                                          value == setting.max, [this, spec, value] {
+                    host_.OnHeadsetSetting(spec->command, value == spec->max ? spec->min : spec->max);
+                }, setting.hint != Text::Count ? T(setting.hint) : nullptr));
+                continue;
+            }
+            rows.push_back({SettingRowHeight(setting, headset_), [this, spec](float top) { DrawSettingRow(*spec, top); }});
+            // The base station's own screensaver beside the app's.
+            if (setting.label == Text::ScreenTimeoutMode && idle_.animation != IdleAnimationKind::Off) {
+                rows.push_back(HintItem(T(Text::ScreenTimeoutHint)));
+            }
         }
         // What a single press of the headset's button does, carried out by the app.
         if (section.title == Text::NoiseControl && features_->noiseButton) {
@@ -367,9 +377,7 @@ float Panel::DrawEqualizer(float y) {
                           : eq.experimental             ? T(Text::EqExperimental)
                                                         : nullptr;
     const float hintHeight = hint ? HintHeight(hint, width_ - 64.0f) + 4.0f : 0.0f;
-    // A preset whose curve is not known shows no sliders rather than flat ones.
-    const bool showBands = !devicePreset || eq.presets[headset_.eqPreset].curveKnown;
-    const float bandsHeight = showBands ? 20.0f + kEqTrackHeight + 30.0f : 8.0f;
+    constexpr float bandsHeight = 20.0f + kEqTrackHeight + 30.0f;
     // Preset files and game presets have the ten octave bands; an equalizer with bands of its own goes without them.
     const bool presetTools = eq.Bands() == kEqBands;
     const D2D1_RECT_F card =
@@ -395,10 +403,8 @@ float Panel::DrawEqualizer(float y) {
     }
 
     // A preset stored on the headset is shown as it plays, but only the custom curve can be edited.
-    if (showBands) {
-        inner = DrawBandSliders(inner, curve, eq.range, !devicePreset, 0,
-                                [this](const EqCurve& next) { SetHeadsetCurve(next); }, eq.bandLabels, eq.step);
-    }
+    inner = DrawBandSliders(inner, curve, eq.range, !devicePreset, 0,
+                            [this](const EqCurve& next) { SetHeadsetCurve(next); }, eq.bandLabels, eq.step);
     if (presetTools) {
         DrawHeadsetPresetTools(inner + 6.0f);
     }
@@ -708,11 +714,7 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
     const float controlBottom = top + design::kChoiceRowHeight - design::kHintBottomGap;
 
     switch (spec.kind) {
-    case SettingKind::Toggle:
-        DrawSwitchRow(id, top, T(spec.label), value == spec.max, [this, setting, value] {
-            host_.OnHeadsetSetting(setting->command, value == setting->max ? setting->min : setting->max);
-        });
-        break;
+    case SettingKind::Toggle: break;  // A SwitchItem, drawn by the page itself.
 
     case SettingKind::Slider: {
         // No room for a second line above the slider, so long labels use the smaller style.

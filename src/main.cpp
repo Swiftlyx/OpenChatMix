@@ -3895,6 +3895,25 @@ void Host::OnWarningDismissed() {
     UpdateStatus();
 }
 
+// Switches the DTS effect GG installed in Windows for the headset's playback devices.
+void SwitchWindowsSurround(bool on) {
+    for (const auto& endpoint : ListRenderEndpoints()) {
+        if (!IsModelAudio(*g_app.device.Model(), endpoint.steelSeriesProductId)) {
+            continue;
+        }
+        const std::wstring effect = AudioEnhancementName(endpoint.id);
+        const std::string device = Utf8(endpoint.name);
+        if (effect.find(L"DTS") == std::wstring::npos) {
+            Log("surround: no DTS effect on \"%s\" (%s)", device.c_str(),
+                effect.empty() ? "none" : Utf8(effect).c_str());
+            continue;
+        }
+        const HRESULT hr = SetAudioEnhancements(endpoint.id, on);
+        Log("surround: \"%s\" on \"%s\" %s, hr 0x%08lx", Utf8(effect).c_str(), device.c_str(), on ? "on" : "off",
+            static_cast<unsigned long>(hr));
+    }
+}
+
 void Host::OnHeadsetSetting(uint8_t command, int value) {
     const SettingSpec* spec = g_app.features ? g_app.features->FindSetting(command) : nullptr;
     if (!spec || !g_app.device.IsOpen()) {
@@ -3904,6 +3923,9 @@ void Host::OnHeadsetSetting(uint8_t command, int value) {
     SendHeadsetCommand(SettingCommand(*g_app.features, g_app.headset, command, value), isLightZone);
     if (isLightZone) {
         CommitLightZone(static_cast<uint8_t>(command - spec->prefix));
+    }
+    if (g_app.features->windowsSurround && command == g_app.features->windowsSurround) {
+        SwitchWindowsSurround(value == spec->max);
     }
     g_app.headset.values[command] = static_cast<int16_t>(value);
     PushHeadset();

@@ -668,5 +668,7 @@ constexpr TextTable kFrench = {
     L"Son d'application dans le micro",  // MicAppToggle
     L"Windows ne peut pas enregistrer une seule application ici : il faut Windows 10 version 2004 ou ultérieure.",  // MicAppUnavailable
     L"Expérimental sur cette station de base : son écran est dessiné à la manière de SteelSeries GG, ce qui n'est pas encore confirmé sur ce modèle. Si quelque chose semble incorrect, merci de le signaler sur GitHub.",  // DisplayExperimental
+    L"C'est le délai propre à la station de base. Tant que l'écran de veille d'OpenChatMix est affiché, la station de base ne lance pas le sien. Si « Démarrer après » est plus long que « Délai de l'écran », la station de base agit en premier.",  // ScreenTimeoutHint
+    L"Active et désactive l'effet DTS que SteelSeries GG installe dans Windows et, avec lui, l'icône de la station de base. GG peut rester fermé ; le profil DTS se choisit dans GG. Sans cet effet, seule l'icône change.",  // SurroundHint
 };
 static_assert(IsComplete(kFrench), "every Text needs a translation");

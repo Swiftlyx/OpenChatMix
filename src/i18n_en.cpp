@@ -670,5 +670,7 @@ constexpr TextTable kEnglish = {
     L"App sound in the microphone",  // MicAppToggle
     L"Windows cannot record a single app here: that needs Windows 10 version 2004 or later.",  // MicAppUnavailable
     L"Experimental on this base station: its screen is drawn the way SteelSeries GG does it, which is not yet confirmed on it. If something looks wrong, please report it on GitHub.",  // DisplayExperimental
+    L"This is the base station's own timeout. While OpenChatMix's screensaver plays, the base station does not start its own. If Start after is longer than Screen timeout, the base station acts first.",  // ScreenTimeoutHint
+    L"Turns the DTS effect that SteelSeries GG installs in Windows on and off, and the icon on the base station with it. GG can stay closed; the DTS profile is chosen in it. Without that effect only the icon changes.",  // SurroundHint
 };
 static_assert(IsComplete(kEnglish), "every Text needs a translation");

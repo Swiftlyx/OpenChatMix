@@ -16,7 +16,7 @@ constexpr uint8_t kReturnCommand = 0x95;
 constexpr uint8_t kFrameCommand = 0xD2;
 constexpr uint8_t kFrameReturnCommand = 0xD0;
 constexpr int kHeaderSize = 6;          // [id] 93 [x] [y] [width] [height]
-constexpr int kFrameHeaderSize = 2;     // [id] D2
+constexpr int kFrameHeaderSize = 3;     // [id] D2 00
 constexpr int kMaxRegionWidth = 64;     // Wider regions are split, as the device expects.
 constexpr int kSendAttempts = 3;
 constexpr ULONGLONG kFullRedrawMs = 5000;  // Also repairs anything the device drew in between.
@@ -25,6 +25,10 @@ constexpr ULONGLONG kFullRedrawMs = 5000;  // Also repairs anything the device d
 constexpr DWORD kFrameRepeatMs = 1000;
 constexpr ULONGLONG kFrameRedrawMs = 900;  // Below the repeat, as ticks come in steps of 16 ms.
 constexpr DWORD kFrameShortestMs = 50;
+// Pause of the Arctis Pro Wireless between a picture and the hand-back, and between the hand-back and the next picture.
+// After hand-backs without one the base station's own screen stayed about 16 rows too low until it was unplugged (issue
+// #30). SteelSeries GG leaves at least 0.38 s before the hand-back and more than a second after it.
+constexpr ULONGLONG kFrameHandBackGapMs = 500;
 // Right after taking over, the device may still finish drawing its own screen over the first frames,
 // so whole frames are sent at short intervals for a while.
 constexpr ULONGLONG kTakeoverMs = 2000;
@@ -167,8 +171,9 @@ void OledDisplay::SetOverlay(std::shared_ptr<IdleAnimation> overlay) {
 void OledDisplay::Pause() {
     if (playing_.exchange(false) && wake_) {
         SetEvent(wake_);
-        // An add-on's screen keeps the display until it ends.
-        if (!overlaid_) {
+        // An add-on's screen keeps the display until it ends. The pause before the hand-back of a display that takes
+        // whole pictures is too long for the caller to wait.
+        if (!overlaid_ && spec_.protocol != OledProtocol::Frames) {
             WaitForSingleObject(released_, kHandBackTimeoutMs);
         }
     }
@@ -207,16 +212,26 @@ void OledDisplay::Run() {
             break;
         }
         if (!playing_ && !overlaid_) {
+            shownValid = false;
+            started = false;
             if (drawn) {
+                if (const DWORD pause = HandBackPause(); pause > 0) {
+                    wait = pause;
+                    continue;
+                }
                 ReturnToDevice();
                 drawn = false;
                 Sleep(kHandBackSettleMs);
             }
             SetEvent(released_);
-            shownValid = false;
-            started = false;
             wait = INFINITE;
             continue;
+        }
+        if (!drawn) {
+            if (const DWORD pause = HandBackPause(); pause > 0) {
+                wait = pause;
+                continue;
+            }
         }
 
         if (holding_ && !overlaid_) {
@@ -330,6 +345,7 @@ void OledDisplay::Run() {
     }
 
     if (drawn) {
+        Sleep(HandBackPause());
         ReturnToDevice();
     }
     SetEvent(released_);
@@ -423,7 +439,17 @@ bool OledDisplay::SendFrame(const OledBitmap& frame) {
             }
         }
     }
-    return Send(report);
+    const bool sent = Send(report);
+    lastExchangeTick_ = GetTickCount64();
+    return sent;
+}
+
+DWORD OledDisplay::HandBackPause() const {
+    if (spec_.protocol != OledProtocol::Frames) {
+        return 0;
+    }
+    const ULONGLONG passed = GetTickCount64() - lastExchangeTick_;
+    return passed < kFrameHandBackGapMs ? static_cast<DWORD>(kFrameHandBackGapMs - passed) : 0;
 }
 
 // Sends a drawing report, again after a pause when it fails.
@@ -499,9 +525,10 @@ bool OledDisplay::ReturnToDevice() {
     report[0] = reportId_;
     report[1] = spec_.protocol == OledProtocol::Frames ? kFrameReturnCommand : kReturnCommand;
     DWORD written = 0;
-    if (!WriteFile(handle_, report.data(), outputLength_, &written, nullptr)) {
+    const bool returned = WriteFile(handle_, report.data(), outputLength_, &written, nullptr);
+    if (!returned) {
         Log("display: return to device failed, error %lu", GetLastError());
-        return false;
     }
-    return true;
+    lastExchangeTick_ = GetTickCount64();
+    return returned;
 }

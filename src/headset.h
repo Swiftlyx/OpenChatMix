@@ -63,6 +63,7 @@ struct SettingSpec {
     SettingWire wire = SettingWire::Byte;
     uint8_t prefix = 0;  // Prefixed and Seconds: the byte between the command and the value; Trailing: after it.
     uint8_t suffix = 0;  // Trailing: the last byte.
+    Text hint = Text::Count;  // Toggle: the text below it; Count for none.
 };
 
 // The GameDAC's stream mix is one command for three sliders: 47 [main] 00 [aux] [mic]. The aux and
@@ -81,7 +82,6 @@ struct EqPreset {
     EqCurve curve;
     const char* alias = nullptr;  // GG's short name for the preset, which the Nova Elite takes along with it.
     int8_t slot = -1;             // The Nova Elite's onboard slot GG writes the preset to; -1: its index.
-    bool curveKnown = true;       // False: only the headset knows what it sounds like, so no curve is shown for it.
 };
 
 // The Nova Elite's equalizers besides the main one, each with ten fixed bands.
@@ -214,6 +214,9 @@ struct HeadsetFeatures {
     OledSpec oled;                       // The base station's display, where there is one to draw on.
     bool bluetooth = false;              // The battery reply also tells the base station's Bluetooth.
     bool experimental = false;           // Settings written from protocol descriptions only; the tab says so.
+    // The surround switch only lights the base station's icon; the sound is the DTS effect GG installs in Windows for
+    // the headset's playback devices, which the app switches with it.
+    uint8_t windowsSurround = 0;         // The command of that switch; 0 for none.
     bool volumeKnob = false;             // A knob that sets the volume itself and reports it (07 25).
     bool chargingCase = false;           // The spare battery is that of a charging case of its own (GameBuds).
     // A press of the headset's button that turns ANC on reports the ANC level about 100 ms before the mode, while

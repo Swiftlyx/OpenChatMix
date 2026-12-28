@@ -668,5 +668,7 @@ constexpr TextTable kJapanese = {
     L"マイクにアプリの音を追加",  // MicAppToggle
     L"この Windows では、アプリを個別に録音できません。Windows 10 バージョン 2004 以降が必要です。",  // MicAppUnavailable
     L"このベースステーションでは実験的な機能です。画面は SteelSeries GG と同じ方法で描画しますが、実機ではまだ確認されていません。表示がおかしい場合は、GitHub で報告してください。",  // DisplayExperimental
+    L"これはベースステーション自体のタイムアウトです。OpenChatMix のスクリーンセーバーの表示中は、ベースステーション側のものは始まりません。「開始までの時間」が「画面のタイムアウト」より長いと、先にベースステーション側が動作します。",  // ScreenTimeoutHint
+    L"SteelSeries GG が Windows にインストールする DTS エフェクトと、ベースステーションのアイコンを一緒にオン/オフします。GG は閉じたままでかまいません。DTS プロファイルは GG で選びます。このエフェクトがない場合は、アイコンだけが変わります。",  // SurroundHint
 };
 static_assert(IsComplete(kJapanese), "every Text needs a translation");

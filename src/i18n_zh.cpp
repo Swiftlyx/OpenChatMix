@@ -668,5 +668,7 @@ constexpr TextTable kChinese = {
     L"麦克风中的应用声音",  // MicAppToggle
     L"此系统上的 Windows 无法单独录制某个应用：需要 Windows 10 版本 2004 或更高版本。",  // MicAppUnavailable
     L"在此基站上为实验性功能：屏幕按 SteelSeries GG 的方式绘制，尚未在实机上确认。如果显示异常，请在 GitHub 上反馈。",  // DisplayExperimental
+    L"这是基站自身的超时。OpenChatMix 的屏保播放时，基站不会启动自己的屏保。如果“等待时间”比“屏幕超时”长，基站会先动作。",  // ScreenTimeoutHint
+    L"开启或关闭 SteelSeries GG 安装到 Windows 中的 DTS 效果，基站上的图标随之变化。GG 可以保持关闭；DTS 配置文件在 GG 中选择。没有该效果时，只有图标会变化。",  // SurroundHint
 };
 static_assert(IsComplete(kChinese), "every Text needs a translation");

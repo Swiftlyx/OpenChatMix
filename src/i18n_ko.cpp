@@ -668,5 +668,7 @@ constexpr TextTable kKorean = {
     L"마이크에 앱 소리 추가",  // MicAppToggle
     L"이 Windows에서는 앱 하나만 따로 녹음할 수 없습니다. Windows 10 버전 2004 이상이 필요합니다.",  // MicAppUnavailable
     L"이 베이스 스테이션에서는 실험적 기능입니다. 화면은 SteelSeries GG와 같은 방식으로 그려지지만 실제 기기에서는 아직 확인되지 않았습니다. 이상하게 보이면 GitHub에 알려 주세요.",  // DisplayExperimental
+    L"베이스 스테이션 자체의 대기 시간입니다. OpenChatMix의 화면 보호기가 표시되는 동안에는 베이스 스테이션의 화면 보호기가 시작되지 않습니다. ‘시작 대기 시간’이 ‘화면 대기 시간’보다 길면 베이스 스테이션이 먼저 동작합니다.",  // ScreenTimeoutHint
+    L"SteelSeries GG가 Windows에 설치하는 DTS 효과를 켜고 끄며, 베이스 스테이션의 아이콘도 함께 바뀝니다. GG는 닫혀 있어도 되고, DTS 프로필은 GG에서 선택합니다. 이 효과가 없으면 아이콘만 바뀝니다.",  // SurroundHint
 };
 static_assert(IsComplete(kKorean), "every Text needs a translation");

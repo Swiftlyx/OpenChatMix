@@ -668,5 +668,7 @@ constexpr TextTable kGerman = {
     L"App-Ton im Mikrofon",
     L"Windows kann hier keine einzelne App aufnehmen: Dafür ist Windows 10 Version 2004 oder neuer nötig.",
     L"Auf dieser Basisstation experimentell: Ihr Display wird so angesteuert, wie SteelSeries GG es tut, aber das ist auf ihr noch nicht bestätigt. Wenn etwas falsch aussieht, melde es bitte auf GitHub.",
+    L"Das ist der eigene Timeout der Basisstation. Solange der Bildschirmschoner von OpenChatMix läuft, startet die Basisstation ihren eigenen nicht. Ist „Starten nach“ länger als „Display-Timeout“, reagiert die Basisstation zuerst.",
+    L"Schaltet den DTS-Effekt, den SteelSeries GG in Windows installiert, ein und aus und mit ihm das Symbol auf der Basisstation. GG kann geschlossen bleiben; das DTS-Profil wird in GG gewählt. Ohne diesen Effekt ändert sich nur das Symbol.",
 };
 static_assert(IsComplete(kGerman), "every Text needs a translation");

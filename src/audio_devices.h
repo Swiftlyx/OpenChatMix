@@ -55,6 +55,13 @@ bool SetDefaultRenderEndpoint(const std::wstring& id, ERole role);
 bool SetDefaultCaptureEndpoint(const std::wstring& id, ERole role);
 bool SetEndpointEnabled(const std::wstring& id, bool enabled);
 
+// The audio enhancement a driver or program installed for a device, by the name the Windows sound settings show; empty
+// if there is none. Through the same interface, without elevation.
+std::wstring AudioEnhancementName(const std::wstring& id);
+// Switches it for every app, as "Audio enhancements" in those settings does; S_FALSE when it was so already. Windows
+// rebuilds the device's sound at once, which ends the streams playing on it, and apps open theirs again.
+HRESULT SetAudioEnhancements(const std::wstring& id, bool enabled);
+
 struct VirtualDevicePair {
     AudioEndpoint game;
     AudioEndpoint chat;
