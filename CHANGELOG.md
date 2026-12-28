@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.3 — 2026-12-28
 
 - Arctis Pro Wireless: after a screensaver or the visualizer, the base station's own screen could stay moved down, with
   its bottom at the top, until the station was unplugged. OpenChatMix now pauses before it gives the screen back, as
