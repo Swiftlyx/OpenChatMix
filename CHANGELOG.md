@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.5 — 2026-12-30
 
 - Arctis Pro Wireless: the settings of DTS below *Surround sound*: the surround profile (Studio, Game, Cinema), the
   stereo profile (default, small room, large room), and the bass and dialogue enhancement (off, low, high), with the
