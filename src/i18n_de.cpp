@@ -667,8 +667,11 @@ constexpr TextTable kGerman = {
     L"Leiser, während ich spreche",
     L"App-Ton im Mikrofon",
     L"Windows kann hier keine einzelne App aufnehmen: Dafür ist Windows 10 Version 2004 oder neuer nötig.",
-    L"Auf dieser Basisstation experimentell: Ihr Display wird so angesteuert, wie SteelSeries GG es tut, aber das ist auf ihr noch nicht bestätigt. Wenn etwas falsch aussieht, melde es bitte auf GitHub.",
-    L"Das ist der eigene Timeout der Basisstation. Solange der Bildschirmschoner von OpenChatMix läuft, startet die Basisstation ihren eigenen nicht. Ist „Starten nach“ länger als „Display-Timeout“, reagiert die Basisstation zuerst.",
-    L"Schaltet den DTS-Effekt, den SteelSeries GG in Windows installiert, ein und aus und mit ihm das Symbol auf der Basisstation. GG kann geschlossen bleiben; das DTS-Profil wird in GG gewählt. Ohne diesen Effekt ändert sich nur das Symbol.",
+    L"Wird auf dem Headset-Display angezeigt, solange kein Ton läuft, damit das OLED nicht einbrennt. Ton oder eine Änderung in OpenChatMix holt die gewohnte Anzeige zurück, der Drehknopf nicht.",
+    L"Läuft auf dem Headset-Display auch während der Tonwiedergabe, damit sich das OLED nicht einbrennt. Eine Änderung in OpenChatMix oder das Tastenkürzel des Bildschirmschoners bringt die übliche Anzeige zurück, bis die Wartezeit erneut abgelaufen ist; der Drehknopf nicht.",
+    L"Solange sich das Bild schnell ändert, wie bei „Sterne“ oder einem schnellen GIF, reagiert die Basisstation nicht auf ihren eigenen Drehknopf und ihre Tasten. Die am Headset funktionieren weiterhin.",
+    L"Balken, die dem Ton folgen, füllen das ganze Headset-Display, wie bei einem Equalizer. Währenddessen reagiert die Basisstation nicht auf ihren eigenen Drehknopf und ihre Tasten; die am Headset funktionieren weiterhin. Add-on-Anzeigen wie Discord-Nachrichten erscheinen darüber.",
+    L"Das ist der eigene Timeout der Basisstation, und Ton hält ihn nicht auf. Solange der Bildschirmschoner von OpenChatMix läuft, startet die Basisstation ihren eigenen nicht. Ist „Starten nach“ länger als „Display-Timeout“, reagiert die Basisstation zuerst.",
+    L"Schaltet den DTS-Effekt, den SteelSeries GG in Windows installiert, ein und aus und mit ihm das Symbol auf der Basisstation. GG kann geschlossen bleiben; das Profil wählst du dort. DTS hier einzuschalten, während es in GG aus ist, ist experimentell: Wenn sich der Ton nicht ändert, melde es bitte auf GitHub. Ohne diesen Effekt ändert sich nur das Symbol.",
 };
 static_assert(IsComplete(kGerman), "every Text needs a translation");

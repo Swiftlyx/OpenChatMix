@@ -667,8 +667,11 @@ constexpr TextTable kTurkish = {
     L"Ben konuşurken daha kısık",
     L"Mikrofonda uygulama sesi",
     L"Windows burada tek bir uygulamayı kaydedemiyor: bunun için Windows 10 sürüm 2004 veya sonrası gerekir.",
-    L"Bu baz istasyonunda deneyseldir: ekranı SteelSeries GG'nin yaptığı gibi çizilir, ancak bu henüz üzerinde doğrulanmadı. Bir şey yanlış görünüyorsa lütfen GitHub'da bildirin.",
-    L"Bu, baz istasyonunun kendi zaman aşımıdır. OpenChatMix'in ekran koruyucusu gösterilirken baz istasyonu kendisininkini başlatmaz. “Başlama süresi”, “Ekran zaman aşımı” değerinden uzunsa önce baz istasyonu devreye girer.",
-    L"SteelSeries GG'nin Windows'a kurduğu DTS efektini ve onunla birlikte baz istasyonundaki simgeyi açıp kapatır. GG kapalı kalabilir; DTS profili GG'de seçilir. Bu efekt yoksa yalnızca simge değişir.",
+    L"Ses çalmazken kulaklığın ekranında oynar, böylece OLED yanmaz. Ses ya da OpenChatMix'teki bir değişiklik her zamanki ekranı geri getirir, düğme getirmez.",
+    L"Ses çalarken de kulaklığın ekranında oynar, böylece OLED yanmaz. OpenChatMix'teki bir değişiklik ya da ekran koruyucunun kısayolu, gecikme yeniden dolana kadar her zamanki ekranı geri getirir; düğme getirmez.",
+    L"Görüntü hızlı değişirken, örneğin “Yıldızlar”da ya da hızlı bir GIF'te, baz istasyonu kendi düğmesine ve tuşlarına tepki vermez. Kulaklıktakiler çalışmaya devam eder.",
+    L"Sesi izleyen çubuklar bir ekolayzer gibi kulaklığın tüm ekranını doldurur. Bu sırada baz istasyonu kendi düğmesine ve tuşlarına tepki vermez; kulaklıktakiler çalışmaya devam eder. Discord mesajları gibi eklenti ekranları üstte görünür.",
+    L"Bu, baz istasyonunun kendi zaman aşımıdır ve ses onu durdurmaz. OpenChatMix'in ekran koruyucusu gösterilirken baz istasyonu kendisininkini başlatmaz. “Başlama süresi”, “Ekran zaman aşımı” değerinden uzunsa önce baz istasyonu devreye girer.",
+    L"SteelSeries GG'nin Windows'a kurduğu DTS efektini ve onunla birlikte baz istasyonundaki simgeyi açıp kapatır. GG kapalı kalabilir; profili orada seçin. DTS GG'de kapalıyken onu buradan açmak deneyseldir: ses değişmezse lütfen GitHub'da bildirin. Bu efekt yoksa yalnızca simge değişir.",
 };
 static_assert(IsComplete(kTurkish), "every Text needs a translation");

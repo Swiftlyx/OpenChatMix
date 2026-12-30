@@ -25,6 +25,9 @@ constexpr ULONGLONG kFullRedrawMs = 5000;  // Also repairs anything the device d
 constexpr DWORD kFrameRepeatMs = 1000;
 constexpr ULONGLONG kFrameRedrawMs = 900;  // Below the repeat, as ticks come in steps of 16 ms.
 constexpr DWORD kFrameShortestMs = 50;
+// The Arctis Pro Wireless ignores its knob and buttons while pictures come up to 0.46 s apart, and follows them from
+// 0.5 s on (issue #30). Animations that can wait keep to this distance.
+constexpr ULONGLONG kFrameCalmMs = 600;
 // Pause of the Arctis Pro Wireless between a picture and the hand-back, and between the hand-back and the next picture.
 // After hand-backs without one the base station's own screen stayed about 16 rows too low until it was unplugged (issue
 // #30). SteelSeries GG leaves at least 0.38 s before the hand-back and more than a second after it.
@@ -283,18 +286,25 @@ void OledDisplay::Run() {
         }
 
         const ULONGLONG frameStart = GetTickCount64();
-        frame->Clear();
-        frame->height = spec_.height;
-        DWORD delay = current->Render(frameStart - start, *frame);
-        if (const uint8_t badge = badge_.load(); badge != 0 && !overlay) {
-            delay = std::min(delay, DrawBadge(*frame, badge, frameStart));
-        }
         if (held) {
             // SteelSeries GG may have given the display back to the device meanwhile: a takeover again.
             held = false;
             resumed = frameStart;
         }
         const bool takeover = frameStart - start < kTakeoverMs || frameStart - resumed < kTakeoverMs;
+        if (frames && shownValid && !takeover && current->CanSlowDown()) {
+            // A new add-on picture wakes this thread at once, too.
+            if (const ULONGLONG passed = frameStart - lastExchangeTick_; passed < kFrameCalmMs) {
+                wait = static_cast<DWORD>(kFrameCalmMs - passed);
+                continue;
+            }
+        }
+        frame->Clear();
+        frame->height = spec_.height;
+        DWORD delay = current->Render(frameStart - start, *frame);
+        if (const uint8_t badge = badge_.load(); badge != 0 && !overlay) {
+            delay = std::min(delay, DrawBadge(*frame, badge, frameStart));
+        }
         const bool full = !shownValid || takeover || frameStart - lastFull >= redrawMs;
         // Pause() may have been called while the frame was rendered.
         if (!playing_ && !overlaid_) {

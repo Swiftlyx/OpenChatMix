@@ -315,7 +315,7 @@ works with any headset.
 | Arctis Pro | `1252` | Experimental: sidetone, lights and the dial's position, as on the Arctis 7 |
 | Arctis Pro + GameDAC | `1280`, sound `1282` | ✅ Sidetone, gain, surround sound (DTS), the line out, the screen's brightness and dimming, the ten-band equalizer with its presets and the color of each light (earcups, microphone, muted microphone) work, also when changed on the GameDAC, reported by [@Omjihn](https://github.com/Omjihn) in [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21); the dial mixes in the GameDAC and is not read, and OpenChatMix gives Game and Chat its two devices, or balances them itself with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 9 | `12C2`, `12C4` | Experimental: the battery and whether it charges, sidetone, surround sound, the choice of its five equalizer presets (numbered), auto power-off, Bluetooth with the headset and during calls, and the dial's position; Game and Chat on its two devices, as on the Arctis 7 |
-| Arctis Pro Wireless | `1290`, sound `1294` | ✅ Works, checked by [@Lasfecas](https://github.com/Lasfecas), whose captures of GG it follows, in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen's settings, auto power-off and Bluetooth. Pictures on the screen are experimental. The surround sound switch lights the base station's icon and turns the DTS audio enhancement that GG installs in Windows on and off (not tried on the headset yet); the sound comes from that enhancement, which works with GG closed and keeps the profile chosen in GG. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
+| Arctis Pro Wireless | `1290`, sound `1294` | ✅ Works, checked by [@Lasfecas](https://github.com/Lasfecas), whose captures of GG it follows, in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen's settings, auto power-off and Bluetooth. The surround sound switch lights the base station's icon and turns the DTS audio enhancement that GG installs in Windows on and off, and shows on only while both are; the sound comes from that enhancement, which works with GG closed and keeps the profile chosen in GG. Turning it on also sets the enhancement's own mode, which GG's switch turns off, through GG's helper `SSHZExecutor.exe` (experimental, not tried on the headset yet); GG must be installed for that. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 1 Wireless / 1 Xbox / Cyberpunk 2077 / 7X / 7P | `12B3`, `12B6`, `12D0`, `12D2`, `12D7`, `12D5` | Experimental: the battery, whether the headset is on, sidetone and auto power-off; on the Arctis 1 Wireless also the microphone volume and the Arctis 7's equalizer; no dial, so the balance comes from the panel and the hotkeys |
 | Arctis Nova 7P / 7P Gen 2 | `220A`, `22A7`, `2298` | Experimental: as the Nova 7 (on `22A7` and `2298` as the Nova 7 Gen 2), without the sidetone: its dial sets the sidetone in the headset ([HeadsetControl #450](https://github.com/Sapd/HeadsetControl/issues/450)), so the balance comes from the panel and the hotkeys |
 | Arctis Nova 3 (wired) | `12EC` | Experimental: the six-band equalizer (±6 dB; the bands are numbered, as no description gives their frequencies), microphone volume, sidetone and the mute light; no dial |
@@ -706,8 +706,8 @@ once, so the level meters still show while audio plays. The *Screensaver on/off*
 until you press it again, sound or not; turning the knob or a change made in OpenChatMix then shows
 the usual screen for three seconds. With *Keep on while sound plays* sound does not count toward the
 delay: the screensaver starts after it while a game or music plays too, and turning the knob or a
-change made in OpenChatMix shows the usual screen until the delay passes again. The visualizer, when
-it is on, still shows first while something plays.
+change made in OpenChatMix shows the usual screen until the delay passes again. Turning that option on
+starts the delay over. The visualizer, when it is on, still shows first while something plays.
 
 <p align="center">
   <img src="docs/screenshots/screensaver.png" width="260" alt="Visualizer and screensaver settings">
@@ -728,10 +728,14 @@ When OpenChatMix exits or the PC goes to sleep, the display is handed back to th
 OpenChatMix draws on the screen of the Arctis Pro Wireless base station the way SteelSeries GG does: the whole picture
 at once on the upper 128×48 of its 128×64 pixels, up to 20 times a second, resent every second while it stands still,
 with half a second of rest before the screen goes back to the station and before the next picture. This follows USB
-captures and videos by [@Lasfecas](https://github.com/Lasfecas) in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30) and is
-experimental. The station's own screen timeout leaves such a picture on. Turning its knob does not bring the usual
-screen back, since the station does not report the knob. The station has a screensaver of its own, which starts after
-*Screen timeout*; with a shorter *Start after*, OpenChatMix's shows instead of it.
+captures and videos by [@Lasfecas](https://github.com/Lasfecas) in
+[#30](https://github.com/Swiftlyx/OpenChatMix/issues/30). The station's own screen timeout leaves such a picture on. Its
+knob and buttons do not bring the usual screen back, since the station does not report them, and it ignores them while
+pictures come quickly. *Game of Life* and the idle screens of add-ons therefore change at most every 0.6 seconds there,
+so the knob and the buttons work during them, as during *Clock*, *Screen off* and a still image; *Stars*, a fast GIF and
+the visualizer block them. The headset's own controls always work. The station has a screensaver of its own, which starts after
+*Screen timeout*, also while something plays; with a shorter *Start after*, OpenChatMix's shows instead of it, during
+sound only with *Keep on while sound plays* on.
 
 **Visualizer.** *Headset → Visualizer* fills the screen with 32 bars from 20 Hz to 20 kHz, with falling
 peak marks, while something plays: music and video (an app that tells the media controls of Windows it
@@ -939,7 +943,7 @@ its own and waits for OpenChatMix to tell it about a change, so between changes 
 | | PC → device | feature `AA z rr gg bb FF 32 C8 C8 00 z 01` · `A5 m 0A` | A light: the zone (0 left earcup, 1 right, 2 microphone, 3 muted microphone) and its color, black for off; then `A5` with the zone's LEDs (`03` the earcups, `04` the microphone, `08` the muted microphone) |
 | Arctis Pro Wireless (interface 0) | PC → device | `41 AA` · `40 AA` · `42 AA` · `12 AA` | Queries, whose replies hold only the values: whether the headset is on (`02` off, `04` on), its battery 0–4, the battery in the base station 0–4, the settings: sidetone (byte 0), auto power-off (2), equalizer preset (3), mute LED (4), DTS (5), screen brightness (6), screen timeout (11), what follows it (12), the custom curve (15–19) |
 | Arctis Pro Wireless (interface 0) | PC → device | `39` · `3E` · `27` · `55` · `85` · `60` · `89` · `3C` · `62` · `63`, each `AA nn` | Sidetone 0–9, mute LED 0–10, volume limiter, DTS on or off, screen brightness 0–10, screen timeout in tens of seconds, after it `00` dim, `01` off, `02` screensaver, auto power-off in tens of minutes, Bluetooth with the headset, game during calls `00` −12 dB, `01` mute; then `09 AA` to save |
-| Arctis Pro Wireless (interface 0) | PC → device | feature `D2 00` + 768 bytes · `D0` | Experimental: the upper 128×48 of the screen, six rows of 128 bytes with 8 pixels each, the lowest bit on top; the screen back to the base station |
+| Arctis Pro Wireless (interface 0) | PC → device | feature `D2 00` + 768 bytes · `D0` | The upper 128×48 of the screen, six rows of 128 bytes with 8 pixels each, the lowest bit on top; the screen back to the base station |
 | Arctis Pro Wireless (interface 0) | PC → device | `2E AA pp` · `83 AA 06 b1…b5 name` · `09 AA` | Equalizer: preset 0–5 or 6 for the custom curve, the custom curve's five levels (`06` is 0 dB, 2 dB a step, `00`–`0C`) and its name `PROFILE 1`, save; no replies |
 
 **Audio.** The balance is applied with the Windows audio session API on the headset's playback

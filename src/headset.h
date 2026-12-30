@@ -183,7 +183,9 @@ enum class OledProtocol : uint8_t {
 struct OledSpec {
     int height = 0;  // 0: no display.
     OledProtocol protocol = OledProtocol::Regions;
-    bool experimental = false;  // Follows captures of SteelSeries GG, not yet confirmed on the base station.
+    // The base station reports no use of its knob and buttons, so they cannot bring its own screen back, and it ignores
+    // them while pictures come quickly.
+    bool silentKnob = false;
 
     constexpr explicit operator bool() const { return height > 0; }
     bool operator==(const OledSpec&) const = default;
@@ -215,7 +217,7 @@ struct HeadsetFeatures {
     bool bluetooth = false;              // The battery reply also tells the base station's Bluetooth.
     bool experimental = false;           // Settings written from protocol descriptions only; the tab says so.
     // The surround switch only lights the base station's icon; the sound is the DTS effect GG installs in Windows for
-    // the headset's playback devices, which the app switches with it.
+    // the headset's playback devices, which the app switches with it (see gg_dts.h for the effect's own mode).
     uint8_t windowsSurround = 0;         // The command of that switch; 0 for none.
     bool volumeKnob = false;             // A knob that sets the volume itself and reports it (07 25).
     bool chargingCase = false;           // The spare battery is that of a charging case of its own (GameBuds).

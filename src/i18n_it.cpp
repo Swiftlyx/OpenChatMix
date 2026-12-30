@@ -667,8 +667,11 @@ constexpr TextTable kItalian = {
     L"Più basso mentre parlo",  // MicAppDuck
     L"Audio dell'app nel microfono",  // MicAppToggle
     L"Qui Windows non può registrare una singola app: serve Windows 10 versione 2004 o successiva.",  // MicAppUnavailable
-    L"Sperimentale su questa stazione base: lo schermo viene disegnato come fa SteelSeries GG, ma non è ancora confermato su questo modello. Se qualcosa non va, segnalalo su GitHub.",  // DisplayExperimental
-    L"È il timeout della stazione base stessa. Mentre è attivo lo screen saver di OpenChatMix, la stazione base non avvia il proprio. Se \"Avvia dopo\" è più lungo di \"Timeout dello schermo\", interviene prima la stazione base.",  // ScreenTimeoutHint
-    L"Attiva e disattiva l'effetto DTS che SteelSeries GG installa in Windows e, insieme, l'icona sulla stazione base. GG può restare chiuso; il profilo DTS si sceglie in GG. Senza quell'effetto cambia solo l'icona.",  // SurroundHint
+    L"Appare sullo schermo delle cuffie quando non c'è audio in riproduzione, per evitare il burn-in dell'OLED. Un suono o una modifica in OpenChatMix fanno tornare la schermata abituale, la manopola no.",  // IdleHintSilentKnob
+    L"Appare sullo schermo delle cuffie anche durante la riproduzione, per evitare il burn-in dell'OLED. Una modifica in OpenChatMix o la scorciatoia dello screen saver fanno tornare la schermata abituale finché l'attesa non trascorre di nuovo, la manopola no.",  // IdleHintWhileSoundSilentKnob
+    L"Finché l'immagine cambia in fretta, come con \"Stelle\" o una GIF veloce, la stazione base ignora la propria manopola e i propri pulsanti. Quelli delle cuffie continuano a funzionare.",  // IdleFastHint
+    L"Barre che seguono l'audio riempiono tutto lo schermo delle cuffie, come un equalizzatore. Nel frattempo la stazione base ignora la propria manopola e i propri pulsanti; quelli delle cuffie continuano a funzionare. Le schermate degli add-on, come i messaggi di Discord, appaiono in primo piano.",  // VisualizerHintSilentKnob
+    L"È il timeout della stazione base stessa e l'audio non lo ferma. Mentre è attivo lo screen saver di OpenChatMix, la stazione base non avvia il proprio. Se \"Avvia dopo\" è più lungo di \"Timeout dello schermo\", interviene prima la stazione base.",  // ScreenTimeoutHint
+    L"Attiva e disattiva l'effetto DTS che SteelSeries GG installa in Windows e, insieme, l'icona sulla stazione base. GG può restare chiuso; scegli lì il profilo. Attivare DTS qui mentre è disattivato in GG è sperimentale: se il suono non cambia, segnalalo su GitHub. Senza quell'effetto cambia solo l'icona.",  // SurroundHint
 };
 static_assert(IsComplete(kItalian), "every Text needs a translation");

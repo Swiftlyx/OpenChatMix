@@ -669,8 +669,11 @@ constexpr TextTable kEnglish = {
     L"Quieter while I speak",  // MicAppDuck
     L"App sound in the microphone",  // MicAppToggle
     L"Windows cannot record a single app here: that needs Windows 10 version 2004 or later.",  // MicAppUnavailable
-    L"Experimental on this base station: its screen is drawn the way SteelSeries GG does it, which is not yet confirmed on it. If something looks wrong, please report it on GitHub.",  // DisplayExperimental
-    L"This is the base station's own timeout. While OpenChatMix's screensaver plays, the base station does not start its own. If Start after is longer than Screen timeout, the base station acts first.",  // ScreenTimeoutHint
-    L"Turns the DTS effect that SteelSeries GG installs in Windows on and off, and the icon on the base station with it. GG can stay closed; the DTS profile is chosen in it. Without that effect only the icon changes.",  // SurroundHint
+    L"Plays on the headset's display while no sound is playing, so the OLED does not burn in. Sound or a change in OpenChatMix brings the usual screen back, the knob does not.",  // IdleHintSilentKnob
+    L"Plays on the headset's display even while sound plays, so the OLED does not burn in. A change in OpenChatMix or the screensaver's hotkey brings the usual screen back until the delay passes again, the knob does not.",  // IdleHintWhileSoundSilentKnob
+    L"The base station ignores its own knob and buttons while the picture changes quickly, as with Stars or a fast GIF. Those on the headset still work.",  // IdleFastHint
+    L"Bars that follow the sound fill the whole display of the headset, like an equalizer. Meanwhile the base station ignores its own knob and buttons; those on the headset still work. Add-on screens such as Discord messages show on top.",  // VisualizerHintSilentKnob
+    L"This is the base station's own timeout, and sound does not hold it back. While OpenChatMix's screensaver plays, the base station does not start its own. If Start after is longer than Screen timeout, the base station acts first.",  // ScreenTimeoutHint
+    L"Turns the DTS effect that SteelSeries GG installs in Windows on and off, and the icon on the base station with it. GG can stay closed; choose the profile in it. Turning DTS on here while it is off in GG is experimental: if the sound does not change, please report it on GitHub. Without that effect only the icon changes.",  // SurroundHint
 };
 static_assert(IsComplete(kEnglish), "every Text needs a translation");

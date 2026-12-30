@@ -65,6 +65,9 @@ public:
     // Draws the frame elapsedMs after the animation started, as tall as frame.height; returns the milliseconds
     // until the next frame is due.
     virtual DWORD Render(ULONGLONG elapsedMs, OledBitmap& frame) = 0;
+    // Whether it still looks right with pictures further apart than it asks for. A base station that takes only whole
+    // pictures then gets them slowly enough for its knob and buttons to work.
+    virtual bool CanSlowDown() const { return false; }
 };
 
 // Plays an animation on the display from its own thread and its own HID handle, so drawing never

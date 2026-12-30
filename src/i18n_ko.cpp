@@ -667,8 +667,11 @@ constexpr TextTable kKorean = {
     L"내가 말할 때 줄이기",  // MicAppDuck
     L"마이크에 앱 소리 추가",  // MicAppToggle
     L"이 Windows에서는 앱 하나만 따로 녹음할 수 없습니다. Windows 10 버전 2004 이상이 필요합니다.",  // MicAppUnavailable
-    L"이 베이스 스테이션에서는 실험적 기능입니다. 화면은 SteelSeries GG와 같은 방식으로 그려지지만 실제 기기에서는 아직 확인되지 않았습니다. 이상하게 보이면 GitHub에 알려 주세요.",  // DisplayExperimental
-    L"베이스 스테이션 자체의 대기 시간입니다. OpenChatMix의 화면 보호기가 표시되는 동안에는 베이스 스테이션의 화면 보호기가 시작되지 않습니다. ‘시작 대기 시간’이 ‘화면 대기 시간’보다 길면 베이스 스테이션이 먼저 동작합니다.",  // ScreenTimeoutHint
-    L"SteelSeries GG가 Windows에 설치하는 DTS 효과를 켜고 끄며, 베이스 스테이션의 아이콘도 함께 바뀝니다. GG는 닫혀 있어도 되고, DTS 프로필은 GG에서 선택합니다. 이 효과가 없으면 아이콘만 바뀝니다.",  // SurroundHint
+    L"OLED 번인을 막기 위해 소리가 재생되지 않는 동안 헤드셋 디스플레이에 표시됩니다. 소리가 재생되거나 OpenChatMix에서 설정을 바꾸면 평소 화면으로 돌아가지만, 노브로는 돌아가지 않습니다.",  // IdleHintSilentKnob
+    L"OLED 번인을 막기 위해 소리가 재생되는 동안에도 헤드셋 디스플레이에 표시됩니다. OpenChatMix에서 설정을 바꾸거나 화면 보호기 단축키를 누르면 평소 화면으로 돌아가고, 대기 시간이 지나면 다시 표시됩니다. 노브로는 돌아가지 않습니다.",  // IdleHintWhileSoundSilentKnob
+    L"‘별’이나 빠른 GIF처럼 화면이 빠르게 바뀌는 동안에는 베이스 스테이션이 자체 노브와 버튼에 반응하지 않습니다. 헤드셋의 조작 버튼은 계속 작동합니다.",  // IdleFastHint
+    L"소리에 따라 움직이는 막대가 이퀄라이저처럼 헤드셋 디스플레이 전체를 채웁니다. 그동안 베이스 스테이션은 자체 노브와 버튼에 반응하지 않지만, 헤드셋의 조작 버튼은 계속 작동합니다. Discord 메시지 같은 애드온 화면은 그 위에 표시됩니다.",  // VisualizerHintSilentKnob
+    L"베이스 스테이션 자체의 대기 시간이며, 소리가 재생되는 동안에도 줄어듭니다. OpenChatMix의 화면 보호기가 표시되는 동안에는 베이스 스테이션의 화면 보호기가 시작되지 않습니다. ‘시작 대기 시간’이 ‘화면 대기 시간’보다 길면 베이스 스테이션이 먼저 동작합니다.",  // ScreenTimeoutHint
+    L"SteelSeries GG가 Windows에 설치하는 DTS 효과를 켜고 끄며, 베이스 스테이션의 아이콘도 함께 바뀝니다. GG는 닫아 두어도 되며, 프로필은 GG에서 선택하세요. GG에서 DTS가 꺼져 있을 때 여기서 켜는 것은 실험적 기능입니다. 소리가 바뀌지 않으면 GitHub에 알려 주세요. 이 효과가 없으면 아이콘만 바뀝니다.",  // SurroundHint
 };
 static_assert(IsComplete(kKorean), "every Text needs a translation");

@@ -840,13 +840,10 @@ float Panel::DrawSettingRow(const SettingSpec& spec, float top) {
 
 float Panel::DrawVisualizer(float y) {
     y = SectionTitle(T(Text::Visualizer), y);
-    if (features_->oled.experimental) {
-        y = PageHint(T(Text::DisplayExperimental), y);
-    }
     const VisualizerSettings& visualizer = settings_.visualizer;
     std::vector<CardRow> rows{SwitchItem(kIdVisualizer, T(Text::VisualizerShow), visualizer.enabled, [this] {
         Edit([](Settings& s) { s.visualizer.enabled = !s.visualizer.enabled; });
-    }, T(Text::VisualizerHint))};
+    }, T(features_->oled.silentKnob ? Text::VisualizerHintSilentKnob : Text::VisualizerHint))};
     if (visualizer.enabled) {
         rows.push_back(ChoiceItem(kIdVisualizerFor, T(Text::VisualizerFor),
                                   {T(Text::VisualizerMedia), T(Text::VisualizerSound)}, visualizer.mediaOnly ? 0 : 1,
@@ -874,6 +871,9 @@ float Panel::DrawIdleScreen(float y) {
         HashId(kKindIdle, L"animation"), T(Text::IdleAnimation), index, static_cast<int>(std::size(kIdleAnimations)),
         [](int i) { return std::wstring(T(kIdleAnimationLabels[i])); },
         [this](int i) { host_.OnIdleAnimation(kIdleAnimations[i]); }));
+    if (features_->oled.silentKnob && (image || idle_.animation == IdleAnimationKind::Stars)) {
+        rows.push_back(HintItem(T(Text::IdleFastHint)));
+    }
 
     if (idle_.addOnScreen) {
         rows.push_back(HintItem(T(Text::IdleAddOnHint)));
@@ -933,7 +933,10 @@ float Panel::DrawIdleScreen(float y) {
                                        0, T(Text::IdleTestButton), true, [this] { host_.OnIdleTest(); });
                         }});
     }
-    rows.push_back(HintItem(T(settings_.idleScreen.whileSound ? Text::IdleHintWhileSound : Text::IdleHint)));
+    const bool whileSound = settings_.idleScreen.whileSound;
+    rows.push_back(HintItem(T(features_->oled.silentKnob
+                                  ? (whileSound ? Text::IdleHintWhileSoundSilentKnob : Text::IdleHintSilentKnob)
+                                  : (whileSound ? Text::IdleHintWhileSound : Text::IdleHint))));
     const std::wstring gg = std::wstring(T(Text::IdleGgApps)) + idle_.ggApps;
     if (on && !idle_.ggApps.empty()) {
         rows.push_back(HintItem(gg.c_str()));

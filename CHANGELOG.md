@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Arctis Pro Wireless: *Surround sound* can turn DTS on while it is off in SteelSeries GG, which until now changed
+  nothing in the sound. It sets the mode of the DTS effect through GG's own helper program, so GG must be installed but
+  can stay closed. Experimental, not tried on the headset yet.
+- Arctis Pro Wireless: *Surround sound* shows on only while the DTS effect is on in Windows too, not by the base
+  station's icon alone. [@Lasfecas](https://github.com/Lasfecas) confirmed in
+  [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30) that the switch changes the sound with DTS on in GG, also
+  after a restart without GG.
+- Arctis Pro Wireless: the base station's knob and buttons work during *Game of Life* and the idle screens of add-ons
+  such as the Info Screen too. The base station ignores them while pictures come quickly, so these now come at least
+  0.6 seconds apart; Lasfecas's captures and video showed how far apart is enough. *Stars*, fast GIFs and the visualizer
+  stay smooth and still block them, which their hints now tell. The headset's own controls always work.
+- Arctis Pro Wireless: pictures on the base station's screen are no longer experimental, and the hints of the screensaver
+  and the visualizer no longer promise that its knob brings the usual screen back.
+- Arctis Pro Wireless: the hint under *After the timeout* tells that sound does not hold back the base station's own
+  screensaver.
+- Turning on *Keep on while sound plays* starts the delay of the screensaver over. It could start at once, when the last
+  use of the headset lay further back than the delay.
+
 ## 4.2.3 — 2026-12-28
 
 - Arctis Pro Wireless: after a screensaver or the visualizer, the base station's own screen could stay moved down, with

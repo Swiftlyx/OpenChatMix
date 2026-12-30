@@ -667,8 +667,11 @@ constexpr TextTable kPolish = {
     L"Ciszej, gdy mówię",  // MicAppDuck
     L"Dźwięk aplikacji w mikrofonie",  // MicAppToggle
     L"Windows nie może tu nagrywać pojedynczej aplikacji: wymaga to systemu Windows 10 w wersji 2004 lub nowszej.",  // MicAppUnavailable
-    L"Funkcja eksperymentalna na tej stacji bazowej: jej ekran jest rysowany tak, jak robi to SteelSeries GG, ale nie zostało to na niej jeszcze potwierdzone. Jeśli coś wygląda źle, zgłoś to na GitHubie.",  // DisplayExperimental
-    L"To własny limit czasu stacji bazowej. Gdy działa wygaszacz OpenChatMix, stacja bazowa nie włącza swojego. Jeśli „Uruchom po” jest dłuższe niż „Limit czasu ekranu”, najpierw zadziała stacja bazowa.",  // ScreenTimeoutHint
-    L"Włącza i wyłącza efekt DTS, który SteelSeries GG instaluje w Windows, a wraz z nim ikonę na stacji bazowej. GG może być zamknięty; profil DTS wybiera się w GG. Bez tego efektu zmienia się tylko ikona.",  // SurroundHint
+    L"Działa na wyświetlaczu słuchawek, gdy nie słychać dźwięku, aby OLED się nie wypalał. Dźwięk lub zmiana w OpenChatMix przywraca zwykły ekran, a pokrętło nie.",  // IdleHintSilentKnob
+    L"Działa na wyświetlaczu słuchawek także podczas odtwarzania dźwięku, aby OLED się nie wypalał. Zmiana w OpenChatMix lub skrót wygaszacza przywraca zwykły ekran do ponownego upływu opóźnienia, a pokrętło nie.",  // IdleHintWhileSoundSilentKnob
+    L"Gdy obraz zmienia się szybko, jak przy „Gwiazdach” lub szybkim GIF-ie, stacja bazowa nie reaguje na własne pokrętło i przyciski. Te na słuchawkach działają nadal.",  // IdleFastHint
+    L"Słupki reagujące na dźwięk wypełniają cały wyświetlacz słuchawek, jak w korektorze. W tym czasie stacja bazowa nie reaguje na własne pokrętło i przyciski; te na słuchawkach działają nadal. Ekrany dodatków, takie jak wiadomości z Discorda, pojawiają się na wierzchu.",  // VisualizerHintSilentKnob
+    L"To własny limit czasu stacji bazowej, a dźwięk go nie wstrzymuje. Gdy działa wygaszacz OpenChatMix, stacja bazowa nie włącza swojego. Jeśli „Uruchom po” jest dłuższe niż „Limit czasu ekranu”, najpierw zadziała stacja bazowa.",  // ScreenTimeoutHint
+    L"Włącza i wyłącza efekt DTS, który SteelSeries GG instaluje w Windows, a wraz z nim ikonę na stacji bazowej. GG może być zamknięty; profil wybierz w nim. Włączanie DTS tutaj, gdy jest wyłączony w GG, jest eksperymentalne: jeśli dźwięk się nie zmienia, zgłoś to na GitHubie. Bez tego efektu zmienia się tylko ikona.",  // SurroundHint
 };
 static_assert(IsComplete(kPolish), "every Text needs a translation");

@@ -29,7 +29,7 @@ enum class DeviceProtocol {
     // Arctis 9 (experimental): unnumbered reports on interface 0. 20 asks for the status: the dial, the battery and
     // whether it charges. Its dial mixes the Game and Chat devices in the headset.
     Arctis9Legacy,
-    // Arctis Pro Wireless base station (experimental): unnumbered reports on interface 0, each command followed by
+    // Arctis Pro Wireless base station: unnumbered reports on interface 0, each command followed by
     // AA, its replies without a header. The base station's knob mixes the Game and Chat devices; it is not read.
     ProWirelessLegacy,
     // Arctis Nova 3, wired (experimental): commands as feature reports with report ID 0x06 on page FFC0 of interface

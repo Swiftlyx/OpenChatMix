@@ -667,8 +667,11 @@ constexpr TextTable kPortuguese = {
     L"Mais baixo enquanto falo",  // MicAppDuck
     L"Som de app no microfone",  // MicAppToggle
     L"O Windows não consegue gravar um único app aqui: é preciso o Windows 10 versão 2004 ou posterior.",  // MicAppUnavailable
-    L"Experimental nesta estação base: a tela é desenhada como o SteelSeries GG faz, o que ainda não foi confirmado nela. Se algo parecer errado, relate no GitHub.",  // DisplayExperimental
-    L"Este é o tempo limite da própria estação base. Enquanto a proteção de tela do OpenChatMix aparece, a estação base não inicia a dela. Se “Iniciar após” for maior que “Tempo limite da tela”, a estação base age primeiro.",  // ScreenTimeoutHint
-    L"Liga e desliga o efeito DTS que o SteelSeries GG instala no Windows e, com ele, o ícone na estação base. O GG pode ficar fechado; o perfil DTS é escolhido nele. Sem esse efeito, só o ícone muda.",  // SurroundHint
+    L"Aparece na tela do headset quando não há som, para evitar burn-in no OLED. O som ou uma mudança no OpenChatMix trazem de volta a tela normal; o dial não.",  // IdleHintSilentKnob
+    L"Aparece na tela do headset mesmo com som, para evitar burn-in no OLED. Uma mudança no OpenChatMix ou o atalho da proteção de tela trazem de volta a tela normal até o tempo de espera passar de novo; o dial não.",  // IdleHintWhileSoundSilentKnob
+    L"Enquanto a imagem muda rápido, como em “Estrelas” ou em um GIF rápido, a estação base ignora o próprio dial e os botões. Os do headset continuam funcionando.",  // IdleFastHint
+    L"Barras que seguem o som preenchem toda a tela do headset, como um equalizador. Enquanto isso, a estação base ignora o próprio dial e os botões; os do headset continuam funcionando. As telas dos complementos, como as mensagens do Discord, aparecem por cima.",  // VisualizerHintSilentKnob
+    L"Este é o tempo limite da própria estação base, e o som não o impede. Enquanto a proteção de tela do OpenChatMix aparece, a estação base não inicia a dela. Se “Iniciar após” for maior que “Tempo limite da tela”, a estação base age primeiro.",  // ScreenTimeoutHint
+    L"Liga e desliga o efeito DTS que o SteelSeries GG instala no Windows e, com ele, o ícone na estação base. O GG pode ficar fechado; escolha o perfil nele. Ligar o DTS aqui enquanto ele está desligado no GG é experimental: se o som não mudar, relate no GitHub. Sem esse efeito, só o ícone muda.",  // SurroundHint
 };
 static_assert(IsComplete(kPortuguese), "every Text needs a translation");

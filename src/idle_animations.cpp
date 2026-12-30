@@ -255,6 +255,8 @@ public:
         return kStepMs;
     }
 
+    bool CanSlowDown() const override { return true; }
+
 private:
     static constexpr DWORD kStepMs = 150;
     static constexpr ULONGLONG kReseedMs = 3 * 60 * 1000;

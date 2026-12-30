@@ -48,6 +48,7 @@
 #include "addon_options.h"
 #include "addon_screens.h"
 #include "addons.h"
+#include "gg_dts.h"
 #include "gg_screen.h"
 #include "settings.h"
 #include "settings_transfer.h"
@@ -145,6 +146,7 @@ constexpr UINT kAudioResumeCheckMs = 100;
 constexpr ULONGLONG kAudioIdleMs = 60 * 1000;
 constexpr ULONGLONG kIdlePreviewMs = 8000;  // A newly chosen animation shows right away for this long.
 constexpr float kSilencePeak = 0.0001f;     // About -80 dBFS.
+constexpr wchar_t kSurroundEffect[] = L"DTS";  // In the name of the audio enhancement behind the surround switch.
 // SteelSeries GG's apps draw on the same display; the screensaver holds still while they show something, for as
 // long as GG's own settings show it, with a margin.
 constexpr ULONGLONG kGgMessageMs = 6000;  // Discord: a message's title and text 2 s each, a voice event 3 s.
@@ -323,8 +325,10 @@ struct App {
     std::set<std::wstring> knownMics;                  // The same for the microphones.
     std::wstring lastMic;
     std::map<std::wstring, ULONGLONG> micArrivals;
+    bool windowsSurroundOff = false;  // The DTS effect of the headset is switched off in Windows.
     ULONGLONG lastSoundTick = 0;
     ULONGLONG lastActivityTick = 0;  // Changes made in OpenChatMix that the headset display shows.
+    ULONGLONG whileSoundTick = 0;    // "Keep on while sound plays" turned on: the delay counts from here at the earliest.
     ULONGLONG idlePreviewStart = 0;
     ULONGLONG idlePreviewUntil = 0;
     bool idlePinned = false;  // Turned on by the hotkey: shows despite sound until the hotkey is pressed again.
@@ -877,6 +881,23 @@ void NotifyGg() {
     Shell_NotifyIconW(NIM_MODIFY, &data);
 }
 
+// Reads whether the DTS effect behind the surround switch is off in Windows, which the DTS switch of GG does not change.
+// Without such an effect only the base station's icon counts.
+void ReadWindowsSurround() {
+    bool off = false;
+    if (g_app.features && g_app.features->windowsSurround && g_app.device.Model()) {
+        for (const auto& endpoint : ListRenderEndpoints()) {
+            off = off || (IsModelAudio(*g_app.device.Model(), endpoint.steelSeriesProductId) &&
+                          AudioEnhancementName(endpoint.id).find(kSurroundEffect) != std::wstring::npos &&
+                          !AudioEnhancementsOn(endpoint.id));
+        }
+    }
+    if (off != g_app.windowsSurroundOff) {
+        g_app.windowsSurroundOff = off;
+        Log("surround: the DTS effect is %s in Windows", off ? "off" : "on");
+    }
+}
+
 void PushHeadset() {
     PublishAddOnStatus();
     if (!g_app.device.IsOpen()) {
@@ -887,7 +908,12 @@ void PushHeadset() {
         return;
     }
     const bool visible = g_app.features && g_app.features->HasSettings();
-    g_app.panel->SetHeadset(g_app.device.Model()->name, visible ? g_app.features : nullptr, g_app.headset);
+    HeadsetState shown = g_app.headset;
+    if (g_app.windowsSurroundOff && g_app.features && g_app.features->windowsSurround) {
+        // The icon alone does not change the sound, so the switch shows off and turns both on again.
+        shown.values[g_app.features->windowsSurround] = 0;
+    }
+    g_app.panel->SetHeadset(g_app.device.Model()->name, visible ? g_app.features : nullptr, shown);
 }
 
 void ScheduleHeadsetSave() {
@@ -2892,7 +2918,7 @@ void CheckIdleScreen() {
     }
     // With the screensaver kept on while sound plays, sound does not delay it; only using the headset or the app does.
     const ULONGLONG activity = g_app.settings.idleScreen.whileSound
-                                   ? std::max(g_app.lastActivityTick, deviceEvent)
+                                   ? std::max({g_app.whileSoundTick, g_app.lastActivityTick, deviceEvent})
                                    : std::max({g_app.lastSoundTick, g_app.lastActivityTick, deviceEvent});
     const ULONGLONG delay = static_cast<ULONGLONG>(g_app.settings.idleScreen.delaySeconds) * 1000;
     // Turned on by the hotkey, the screensaver stays; using the headset or the app shows the GameDAC's own screen
@@ -2919,7 +2945,7 @@ void CheckIdleScreen() {
         g_app.lastHeardSoundTick = now;
     }
     const ULONGLONG addOnActivity = g_app.settings.idleScreen.whileSound
-                                        ? std::max(g_app.lastActivityTick, deviceEvent)
+                                        ? std::max({g_app.whileSoundTick, g_app.lastActivityTick, deviceEvent})
                                         : std::max({g_app.lastHeardSoundTick, g_app.lastActivityTick, deviceEvent});
     const bool addOnIdle = addOn && (byHand || now - addOnActivity >= delay);
     const App::DisplayShows shows = visualize                    ? App::DisplayShows::Visualizer
@@ -3895,15 +3921,17 @@ void Host::OnWarningDismissed() {
     UpdateStatus();
 }
 
-// Switches the DTS effect GG installed in Windows for the headset's playback devices.
+// Switches the DTS effect GG installed in Windows for the headset's playback devices. On, the effect also needs its own
+// mode on, which stays off while DTS is off in GG.
 void SwitchWindowsSurround(bool on) {
+    std::set<uint16_t> products;
     for (const auto& endpoint : ListRenderEndpoints()) {
         if (!IsModelAudio(*g_app.device.Model(), endpoint.steelSeriesProductId)) {
             continue;
         }
         const std::wstring effect = AudioEnhancementName(endpoint.id);
         const std::string device = Utf8(endpoint.name);
-        if (effect.find(L"DTS") == std::wstring::npos) {
+        if (effect.find(kSurroundEffect) == std::wstring::npos) {
             Log("surround: no DTS effect on \"%s\" (%s)", device.c_str(),
                 effect.empty() ? "none" : Utf8(effect).c_str());
             continue;
@@ -3911,7 +3939,12 @@ void SwitchWindowsSurround(bool on) {
         const HRESULT hr = SetAudioEnhancements(endpoint.id, on);
         Log("surround: \"%s\" on \"%s\" %s, hr 0x%08lx", Utf8(effect).c_str(), device.c_str(), on ? "on" : "off",
             static_cast<unsigned long>(hr));
+        products.insert(*endpoint.steelSeriesProductId);
     }
+    if (on) {
+        TurnOnGgDts(std::move(products));
+    }
+    ReadWindowsSurround();
 }
 
 void Host::OnHeadsetSetting(uint8_t command, int value) {
@@ -4436,6 +4469,11 @@ void Host::OnSettingsEdit(const std::function<void(Settings&)>& edit) {
     if (!(before.visualizer == after.visualizer)) {
         UpdateDisplayUse();
         CheckIdleScreen();
+    }
+    if (!before.idleScreen.whileSound && after.idleScreen.whileSound &&
+        g_app.displayShows != App::DisplayShows::Screensaver && g_app.displayShows != App::DisplayShows::AddOn) {
+        // The last use may lie further back than the delay, hidden until now by the sound that played since.
+        g_app.whileSoundTick = GetTickCount64();
     }
     if (before.wheelModifiers != after.wheelModifiers) {
         UpdateMouseHook();
@@ -5432,6 +5470,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     const BluetoothState bluetooth = g_app.headset.bluetooth;
                     const int noise = g_app.headset.values[kNoiseControlCommand];
                     ApplyUpdate(*g_app.features, g_app.headset, update);
+                    if (update.kind == HeadsetUpdate::Kind::Setting && g_app.features->windowsSurround &&
+                        update.command == g_app.features->windowsSurround) {
+                        ReadWindowsSurround();
+                    }
                     // Changes the app made itself are already in the state; a status reply is no news.
                     const int changed = g_app.headset.values[kNoiseControlCommand];
                     if (update.fromEvent && update.command == kNoiseCancellingLevel) {

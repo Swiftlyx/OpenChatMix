@@ -581,19 +581,27 @@ std::wstring AudioEnhancementName(const std::wstring& id) {
     return name;
 }
 
+bool AudioEnhancementsOn(const std::wstring& id) {
+    const ComPtr<IPolicyConfig> config = PolicyConfig();
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    const bool off = config && !id.empty() &&
+                     SUCCEEDED(config->GetPropertyValue(id.c_str(), TRUE, kEffectsOffKey, &value)) &&
+                     value.vt == VT_UI4 && value.ulVal != 0;
+    PropVariantClear(&value);
+    return !off;
+}
+
 HRESULT SetAudioEnhancements(const std::wstring& id, bool enabled) {
     const ComPtr<IPolicyConfig> config = PolicyConfig();
     if (!config || id.empty()) {
         return E_FAIL;
     }
-    PROPVARIANT value;
-    PropVariantInit(&value);
-    const bool off = SUCCEEDED(config->GetPropertyValue(id.c_str(), TRUE, kEffectsOffKey, &value)) &&
-                     value.vt == VT_UI4 && value.ulVal != 0;
-    PropVariantClear(&value);
-    if (off != enabled) {
+    if (AudioEnhancementsOn(id) == enabled) {
         return S_FALSE;
     }
+    PROPVARIANT value;
+    PropVariantInit(&value);
     value.vt = VT_UI4;
     value.ulVal = enabled ? 0 : 1;
     return config->SetPropertyValue(id.c_str(), TRUE, kEffectsOffKey, &value);

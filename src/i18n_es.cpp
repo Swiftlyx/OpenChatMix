@@ -667,8 +667,11 @@ constexpr TextTable kSpanish = {
     L"Más bajo mientras hablo",  // MicAppDuck
     L"Sonido de app en el micrófono",  // MicAppToggle
     L"Windows no puede grabar una sola app aquí: hace falta Windows 10 versión 2004 o posterior.",  // MicAppUnavailable
-    L"Experimental en esta estación base: su pantalla se dibuja como lo hace SteelSeries GG, algo aún sin confirmar en ella. Si algo se ve mal, repórtalo en GitHub.",  // DisplayExperimental
-    L"Es el tiempo de espera propio de la estación base. Mientras se muestra el protector de pantalla de OpenChatMix, la estación base no inicia el suyo. Si “Iniciar tras” es mayor que “Tiempo de espera de pantalla”, la estación base actúa primero.",  // ScreenTimeoutHint
-    L"Activa y desactiva el efecto DTS que SteelSeries GG instala en Windows y, con él, el icono de la estación base. GG puede estar cerrado; el perfil DTS se elige en GG. Sin ese efecto solo cambia el icono.",  // SurroundHint
+    L"Aparece en la pantalla de los auriculares cuando no hay sonido, para evitar el quemado del OLED. El sonido o un cambio en OpenChatMix devuelven la vista habitual; la rueda no.",  // IdleHintSilentKnob
+    L"Aparece en la pantalla de los auriculares aunque haya sonido, para evitar el quemado del OLED. Un cambio en OpenChatMix o el atajo del protector de pantalla devuelven la vista habitual hasta que vuelva a pasar el tiempo de espera; la rueda no.",  // IdleHintWhileSoundSilentKnob
+    L"Mientras la imagen cambia rápido, como con “Estrellas” o un GIF rápido, la estación base no responde a su propia rueda ni a sus botones. Los de los auriculares siguen funcionando.",  // IdleFastHint
+    L"Barras que siguen el sonido llenan toda la pantalla de los auriculares, como un ecualizador. Mientras tanto, la estación base no responde a su propia rueda ni a sus botones; los de los auriculares siguen funcionando. Las pantallas de los complementos, como los mensajes de Discord, se muestran encima.",  // VisualizerHintSilentKnob
+    L"Es el tiempo de espera propio de la estación base y el sonido no lo detiene. Mientras se muestra el protector de pantalla de OpenChatMix, la estación base no inicia el suyo. Si “Iniciar tras” es mayor que “Tiempo de espera de pantalla”, la estación base actúa primero.",  // ScreenTimeoutHint
+    L"Activa y desactiva el efecto DTS que SteelSeries GG instala en Windows y, con él, el icono de la estación base. GG puede estar cerrado; elige allí el perfil. Activar DTS aquí mientras está desactivado en GG es experimental: si el sonido no cambia, repórtalo en GitHub. Sin ese efecto solo cambia el icono.",  // SurroundHint
 };
 static_assert(IsComplete(kSpanish), "every Text needs a translation");

@@ -667,8 +667,11 @@ constexpr TextTable kFrench = {
     L"Moins fort quand je parle",  // MicAppDuck
     L"Son d'application dans le micro",  // MicAppToggle
     L"Windows ne peut pas enregistrer une seule application ici : il faut Windows 10 version 2004 ou ultérieure.",  // MicAppUnavailable
-    L"Expérimental sur cette station de base : son écran est dessiné à la manière de SteelSeries GG, ce qui n'est pas encore confirmé sur ce modèle. Si quelque chose semble incorrect, merci de le signaler sur GitHub.",  // DisplayExperimental
-    L"C'est le délai propre à la station de base. Tant que l'écran de veille d'OpenChatMix est affiché, la station de base ne lance pas le sien. Si « Démarrer après » est plus long que « Délai de l'écran », la station de base agit en premier.",  // ScreenTimeoutHint
-    L"Active et désactive l'effet DTS que SteelSeries GG installe dans Windows et, avec lui, l'icône de la station de base. GG peut rester fermé ; le profil DTS se choisit dans GG. Sans cet effet, seule l'icône change.",  // SurroundHint
+    L"S'affiche sur l'écran du casque quand aucun son n'est lu, pour éviter le marquage de l'OLED. Un son ou un changement dans OpenChatMix rétablissent l'affichage habituel, pas la molette.",  // IdleHintSilentKnob
+    L"S'affiche sur l'écran du casque même quand du son est lu, pour éviter le marquage de l'OLED. Un changement dans OpenChatMix ou le raccourci de l'écran de veille rétablissent l'affichage habituel jusqu'à ce que le délai s'écoule à nouveau, pas la molette.",  // IdleHintWhileSoundSilentKnob
+    L"Tant que l'image change vite, comme avec « Étoiles » ou un GIF rapide, la station de base ignore sa propre molette et ses boutons. Ceux du casque fonctionnent toujours.",  // IdleFastHint
+    L"Des barres qui suivent le son remplissent tout l'écran du casque, comme un égaliseur. Pendant ce temps, la station de base ignore sa propre molette et ses boutons ; ceux du casque fonctionnent toujours. Les écrans des modules, comme les messages Discord, s'affichent par-dessus.",  // VisualizerHintSilentKnob
+    L"C'est le délai propre à la station de base, et le son ne le retarde pas. Tant que l'écran de veille d'OpenChatMix est affiché, la station de base ne lance pas le sien. Si « Démarrer après » est plus long que « Délai de l'écran », la station de base agit en premier.",  // ScreenTimeoutHint
+    L"Active et désactive l'effet DTS que SteelSeries GG installe dans Windows et, avec lui, l'icône de la station de base. GG peut rester fermé ; choisissez-y le profil. Activer DTS ici alors qu'il est désactivé dans GG est expérimental : si le son ne change pas, merci de le signaler sur GitHub. Sans cet effet, seule l'icône change.",  // SurroundHint
 };
 static_assert(IsComplete(kFrench), "every Text needs a translation");

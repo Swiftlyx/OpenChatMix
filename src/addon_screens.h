@@ -84,6 +84,7 @@ public:
     // Any thread.
     void Show(const AddOnCard& card);
     DWORD Render(ULONGLONG elapsedMs, OledBitmap& frame) override;
+    bool CanSlowDown() const override { return true; }
 
 private:
     SRWLOCK lock_ = SRWLOCK_INIT;

@@ -61,6 +61,8 @@ std::wstring AudioEnhancementName(const std::wstring& id);
 // Switches it for every app, as "Audio enhancements" in those settings does; S_FALSE when it was so already. Windows
 // rebuilds the device's sound at once, which ends the streams playing on it, and apps open theirs again.
 HRESULT SetAudioEnhancements(const std::wstring& id, bool enabled);
+// Whether they are on, which they are unless someone switched them off.
+bool AudioEnhancementsOn(const std::wstring& id);
 
 struct VirtualDevicePair {
     AudioEndpoint game;

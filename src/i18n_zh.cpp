@@ -667,8 +667,11 @@ constexpr TextTable kChinese = {
     L"说话时降低音量",  // MicAppDuck
     L"麦克风中的应用声音",  // MicAppToggle
     L"此系统上的 Windows 无法单独录制某个应用：需要 Windows 10 版本 2004 或更高版本。",  // MicAppUnavailable
-    L"在此基站上为实验性功能：屏幕按 SteelSeries GG 的方式绘制，尚未在实机上确认。如果显示异常，请在 GitHub 上反馈。",  // DisplayExperimental
-    L"这是基站自身的超时。OpenChatMix 的屏保播放时，基站不会启动自己的屏保。如果“等待时间”比“屏幕超时”长，基站会先动作。",  // ScreenTimeoutHint
-    L"开启或关闭 SteelSeries GG 安装到 Windows 中的 DTS 效果，基站上的图标随之变化。GG 可以保持关闭；DTS 配置文件在 GG 中选择。没有该效果时，只有图标会变化。",  // SurroundHint
+    L"没有声音播放时在耳机的显示屏上显示，防止 OLED 烧屏。播放声音或在 OpenChatMix 中进行更改会恢复常规画面，转动旋钮则不会。",  // IdleHintSilentKnob
+    L"即使正在播放声音，也会在耳机的显示屏上显示，防止 OLED 烧屏。在 OpenChatMix 中进行更改或按下屏保快捷键会恢复常规画面，等待时间过后再次显示屏保；转动旋钮则不会恢复。",  // IdleHintWhileSoundSilentKnob
+    L"画面快速变化时（例如“星空”或快速的 GIF），基站不会响应自身的旋钮和按键。耳机上的仍可使用。",  // IdleFastHint
+    L"随声音跳动的频谱条会铺满耳机的整个显示屏，类似均衡器。此时基站不会响应自身的旋钮和按键，耳机上的仍可使用。Discord 消息等附加程序的画面会显示在最上层。",  // VisualizerHintSilentKnob
+    L"这是基站自身的超时，播放声音时也会计时。OpenChatMix 的屏保播放时，基站不会启动自己的屏保。如果“等待时间”比“屏幕超时”长，基站会先动作。",  // ScreenTimeoutHint
+    L"开启或关闭 SteelSeries GG 安装到 Windows 中的 DTS 效果，基站上的图标随之变化。GG 可以保持关闭；配置文件请在 GG 中选择。GG 中的 DTS 关闭时从这里开启属于实验性功能：如果声音没有变化，请在 GitHub 上反馈。没有该效果时，只有图标会变化。",  // SurroundHint
 };
 static_assert(IsComplete(kChinese), "every Text needs a translation");

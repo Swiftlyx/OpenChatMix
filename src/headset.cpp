@@ -1085,7 +1085,7 @@ const HeadsetFeatures kArctis9{
 // - DTS Headphone:X: 55 [0-1] only lights the base station's icon. The sound itself changes on the computer, in the
 //   audio enhancement for Windows that GG installs for the headset ("DTS HeadphoneX v2" in the Windows sound settings),
 //   and stays so after GG is closed; its profiles and enhancements send nothing but the save. The app switches that
-//   enhancement along with the icon.
+//   enhancement along with the icon, and turns on its mode, which GG's own switch sets (gg_dts.h).
 // - Queries, whose replies hold only the values: 41 AA the link (02 off, 04 on), 40 AA the headset's battery and 42 AA
 //   the one in the base station, both 0-4, 12 AA the settings (see kProWirelessState*).
 constexpr uint8_t kProWirelessArgument = 0xAA;
@@ -1189,7 +1189,7 @@ const HeadsetFeatures kArctisProWireless{
     .queryArgument = kProWirelessArgument,
     .spareQuery = kProWirelessSpare,
     .queryChain = kProWirelessQueries,
-    .oled = {.height = 48, .protocol = OledProtocol::Frames, .experimental = true},
+    .oled = {.height = 48, .protocol = OledProtocol::Frames, .silentKnob = true},
     .windowsSurround = kProWirelessSurround,
 };
 
