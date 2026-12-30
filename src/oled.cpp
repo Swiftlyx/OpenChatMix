@@ -25,9 +25,9 @@ constexpr ULONGLONG kFullRedrawMs = 5000;  // Also repairs anything the device d
 constexpr DWORD kFrameRepeatMs = 1000;
 constexpr ULONGLONG kFrameRedrawMs = 900;  // Below the repeat, as ticks come in steps of 16 ms.
 constexpr DWORD kFrameShortestMs = 50;
-// The Arctis Pro Wireless ignores its knob and buttons while pictures come up to 0.46 s apart, and follows them from
-// 0.5 s on (issue #30). Animations that can wait keep to this distance.
-constexpr ULONGLONG kFrameCalmMs = 600;
+// The Arctis Pro Wireless ignores its knob and buttons while pictures come 0.6 s apart or closer, and follows them at
+// one picture a second (issue #30). Animations that can wait keep to this distance.
+constexpr ULONGLONG kFrameCalmMs = 1000;
 // Pause of the Arctis Pro Wireless between a picture and the hand-back, and between the hand-back and the next picture.
 // After hand-backs without one the base station's own screen stayed about 16 rows too low until it was unplugged (issue
 // #30). SteelSeries GG leaves at least 0.38 s before the hand-back and more than a second after it.

@@ -49,6 +49,9 @@ enum class SettingWire : uint8_t {
     ScaledByte,     // [value * prefix]: single byte scaled by prefix (GameDAC Gen 1 OLED brightness * 0x18).
     Milliseconds32, // [milliseconds, 32 bits little-endian] of a value in minutes (GameDAC Gen 1 screen dim).
     IlluminationZone, // 12-byte 0xAA feature report: [prefix=0xAA] [zone=command-0xAA] [RGB] ff 32 c8 c8 00 [zone] 01.
+    // Not sent to the headset but to the DTS effect in Windows, as the GgDts command in prefix (gg_dts.h). The effect
+    // cannot be read, so the value stays unknown until it is chosen in the app.
+    DtsEffect,
 };
 
 struct SettingSpec {
@@ -71,6 +74,13 @@ struct SettingSpec {
 constexpr uint8_t kStreamMain = 0x47;
 constexpr uint8_t kStreamAux = 0xE1;
 constexpr uint8_t kStreamMic = 0xE2;
+
+// The settings of the DTS effect in Windows (SettingWire::DtsEffect) keep their values under these IDs, which no device
+// command uses either.
+constexpr uint8_t kDtsSurroundProfile = 0xE4;
+constexpr uint8_t kDtsStereoProfile = 0xE5;
+constexpr uint8_t kDtsBass = 0xE6;
+constexpr uint8_t kDtsDialogue = 0xE7;
 
 struct SettingSection {
     Text title;
@@ -217,7 +227,7 @@ struct HeadsetFeatures {
     bool bluetooth = false;              // The battery reply also tells the base station's Bluetooth.
     bool experimental = false;           // Settings written from protocol descriptions only; the tab says so.
     // The surround switch only lights the base station's icon; the sound is the DTS effect GG installs in Windows for
-    // the headset's playback devices, which the app switches with it (see gg_dts.h for the effect's own mode).
+    // the headset's playback devices, which the app switches with it (see gg_dts.h for the effect's own settings).
     uint8_t windowsSurround = 0;         // The command of that switch; 0 for none.
     bool volumeKnob = false;             // A knob that sets the volume itself and reports it (07 25).
     bool chargingCase = false;           // The spare battery is that of a charging case of its own (GameBuds).
@@ -266,6 +276,7 @@ struct HeadsetState {
     bool headsetOff = false;
     bool linkSeen = false;            // A link reply came, which then alone tells whether the headset is on.
     int zeroBatteryReads = 0;         // 0% replies in a row (HeadsetFeatures::offAtZeroBattery).
+    bool dtsEffect = false;           // Windows has the DTS effect behind HeadsetFeatures::windowsSurround.
     BluetoothState bluetooth = BluetoothState::Unknown;
     WirelessSource wirelessSource = WirelessSource::Unknown;
 

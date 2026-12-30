@@ -672,6 +672,16 @@ constexpr TextTable kChinese = {
     L"画面快速变化时（例如“星空”或快速的 GIF），基站不会响应自身的旋钮和按键。耳机上的仍可使用。",  // IdleFastHint
     L"随声音跳动的频谱条会铺满耳机的整个显示屏，类似均衡器。此时基站不会响应自身的旋钮和按键，耳机上的仍可使用。Discord 消息等附加程序的画面会显示在最上层。",  // VisualizerHintSilentKnob
     L"这是基站自身的超时，播放声音时也会计时。OpenChatMix 的屏保播放时，基站不会启动自己的屏保。如果“等待时间”比“屏幕超时”长，基站会先动作。",  // ScreenTimeoutHint
-    L"开启或关闭 SteelSeries GG 安装到 Windows 中的 DTS 效果，基站上的图标随之变化。GG 可以保持关闭；配置文件请在 GG 中选择。GG 中的 DTS 关闭时从这里开启属于实验性功能：如果声音没有变化，请在 GitHub 上反馈。没有该效果时，只有图标会变化。",  // SurroundHint
+    L"开启或关闭 SteelSeries GG 安装到 Windows 中的 DTS 效果，基站上的图标随之变化。GG 可以保持关闭。没有该效果时，只有图标会变化。",  // SurroundHint
+    L"环绕声配置",  // SurroundProfile
+    L"立体声配置",  // StereoProfile
+    L"低音增强",  // BassEnhancement
+    L"对话增强",  // DialogueEnhancement
+    L"工作室",  // OptStudio
+    L"影院",  // OptCinema
+    L"默认",  // OptDefault
+    L"小房间",  // OptSmallRoom
+    L"大房间",  // OptLargeRoom
+    L"实验性功能，尚未在耳机上试用。环绕声配置用于 5.1 和 7.1 声音，立体声配置用于双声道声音。未选择的项目会保留在 GG 中的选择：OpenChatMix 无法读取它。",  // DtsHint
 };
 static_assert(IsComplete(kChinese), "every Text needs a translation");

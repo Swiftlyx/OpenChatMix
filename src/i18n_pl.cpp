@@ -672,6 +672,16 @@ constexpr TextTable kPolish = {
     L"Gdy obraz zmienia się szybko, jak przy „Gwiazdach” lub szybkim GIF-ie, stacja bazowa nie reaguje na własne pokrętło i przyciski. Te na słuchawkach działają nadal.",  // IdleFastHint
     L"Słupki reagujące na dźwięk wypełniają cały wyświetlacz słuchawek, jak w korektorze. W tym czasie stacja bazowa nie reaguje na własne pokrętło i przyciski; te na słuchawkach działają nadal. Ekrany dodatków, takie jak wiadomości z Discorda, pojawiają się na wierzchu.",  // VisualizerHintSilentKnob
     L"To własny limit czasu stacji bazowej, a dźwięk go nie wstrzymuje. Gdy działa wygaszacz OpenChatMix, stacja bazowa nie włącza swojego. Jeśli „Uruchom po” jest dłuższe niż „Limit czasu ekranu”, najpierw zadziała stacja bazowa.",  // ScreenTimeoutHint
-    L"Włącza i wyłącza efekt DTS, który SteelSeries GG instaluje w Windows, a wraz z nim ikonę na stacji bazowej. GG może być zamknięty; profil wybierz w nim. Włączanie DTS tutaj, gdy jest wyłączony w GG, jest eksperymentalne: jeśli dźwięk się nie zmienia, zgłoś to na GitHubie. Bez tego efektu zmienia się tylko ikona.",  // SurroundHint
+    L"Włącza i wyłącza efekt DTS, który SteelSeries GG instaluje w Windows, a wraz z nim ikonę na stacji bazowej. GG może być zamknięty. Bez tego efektu zmienia się tylko ikona.",  // SurroundHint
+    L"Profil przestrzenny",  // SurroundProfile
+    L"Profil stereo",  // StereoProfile
+    L"Wzmocnienie basów",  // BassEnhancement
+    L"Wzmocnienie dialogów",  // DialogueEnhancement
+    L"Studio",  // OptStudio
+    L"Kino",  // OptCinema
+    L"Domyślny",  // OptDefault
+    L"Mały pokój",  // OptSmallRoom
+    L"Duży pokój",  // OptLargeRoom
+    L"Eksperymentalne, jeszcze niewypróbowane na słuchawkach. Profil przestrzenny dotyczy dźwięku 5.1 i 7.1, a profil stereo – dwukanałowego. Tam, gdzie nic nie jest zaznaczone, pozostaje wybór z GG: OpenChatMix nie może go odczytać.",  // DtsHint
 };
 static_assert(IsComplete(kPolish), "every Text needs a translation");

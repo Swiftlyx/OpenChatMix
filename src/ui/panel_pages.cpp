@@ -193,6 +193,9 @@ void Panel::DrawHeadset() {
             if (setting.shownWith && headset_.values[setting.shownWith] != setting.shownWithValue) {
                 continue;
             }
+            if (setting.wire == SettingWire::DtsEffect && !headset_.dtsEffect) {
+                continue;
+            }
             const SettingSpec* spec = &setting;
             if (setting.kind == SettingKind::Toggle) {
                 const int value = headset_.values[setting.command];
@@ -206,6 +209,10 @@ void Panel::DrawHeadset() {
             // The base station's own screensaver beside the app's.
             if (setting.label == Text::ScreenTimeoutMode && idle_.animation != IdleAnimationKind::Off) {
                 rows.push_back(HintItem(T(Text::ScreenTimeoutHint)));
+            }
+            // Below the last setting of the DTS effect.
+            if (setting.command == kDtsDialogue && setting.wire == SettingWire::DtsEffect) {
+                rows.push_back(HintItem(T(Text::DtsHint)));
             }
         }
         // What a single press of the headset's button does, carried out by the app.

@@ -672,6 +672,16 @@ constexpr TextTable kGerman = {
     L"Solange sich das Bild schnell ändert, wie bei „Sterne“ oder einem schnellen GIF, reagiert die Basisstation nicht auf ihren eigenen Drehknopf und ihre Tasten. Die am Headset funktionieren weiterhin.",
     L"Balken, die dem Ton folgen, füllen das ganze Headset-Display, wie bei einem Equalizer. Währenddessen reagiert die Basisstation nicht auf ihren eigenen Drehknopf und ihre Tasten; die am Headset funktionieren weiterhin. Add-on-Anzeigen wie Discord-Nachrichten erscheinen darüber.",
     L"Das ist der eigene Timeout der Basisstation, und Ton hält ihn nicht auf. Solange der Bildschirmschoner von OpenChatMix läuft, startet die Basisstation ihren eigenen nicht. Ist „Starten nach“ länger als „Display-Timeout“, reagiert die Basisstation zuerst.",
-    L"Schaltet den DTS-Effekt, den SteelSeries GG in Windows installiert, ein und aus und mit ihm das Symbol auf der Basisstation. GG kann geschlossen bleiben; das Profil wählst du dort. DTS hier einzuschalten, während es in GG aus ist, ist experimentell: Wenn sich der Ton nicht ändert, melde es bitte auf GitHub. Ohne diesen Effekt ändert sich nur das Symbol.",
+    L"Schaltet den DTS-Effekt, den SteelSeries GG in Windows installiert, ein und aus und mit ihm das Symbol auf der Basisstation. GG kann geschlossen bleiben. Ohne diesen Effekt ändert sich nur das Symbol.",
+    L"Surround-Profil",
+    L"Stereo-Profil",
+    L"Bassverstärkung",
+    L"Dialogverstärkung",
+    L"Studio",
+    L"Kino",
+    L"Standard",
+    L"Kleiner Raum",
+    L"Großer Raum",
+    L"Experimentell und noch auf keinem Headset ausprobiert. Das Surround-Profil gilt für 5.1- und 7.1-Ton, das Stereo-Profil für zwei Kanäle. Wo nichts ausgewählt ist, bleibt deine Auswahl in GG bestehen: OpenChatMix kann sie nicht auslesen.",
 };
 static_assert(IsComplete(kGerman), "every Text needs a translation");

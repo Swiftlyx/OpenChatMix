@@ -672,6 +672,16 @@ constexpr TextTable kItalian = {
     L"Finché l'immagine cambia in fretta, come con \"Stelle\" o una GIF veloce, la stazione base ignora la propria manopola e i propri pulsanti. Quelli delle cuffie continuano a funzionare.",  // IdleFastHint
     L"Barre che seguono l'audio riempiono tutto lo schermo delle cuffie, come un equalizzatore. Nel frattempo la stazione base ignora la propria manopola e i propri pulsanti; quelli delle cuffie continuano a funzionare. Le schermate degli add-on, come i messaggi di Discord, appaiono in primo piano.",  // VisualizerHintSilentKnob
     L"È il timeout della stazione base stessa e l'audio non lo ferma. Mentre è attivo lo screen saver di OpenChatMix, la stazione base non avvia il proprio. Se \"Avvia dopo\" è più lungo di \"Timeout dello schermo\", interviene prima la stazione base.",  // ScreenTimeoutHint
-    L"Attiva e disattiva l'effetto DTS che SteelSeries GG installa in Windows e, insieme, l'icona sulla stazione base. GG può restare chiuso; scegli lì il profilo. Attivare DTS qui mentre è disattivato in GG è sperimentale: se il suono non cambia, segnalalo su GitHub. Senza quell'effetto cambia solo l'icona.",  // SurroundHint
+    L"Attiva e disattiva l'effetto DTS che SteelSeries GG installa in Windows e, insieme, l'icona sulla stazione base. GG può restare chiuso. Senza quell'effetto cambia solo l'icona.",  // SurroundHint
+    L"Profilo surround",  // SurroundProfile
+    L"Profilo stereo",  // StereoProfile
+    L"Potenziamento bassi",  // BassEnhancement
+    L"Potenziamento dialoghi",  // DialogueEnhancement
+    L"Studio",  // OptStudio
+    L"Cinema",  // OptCinema
+    L"Predefinito",  // OptDefault
+    L"Stanza piccola",  // OptSmallRoom
+    L"Stanza grande",  // OptLargeRoom
+    L"Sperimentale, non ancora provato su un paio di cuffie. Il profilo surround vale per l'audio 5.1 e 7.1, il profilo stereo per quello a due canali. Dove non è selezionato nulla, resta la scelta fatta in GG: OpenChatMix non può leggerla.",  // DtsHint
 };
 static_assert(IsComplete(kItalian), "every Text needs a translation");

@@ -222,6 +222,8 @@ public:
         return kFrameMs;
     }
 
+    bool CanSlowDown() const override { return true; }
+
 private:
     static constexpr int kGap = 5;
     static constexpr int kTimePixels = 34;

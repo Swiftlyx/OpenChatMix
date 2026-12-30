@@ -2,9 +2,11 @@
 
 #include <windows.h>
 
+#include <deque>
+#include <mutex>
 #include <string>
 #include <thread>
-#include <utility>
+#include <vector>
 
 #include "log.h"
 
@@ -16,6 +18,35 @@ constexpr DWORD kHelperTimeoutMs = 10'000;
 // The helper's exit codes.
 constexpr DWORD kDone = 0;
 constexpr DWORD kNoEffect = 0xBAAAAAAA;  // No DTS service, no such headset, or the effect refused.
+
+struct Request {
+    uint16_t productId;
+    GgDts command;
+    uint8_t value;
+};
+
+struct RequestQueue {
+    std::mutex mutex;
+    std::deque<Request> waiting;
+    bool running = false;  // A thread is working the queue off.
+};
+
+// Never freed: the thread may outlive the static objects when the app exits.
+RequestQueue& Queue() {
+    static RequestQueue& queue = *new RequestQueue;
+    return queue;
+}
+
+const char* NameOf(GgDts command) {
+    switch (command) {
+    case GgDts::Mode: return "mode";
+    case GgDts::Stereo: return "stereo profile";
+    case GgDts::Surround: return "surround profile";
+    case GgDts::Bass: return "bass enhancement";
+    case GgDts::Dialogue: return "dialogue enhancement";
+    }
+    return "setting";
+}
 
 // GG's folder from its uninstall entry, which only administrators can change; empty without GG.
 std::wstring GgFolder() {
@@ -36,16 +67,24 @@ std::wstring GgFolder() {
     return {};
 }
 
-// SSHZExecutor.exe <type> <bytes> <data in hex>: type 11 is DTS Headphone:X v2. The data holds a command (0: the
-// operating mode), the length of its arguments, the arguments and padding to four bytes. This command's arguments are
-// the product and vendor ID of the playback device, the mode (1: on) and a flag that only counts for off. All numbers
-// are little-endian.
-std::wstring TurnOnArguments(uint16_t productId) {
-    const uint8_t data[] = {0,    0,    0, 0,
-                            6,    0,    0, 0,
-                            static_cast<uint8_t>(productId), static_cast<uint8_t>(productId >> 8), 0x38, 0x10,
-                            1,    0,    0, 0};
-    std::wstring arguments = L" 11 " + std::to_wstring(sizeof(data)) + L" ";
+// SSHZExecutor.exe <type> <bytes> <data in hex>: type 11 is DTS Headphone:X v2. The data holds the command, the length of
+// its arguments, the arguments and padding to four bytes. The arguments are the product and vendor ID of the playback
+// device and the value: a profile alone, the mode with a flag that only counts for off, an enhancement as a switch and
+// a level. All numbers are little-endian.
+std::wstring Arguments(const Request& request) {
+    std::vector<uint8_t> value{request.value};
+    if (request.command == GgDts::Mode) {
+        value = {request.value, 0};
+    } else if (request.command == GgDts::Bass || request.command == GgDts::Dialogue) {
+        value = {static_cast<uint8_t>(request.value > 0 ? 1 : 0), request.value};
+    }
+    std::vector<uint8_t> data{static_cast<uint8_t>(request.command), 0, 0, 0,
+                              static_cast<uint8_t>(4 + value.size()), 0, 0, 0,
+                              static_cast<uint8_t>(request.productId), static_cast<uint8_t>(request.productId >> 8),
+                              0x38, 0x10};
+    data.insert(data.end(), value.begin(), value.end());
+    data.resize((data.size() + 3) / 4 * 4);
+    std::wstring arguments = L" 11 " + std::to_wstring(data.size()) + L" ";
     for (const uint8_t byte : data) {
         wchar_t digits[3];
         swprintf_s(digits, L"%02X", byte);
@@ -54,8 +93,8 @@ std::wstring TurnOnArguments(uint16_t productId) {
     return arguments;
 }
 
-void RunHelper(const std::wstring& path, uint16_t productId) {
-    std::wstring command = L"\"" + path + L"\"" + TurnOnArguments(productId);
+void RunHelper(const std::wstring& path, const Request& request) {
+    std::wstring command = L"\"" + path + L"\"" + Arguments(request);
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
@@ -68,29 +107,53 @@ void RunHelper(const std::wstring& path, uint16_t productId) {
     DWORD code = 0;
     if (WaitForSingleObject(process.hProcess, kHelperTimeoutMs) != WAIT_OBJECT_0) {
         TerminateProcess(process.hProcess, 1);
-        Log("surround: GG's DTS helper did not answer for %04X", productId);
+        Log("surround: GG's DTS helper did not answer for %04X", request.productId);
     } else if (GetExitCodeProcess(process.hProcess, &code)) {
-        Log("surround: DTS mode of %04X %s, GG's helper returned 0x%08lx", productId,
-            code == kDone ? "on" : code == kNoEffect ? "unchanged, no effect found" : "unchanged", code);
+        Log("surround: DTS %s of %04X %s %d, GG's helper returned 0x%08lx%s", NameOf(request.command),
+            request.productId, code == kDone ? "set to" : "not set to", request.value, code,
+            code == kNoEffect ? " (no effect found)" : "");
     }
     CloseHandle(process.hProcess);
 }
 
+void WorkOffQueue() {
+    const std::wstring folder = GgFolder();
+    const std::wstring path = folder + kHelper;
+    const bool found = !folder.empty() && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (!found) {
+        Log("surround: GG's DTS helper not found, so DTS stays as it is");
+    }
+    RequestQueue& queue = Queue();
+    for (;;) {
+        Request request;
+        {
+            const std::lock_guard lock(queue.mutex);
+            if (queue.waiting.empty()) {
+                queue.running = false;
+                return;
+            }
+            request = queue.waiting.front();
+            queue.waiting.pop_front();
+        }
+        if (found) {
+            RunHelper(path, request);
+        }
+    }
+}
+
 }  // namespace
 
-void TurnOnGgDts(std::set<uint16_t> productIds) {
+void SendGgDts(const std::set<uint16_t>& productIds, GgDts command, uint8_t value) {
     if (productIds.empty()) {
         return;
     }
-    std::thread([productIds = std::move(productIds)] {
-        const std::wstring folder = GgFolder();
-        const std::wstring path = folder + kHelper;
-        if (folder.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-            Log("surround: GG's DTS helper not found, so the DTS mode stays as it is");
-            return;
-        }
-        for (const uint16_t productId : productIds) {
-            RunHelper(path, productId);
-        }
-    }).detach();
+    RequestQueue& queue = Queue();
+    const std::lock_guard lock(queue.mutex);
+    for (const uint16_t productId : productIds) {
+        queue.waiting.push_back({productId, command, value});
+    }
+    if (!queue.running) {
+        queue.running = true;
+        std::thread(WorkOffQueue).detach();
+    }
 }

@@ -674,6 +674,16 @@ constexpr TextTable kEnglish = {
     L"The base station ignores its own knob and buttons while the picture changes quickly, as with Stars or a fast GIF. Those on the headset still work.",  // IdleFastHint
     L"Bars that follow the sound fill the whole display of the headset, like an equalizer. Meanwhile the base station ignores its own knob and buttons; those on the headset still work. Add-on screens such as Discord messages show on top.",  // VisualizerHintSilentKnob
     L"This is the base station's own timeout, and sound does not hold it back. While OpenChatMix's screensaver plays, the base station does not start its own. If Start after is longer than Screen timeout, the base station acts first.",  // ScreenTimeoutHint
-    L"Turns the DTS effect that SteelSeries GG installs in Windows on and off, and the icon on the base station with it. GG can stay closed; choose the profile in it. Turning DTS on here while it is off in GG is experimental: if the sound does not change, please report it on GitHub. Without that effect only the icon changes.",  // SurroundHint
+    L"Turns the DTS effect that SteelSeries GG installs in Windows on and off, and the icon on the base station with it. GG can stay closed. Without that effect only the icon changes.",  // SurroundHint
+    L"Surround profile",  // SurroundProfile
+    L"Stereo profile",  // StereoProfile
+    L"Bass enhancement",  // BassEnhancement
+    L"Dialogue enhancement",  // DialogueEnhancement
+    L"Studio",  // OptStudio
+    L"Cinema",  // OptCinema
+    L"Default",  // OptDefault
+    L"Small room",  // OptSmallRoom
+    L"Large room",  // OptLargeRoom
+    L"Experimental, not tried on a headset yet. The surround profile is for 5.1 and 7.1 sound, the stereo profile for two channels. Where nothing is selected, the choice made in GG stays: OpenChatMix cannot read it.",  // DtsHint
 };
 static_assert(IsComplete(kEnglish), "every Text needs a translation");

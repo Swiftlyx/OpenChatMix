@@ -695,6 +695,16 @@ enum class Text {
     VisualizerHintSilentKnob,
     ScreenTimeoutHint,
     SurroundHint,
+    SurroundProfile,
+    StereoProfile,
+    BassEnhancement,
+    DialogueEnhancement,
+    OptStudio,
+    OptCinema,
+    OptDefault,
+    OptSmallRoom,
+    OptLargeRoom,
+    DtsHint,
     Count,
 };
 

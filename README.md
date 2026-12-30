@@ -144,7 +144,7 @@ native settings, so GG and Sonar can stay closed:
   Pro Wireless it can show a Bluetooth icon in a corner while the base station's Bluetooth is on:
   steady with a device connected, blinking slowly while it waits for one and fast while it pairs.
   The screen of the Arctis Pro Wireless base station gets the screensaver, the visualizer and the add-ons
-  below as well (experimental).
+  below as well.
 - **Visualizer for the GameDAC screen** (Nova Pro). Bars that follow the sound fill the whole screen while
   music or a video plays, or for any sound if you like. Music and video are told apart the way Windows
   knows them: an app that plays tells the media controls of Windows, as players and YouTube in the
@@ -315,7 +315,7 @@ works with any headset.
 | Arctis Pro | `1252` | Experimental: sidetone, lights and the dial's position, as on the Arctis 7 |
 | Arctis Pro + GameDAC | `1280`, sound `1282` | ✅ Sidetone, gain, surround sound (DTS), the line out, the screen's brightness and dimming, the ten-band equalizer with its presets and the color of each light (earcups, microphone, muted microphone) work, also when changed on the GameDAC, reported by [@Omjihn](https://github.com/Omjihn) in [#21](https://github.com/Swiftlyx/OpenChatMix/pull/21); the dial mixes in the GameDAC and is not read, and OpenChatMix gives Game and Chat its two devices, or balances them itself with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 9 | `12C2`, `12C4` | Experimental: the battery and whether it charges, sidetone, surround sound, the choice of its five equalizer presets (numbered), auto power-off, Bluetooth with the headset and during calls, and the dial's position; Game and Chat on its two devices, as on the Arctis 7 |
-| Arctis Pro Wireless | `1290`, sound `1294` | ✅ Works, checked by [@Lasfecas](https://github.com/Lasfecas), whose captures of GG it follows, in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen's settings, auto power-off and Bluetooth. The surround sound switch lights the base station's icon and turns the DTS audio enhancement that GG installs in Windows on and off, and shows on only while both are; the sound comes from that enhancement, which works with GG closed and keeps the profile chosen in GG. Turning it on also sets the enhancement's own mode, which GG's switch turns off, through GG's helper `SSHZExecutor.exe` (experimental, not tried on the headset yet); GG must be installed for that. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
+| Arctis Pro Wireless | `1290`, sound `1294` | ✅ Works, checked by [@Lasfecas](https://github.com/Lasfecas), whose captures of GG it follows, in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30): both batteries, whether the headset is on, sidetone, the mute LED, the volume limiter, the equalizer (six presets and five bands), the screen's settings, auto power-off and Bluetooth. The surround sound switch lights the base station's icon and turns the DTS audio enhancement that GG installs in Windows on and off, and shows on only while both are; the sound comes from that enhancement, which works with GG closed. Turning it on also sets the enhancement's own mode, which GG's switch turns off, through GG's helper `SSHZExecutor.exe`; GG must be installed for that. Experimental, not tried on the headset yet: the enhancement's surround profile (Studio, Game, Cinema), stereo profile (default, small room, large room), bass and dialogue enhancement (off, low, high), set the same way. They cannot be read back, so nothing is selected and GG's choice stays until you choose in OpenChatMix. The base station's knob mixes Game and Chat but cannot be read, so the panel shows a hint in place of the balance, or balances in OpenChatMix with *Settings → Audio → Balance in OpenChatMix* on |
 | Arctis 1 Wireless / 1 Xbox / Cyberpunk 2077 / 7X / 7P | `12B3`, `12B6`, `12D0`, `12D2`, `12D7`, `12D5` | Experimental: the battery, whether the headset is on, sidetone and auto power-off; on the Arctis 1 Wireless also the microphone volume and the Arctis 7's equalizer; no dial, so the balance comes from the panel and the hotkeys |
 | Arctis Nova 7P / 7P Gen 2 | `220A`, `22A7`, `2298` | Experimental: as the Nova 7 (on `22A7` and `2298` as the Nova 7 Gen 2), without the sidetone: its dial sets the sidetone in the headset ([HeadsetControl #450](https://github.com/Sapd/HeadsetControl/issues/450)), so the balance comes from the panel and the hotkeys |
 | Arctis Nova 3 (wired) | `12EC` | Experimental: the six-band equalizer (±6 dB; the bands are numbered, as no description gives their frequencies), microphone volume, sidetone and the mute light; no dial |
@@ -731,11 +731,11 @@ with half a second of rest before the screen goes back to the station and before
 captures and videos by [@Lasfecas](https://github.com/Lasfecas) in
 [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30). The station's own screen timeout leaves such a picture on. Its
 knob and buttons do not bring the usual screen back, since the station does not report them, and it ignores them while
-pictures come quickly. *Game of Life* and the idle screens of add-ons therefore change at most every 0.6 seconds there,
-so the knob and the buttons work during them, as during *Clock*, *Screen off* and a still image; *Stars*, a fast GIF and
-the visualizer block them. The headset's own controls always work. The station has a screensaver of its own, which starts after
-*Screen timeout*, also while something plays; with a shorter *Start after*, OpenChatMix's shows instead of it, during
-sound only with *Keep on while sound plays* on.
+pictures come quickly. *Clock*, *Game of Life* and the idle screens of add-ons therefore change at most once a second
+there, like *Screen off* and a still image, during which the knob and the buttons work; *Stars*, a fast GIF and the
+visualizer block them. The headset's own controls always work. The station has a screensaver of its own, which starts
+after *Screen timeout*, also while something plays; with a shorter *Start after*, OpenChatMix's shows instead of it,
+during sound only with *Keep on while sound plays* on.
 
 **Visualizer.** *Headset → Visualizer* fills the screen with 32 bars from 20 Hz to 20 kHz, with falling
 peak marks, while something plays: music and video (an app that tells the media controls of Windows it

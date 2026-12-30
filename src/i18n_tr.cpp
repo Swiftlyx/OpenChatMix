@@ -672,6 +672,16 @@ constexpr TextTable kTurkish = {
     L"Görüntü hızlı değişirken, örneğin “Yıldızlar”da ya da hızlı bir GIF'te, baz istasyonu kendi düğmesine ve tuşlarına tepki vermez. Kulaklıktakiler çalışmaya devam eder.",
     L"Sesi izleyen çubuklar bir ekolayzer gibi kulaklığın tüm ekranını doldurur. Bu sırada baz istasyonu kendi düğmesine ve tuşlarına tepki vermez; kulaklıktakiler çalışmaya devam eder. Discord mesajları gibi eklenti ekranları üstte görünür.",
     L"Bu, baz istasyonunun kendi zaman aşımıdır ve ses onu durdurmaz. OpenChatMix'in ekran koruyucusu gösterilirken baz istasyonu kendisininkini başlatmaz. “Başlama süresi”, “Ekran zaman aşımı” değerinden uzunsa önce baz istasyonu devreye girer.",
-    L"SteelSeries GG'nin Windows'a kurduğu DTS efektini ve onunla birlikte baz istasyonundaki simgeyi açıp kapatır. GG kapalı kalabilir; profili orada seçin. DTS GG'de kapalıyken onu buradan açmak deneyseldir: ses değişmezse lütfen GitHub'da bildirin. Bu efekt yoksa yalnızca simge değişir.",
+    L"SteelSeries GG'nin Windows'a kurduğu DTS efektini ve onunla birlikte baz istasyonundaki simgeyi açıp kapatır. GG kapalı kalabilir. Bu efekt yoksa yalnızca simge değişir.",
+    L"Surround profili",
+    L"Stereo profili",
+    L"Bas güçlendirme",
+    L"Diyalog güçlendirme",
+    L"Stüdyo",
+    L"Sinema",
+    L"Varsayılan",
+    L"Küçük oda",
+    L"Büyük oda",
+    L"Deneysel, henüz bir kulaklıkta denenmedi. Surround profili 5.1 ve 7.1 ses, stereo profili iki kanallı ses içindir. Hiçbir şeyin seçili olmadığı yerde GG'de yapılan seçim geçerli kalır: OpenChatMix onu okuyamaz.",
 };
 static_assert(IsComplete(kTurkish), "every Text needs a translation");

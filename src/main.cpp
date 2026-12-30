@@ -885,13 +885,17 @@ void NotifyGg() {
 // Without such an effect only the base station's icon counts.
 void ReadWindowsSurround() {
     bool off = false;
+    bool found = false;
     if (g_app.features && g_app.features->windowsSurround && g_app.device.Model()) {
         for (const auto& endpoint : ListRenderEndpoints()) {
-            off = off || (IsModelAudio(*g_app.device.Model(), endpoint.steelSeriesProductId) &&
-                          AudioEnhancementName(endpoint.id).find(kSurroundEffect) != std::wstring::npos &&
-                          !AudioEnhancementsOn(endpoint.id));
+            if (IsModelAudio(*g_app.device.Model(), endpoint.steelSeriesProductId) &&
+                AudioEnhancementName(endpoint.id).find(kSurroundEffect) != std::wstring::npos) {
+                found = true;
+                off = off || !AudioEnhancementsOn(endpoint.id);
+            }
         }
     }
+    g_app.headset.dtsEffect = found;
     if (off != g_app.windowsSurroundOff) {
         g_app.windowsSurroundOff = off;
         Log("surround: the DTS effect is %s in Windows", off ? "off" : "on");
@@ -3921,8 +3925,20 @@ void Host::OnWarningDismissed() {
     UpdateStatus();
 }
 
+// The product IDs of the headset's playback devices that have the DTS effect.
+std::set<uint16_t> DtsProducts() {
+    std::set<uint16_t> products;
+    for (const auto& endpoint : ListRenderEndpoints()) {
+        if (IsModelAudio(*g_app.device.Model(), endpoint.steelSeriesProductId) &&
+            AudioEnhancementName(endpoint.id).find(kSurroundEffect) != std::wstring::npos) {
+            products.insert(*endpoint.steelSeriesProductId);
+        }
+    }
+    return products;
+}
+
 // Switches the DTS effect GG installed in Windows for the headset's playback devices. On, the effect also needs its own
-// mode on, which stays off while DTS is off in GG.
+// mode on, which stays off while DTS is off in GG, and gets the settings chosen in the app, so the ones shown apply.
 void SwitchWindowsSurround(bool on) {
     std::set<uint16_t> products;
     for (const auto& endpoint : ListRenderEndpoints()) {
@@ -3942,7 +3958,15 @@ void SwitchWindowsSurround(bool on) {
         products.insert(*endpoint.steelSeriesProductId);
     }
     if (on) {
-        TurnOnGgDts(std::move(products));
+        SendGgDts(products, GgDts::Mode, 1);
+        for (const auto& section : g_app.features->sections) {
+            for (const auto& setting : section.settings) {
+                const int value = g_app.headset.values[setting.command];
+                if (setting.wire == SettingWire::DtsEffect && value >= 0) {
+                    SendGgDts(products, static_cast<GgDts>(setting.prefix), static_cast<uint8_t>(value));
+                }
+            }
+        }
     }
     ReadWindowsSurround();
 }
@@ -3952,10 +3976,14 @@ void Host::OnHeadsetSetting(uint8_t command, int value) {
     if (!spec || !g_app.device.IsOpen()) {
         return;
     }
-    const bool isLightZone = spec->wire == SettingWire::IlluminationZone;
-    SendHeadsetCommand(SettingCommand(*g_app.features, g_app.headset, command, value), isLightZone);
-    if (isLightZone) {
-        CommitLightZone(static_cast<uint8_t>(command - spec->prefix));
+    if (spec->wire == SettingWire::DtsEffect) {
+        SendGgDts(DtsProducts(), static_cast<GgDts>(spec->prefix), static_cast<uint8_t>(value));
+    } else {
+        const bool isLightZone = spec->wire == SettingWire::IlluminationZone;
+        SendHeadsetCommand(SettingCommand(*g_app.features, g_app.headset, command, value), isLightZone);
+        if (isLightZone) {
+            CommitLightZone(static_cast<uint8_t>(command - spec->prefix));
+        }
     }
     if (g_app.features->windowsSurround && command == g_app.features->windowsSurround) {
         SwitchWindowsSurround(value == spec->max);

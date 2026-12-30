@@ -672,6 +672,16 @@ constexpr TextTable kSpanish = {
     L"Mientras la imagen cambia rápido, como con “Estrellas” o un GIF rápido, la estación base no responde a su propia rueda ni a sus botones. Los de los auriculares siguen funcionando.",  // IdleFastHint
     L"Barras que siguen el sonido llenan toda la pantalla de los auriculares, como un ecualizador. Mientras tanto, la estación base no responde a su propia rueda ni a sus botones; los de los auriculares siguen funcionando. Las pantallas de los complementos, como los mensajes de Discord, se muestran encima.",  // VisualizerHintSilentKnob
     L"Es el tiempo de espera propio de la estación base y el sonido no lo detiene. Mientras se muestra el protector de pantalla de OpenChatMix, la estación base no inicia el suyo. Si “Iniciar tras” es mayor que “Tiempo de espera de pantalla”, la estación base actúa primero.",  // ScreenTimeoutHint
-    L"Activa y desactiva el efecto DTS que SteelSeries GG instala en Windows y, con él, el icono de la estación base. GG puede estar cerrado; elige allí el perfil. Activar DTS aquí mientras está desactivado en GG es experimental: si el sonido no cambia, repórtalo en GitHub. Sin ese efecto solo cambia el icono.",  // SurroundHint
+    L"Activa y desactiva el efecto DTS que SteelSeries GG instala en Windows y, con él, el icono de la estación base. GG puede estar cerrado. Sin ese efecto solo cambia el icono.",  // SurroundHint
+    L"Perfil envolvente",  // SurroundProfile
+    L"Perfil estéreo",  // StereoProfile
+    L"Mejora de graves",  // BassEnhancement
+    L"Mejora de diálogos",  // DialogueEnhancement
+    L"Estudio",  // OptStudio
+    L"Cine",  // OptCinema
+    L"Predeterminado",  // OptDefault
+    L"Sala pequeña",  // OptSmallRoom
+    L"Sala grande",  // OptLargeRoom
+    L"Experimental, aún sin probar en unos auriculares. El perfil envolvente es para sonido 5.1 y 7.1; el perfil estéreo, para dos canales. Donde no hay nada seleccionado, se mantiene lo elegido en GG: OpenChatMix no puede leerlo.",  // DtsHint
 };
 static_assert(IsComplete(kSpanish), "every Text needs a translation");

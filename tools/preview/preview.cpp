@@ -400,6 +400,7 @@ void PushHeadset() {
     g.headset.spareBattery = BatteryShown() && station ? 100 : -1;
     g.headset.charging = g.charging && !BluetoothBattery();
     g.headset.headsetOff = features && features->batteryQuery && g.headsetOff;
+    g.headset.dtsEffect = features && features->windowsSurround;
     g.headset.bluetooth = features && features->bluetooth ? g.bluetooth : BluetoothState::Unknown;
     const bool visible = features && features->HasSettings();
     g.panel->SetHeadset(Current().steelSeries ? Current().name : L"", visible ? features : nullptr, g.headset);

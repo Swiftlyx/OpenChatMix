@@ -8,6 +8,8 @@
 #include <string_view>
 #include <utility>
 
+#include "gg_dts.h"
+
 namespace {
 
 using enum Text;
@@ -1085,7 +1087,7 @@ const HeadsetFeatures kArctis9{
 // - DTS Headphone:X: 55 [0-1] only lights the base station's icon. The sound itself changes on the computer, in the
 //   audio enhancement for Windows that GG installs for the headset ("DTS HeadphoneX v2" in the Windows sound settings),
 //   and stays so after GG is closed; its profiles and enhancements send nothing but the save. The app switches that
-//   enhancement along with the icon, and turns on its mode, which GG's own switch sets (gg_dts.h).
+//   enhancement along with the icon, and sets its mode, profiles and enhancements as GG does (gg_dts.h).
 // - Queries, whose replies hold only the values: 41 AA the link (02 off, 04 on), 40 AA the headset's battery and 42 AA
 //   the one in the base station, both 0-4, 12 AA the settings (see kProWirelessState*).
 constexpr uint8_t kProWirelessArgument = 0xAA;
@@ -1111,9 +1113,21 @@ constexpr SettingSpec kProWirelessMicrophone[] = {
     {kProWirelessSidetone, Sidetone, SettingKind::Slider, 0, 9, {}, 0, 0, SettingWire::Prefixed, 0xAA},
     {kProWirelessMuteLight, MicLed, SettingKind::Slider, 0, 10, {}, 0, 0, SettingWire::Prefixed, 0xAA},
 };
+// The numbers and the levels of GG's own choices for the DTS effect.
+constexpr SettingOption kDtsSurroundProfiles[] = {{0, OptStudio}, {1, Game}, {2, OptCinema}};
+constexpr SettingOption kDtsStereoProfiles[] = {{3, OptDefault}, {1, OptSmallRoom}, {2, OptLargeRoom}};
+constexpr SettingOption kDtsLevels[] = {{0, OptOff}, {25, OptLow}, {50, OptHigh}};
 constexpr SettingSpec kProWirelessSound[] = {
     {kProWirelessSurround, SurroundSound, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA, 0,
      SurroundHint},
+    {kDtsSurroundProfile, SurroundProfile, SettingKind::Choice, 0, 2, kDtsSurroundProfiles, kProWirelessSurround, 1,
+     SettingWire::DtsEffect, static_cast<uint8_t>(GgDts::Surround)},
+    {kDtsStereoProfile, StereoProfile, SettingKind::Choice, 1, 3, kDtsStereoProfiles, kProWirelessSurround, 1,
+     SettingWire::DtsEffect, static_cast<uint8_t>(GgDts::Stereo)},
+    {kDtsBass, BassEnhancement, SettingKind::Choice, 0, 50, kDtsLevels, kProWirelessSurround, 1,
+     SettingWire::DtsEffect, static_cast<uint8_t>(GgDts::Bass)},
+    {kDtsDialogue, DialogueEnhancement, SettingKind::Choice, 0, 50, kDtsLevels, kProWirelessSurround, 1,
+     SettingWire::DtsEffect, static_cast<uint8_t>(GgDts::Dialogue)},
     {0x27, VolumeLimiter, SettingKind::Toggle, 0, 1, {}, 0, 0, SettingWire::Prefixed, 0xAA},
 };
 constexpr SettingSpec kProWirelessDisplay[] = {
@@ -1639,6 +1653,8 @@ std::vector<uint8_t> SettingCommand(const HeadsetFeatures& features, const Heads
             const uint8_t b = value ? static_cast<uint8_t>(color & 0xFF) : 0x00;
             return {spec->prefix, zone, r, g, b, 0xFF, 0x32, 0xC8, 0xC8, 0x00, zone, 0x01};
         }
+        case SettingWire::DtsEffect:
+            return {};
         case SettingWire::Byte:
             break;
         }

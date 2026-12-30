@@ -672,6 +672,16 @@ constexpr TextTable kJapanese = {
     L"「星」や動きの速い GIF のように画面が速く変わっている間、ベースステーションは本体のノブとボタンに反応しません。ヘッドセット側の操作は引き続き使えます。",  // IdleFastHint
     L"音に合わせて動くバーを、イコライザーのようにヘッドセットのディスプレイ全体に表示します。その間、ベースステーションは本体のノブとボタンに反応しませんが、ヘッドセット側の操作は使えます。Discord のメッセージなど、アドオンの画面は手前に表示されます。",  // VisualizerHintSilentKnob
     L"これはベースステーション自体のタイムアウトで、音の再生中も進みます。OpenChatMix のスクリーンセーバーの表示中は、ベースステーション側のものは始まりません。「開始までの時間」が「画面のタイムアウト」より長いと、先にベースステーション側が動作します。",  // ScreenTimeoutHint
-    L"SteelSeries GG が Windows にインストールする DTS エフェクトと、ベースステーションのアイコンを一緒にオン/オフします。GG は閉じたままでかまいません。プロファイルは GG で選びます。GG で DTS がオフのときにここでオンにするのは実験的な機能です。音が変わらない場合は、GitHub で報告してください。このエフェクトがない場合は、アイコンだけが変わります。",  // SurroundHint
+    L"SteelSeries GG が Windows にインストールする DTS エフェクトと、ベースステーションのアイコンを一緒にオン/オフします。GG は閉じたままでかまいません。このエフェクトがない場合は、アイコンだけが変わります。",  // SurroundHint
+    L"サラウンドプロファイル",  // SurroundProfile
+    L"ステレオプロファイル",  // StereoProfile
+    L"低音の強調",  // BassEnhancement
+    L"セリフの強調",  // DialogueEnhancement
+    L"スタジオ",  // OptStudio
+    L"シネマ",  // OptCinema
+    L"デフォルト",  // OptDefault
+    L"狭い部屋",  // OptSmallRoom
+    L"広い部屋",  // OptLargeRoom
+    L"実験的な機能で、ヘッドセットではまだ試されていません。サラウンドプロファイルは 5.1 と 7.1 の音声、ステレオプロファイルは 2 チャンネルの音声に使われます。何も選択されていない項目では、GG での選択がそのまま使われます。OpenChatMix からは読み取れません。",  // DtsHint
 };
 static_assert(IsComplete(kJapanese), "every Text needs a translation");

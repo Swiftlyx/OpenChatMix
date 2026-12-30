@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Arctis Pro Wireless: the settings of DTS below *Surround sound*: the surround profile (Studio, Game, Cinema), the
+  stereo profile (default, small room, large room), and the bass and dialogue enhancement (off, low, high), with the
+  same values as in SteelSeries GG. They go through GG's own helper program, so GG must be installed but can stay
+  closed, and show only where Windows has the DTS effect. They cannot be read back, so nothing is selected and GG's
+  choice stays until you choose here. Experimental, not tried on the headset yet.
+- Arctis Pro Wireless: *Game of Life* still blocked the base station's knob and buttons in 4.2.4, as 0.6 seconds between
+  pictures is too short. *Clock*, *Game of Life* and the idle screens of add-ons now change at most once a second there,
+  the pace of *Screen off* and a still image, during which they work.
+- Arctis Pro Wireless: turning DTS on with *Surround sound* while it is off in SteelSeries GG is no longer experimental:
+  [@Lasfecas](https://github.com/Lasfecas) confirmed in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30) that it
+  works, also with GG closed.
+
 ## 4.2.4 — 2026-12-30
 
 - Arctis Pro Wireless: *Surround sound* can turn DTS on while it is off in SteelSeries GG, which until now changed

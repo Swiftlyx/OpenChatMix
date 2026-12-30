@@ -672,6 +672,16 @@ constexpr TextTable kPortuguese = {
     L"Enquanto a imagem muda rápido, como em “Estrelas” ou em um GIF rápido, a estação base ignora o próprio dial e os botões. Os do headset continuam funcionando.",  // IdleFastHint
     L"Barras que seguem o som preenchem toda a tela do headset, como um equalizador. Enquanto isso, a estação base ignora o próprio dial e os botões; os do headset continuam funcionando. As telas dos complementos, como as mensagens do Discord, aparecem por cima.",  // VisualizerHintSilentKnob
     L"Este é o tempo limite da própria estação base, e o som não o impede. Enquanto a proteção de tela do OpenChatMix aparece, a estação base não inicia a dela. Se “Iniciar após” for maior que “Tempo limite da tela”, a estação base age primeiro.",  // ScreenTimeoutHint
-    L"Liga e desliga o efeito DTS que o SteelSeries GG instala no Windows e, com ele, o ícone na estação base. O GG pode ficar fechado; escolha o perfil nele. Ligar o DTS aqui enquanto ele está desligado no GG é experimental: se o som não mudar, relate no GitHub. Sem esse efeito, só o ícone muda.",  // SurroundHint
+    L"Liga e desliga o efeito DTS que o SteelSeries GG instala no Windows e, com ele, o ícone na estação base. O GG pode ficar fechado. Sem esse efeito, só o ícone muda.",  // SurroundHint
+    L"Perfil surround",  // SurroundProfile
+    L"Perfil estéreo",  // StereoProfile
+    L"Reforço de graves",  // BassEnhancement
+    L"Reforço de diálogos",  // DialogueEnhancement
+    L"Estúdio",  // OptStudio
+    L"Cinema",  // OptCinema
+    L"Padrão",  // OptDefault
+    L"Sala pequena",  // OptSmallRoom
+    L"Sala grande",  // OptLargeRoom
+    L"Experimental, ainda não testado em um headset. O perfil surround vale para som 5.1 e 7.1; o perfil estéreo, para dois canais. Onde nada está selecionado, vale a escolha feita no GG: o OpenChatMix não consegue lê-la.",  // DtsHint
 };
 static_assert(IsComplete(kPortuguese), "every Text needs a translation");
