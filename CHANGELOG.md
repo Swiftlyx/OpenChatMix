@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.4 — 2026-12-30
 
 - Arctis Pro Wireless: *Surround sound* can turn DTS on while it is off in SteelSeries GG, which until now changed
   nothing in the sound. It sets the mode of the DTS effect through GG's own helper program, so GG must be installed but
