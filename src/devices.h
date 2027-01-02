@@ -108,5 +108,4 @@ std::optional<int> ParseInterfaceNumber(std::wstring_view path);
 
 // Extracts ChatMix levels from an input report. Data starts with the report ID for
 // numbered reports; the 0x00 prefix of unnumbered reports must already be stripped.
-std::optional<Levels> ParseChatMixReport(const DeviceModel& model, const uint8_t* data, size_t size,
-                                         bool& pushedEvent);
+std::optional<Levels> ParseChatMixReport(const DeviceModel& model, const uint8_t* data, size_t size);

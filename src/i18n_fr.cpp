@@ -682,6 +682,6 @@ constexpr TextTable kFrench = {
     L"Par défaut",  // OptDefault
     L"Petite pièce",  // OptSmallRoom
     L"Grande pièce",  // OptLargeRoom
-    L"Expérimental, pas encore essayé sur un casque. Le profil surround concerne le son 5.1 et 7.1, le profil stéréo le son à deux canaux. Là où rien n'est sélectionné, le choix fait dans GG reste en place : OpenChatMix ne peut pas le lire.",  // DtsHint
+    L"Le profil surround concerne le son 5.1 et 7.1, le profil stéréo le son à deux canaux. Là où rien n'est sélectionné, le choix fait dans GG reste en place : OpenChatMix ne peut pas le lire.",  // DtsHint
 };
 static_assert(IsComplete(kFrench), "every Text needs a translation");

@@ -684,6 +684,6 @@ constexpr TextTable kEnglish = {
     L"Default",  // OptDefault
     L"Small room",  // OptSmallRoom
     L"Large room",  // OptLargeRoom
-    L"Experimental, not tried on a headset yet. The surround profile is for 5.1 and 7.1 sound, the stereo profile for two channels. Where nothing is selected, the choice made in GG stays: OpenChatMix cannot read it.",  // DtsHint
+    L"The surround profile is for 5.1 and 7.1 sound, the stereo profile for two channels. Where nothing is selected, the choice made in GG stays: OpenChatMix cannot read it.",  // DtsHint
 };
 static_assert(IsComplete(kEnglish), "every Text needs a translation");

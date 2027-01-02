@@ -682,6 +682,6 @@ constexpr TextTable kJapanese = {
     L"デフォルト",  // OptDefault
     L"狭い部屋",  // OptSmallRoom
     L"広い部屋",  // OptLargeRoom
-    L"実験的な機能で、ヘッドセットではまだ試されていません。サラウンドプロファイルは 5.1 と 7.1 の音声、ステレオプロファイルは 2 チャンネルの音声に使われます。何も選択されていない項目では、GG での選択がそのまま使われます。OpenChatMix からは読み取れません。",  // DtsHint
+    L"サラウンドプロファイルは 5.1 と 7.1 の音声、ステレオプロファイルは 2 チャンネルの音声に使われます。何も選択されていない項目では、GG での選択がそのまま使われます。OpenChatMix からは読み取れません。",  // DtsHint
 };
 static_assert(IsComplete(kJapanese), "every Text needs a translation");

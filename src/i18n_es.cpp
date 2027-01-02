@@ -682,6 +682,6 @@ constexpr TextTable kSpanish = {
     L"Predeterminado",  // OptDefault
     L"Sala pequeña",  // OptSmallRoom
     L"Sala grande",  // OptLargeRoom
-    L"Experimental, aún sin probar en unos auriculares. El perfil envolvente es para sonido 5.1 y 7.1; el perfil estéreo, para dos canales. Donde no hay nada seleccionado, se mantiene lo elegido en GG: OpenChatMix no puede leerlo.",  // DtsHint
+    L"El perfil envolvente es para sonido 5.1 y 7.1; el perfil estéreo, para dos canales. Donde no hay nada seleccionado, se mantiene lo elegido en GG: OpenChatMix no puede leerlo.",  // DtsHint
 };
 static_assert(IsComplete(kSpanish), "every Text needs a translation");

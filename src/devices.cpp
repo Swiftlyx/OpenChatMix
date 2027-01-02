@@ -164,14 +164,11 @@ std::optional<int> ParseInterfaceNumber(std::wstring_view path) {
     return number ? std::optional<int>(static_cast<int>(*number)) : std::nullopt;
 }
 
-std::optional<Levels> ParseChatMixReport(const DeviceModel& model, const uint8_t* data, size_t size,
-                                         bool& pushedEvent) {
-    pushedEvent = false;
+std::optional<Levels> ParseChatMixReport(const DeviceModel& model, const uint8_t* data, size_t size) {
     switch (model.protocol) {
     case NovaPro:
     case Elite:
         if (size >= 4 && data[0] == 0x07 && data[1] == 0x45) {
-            pushedEvent = true;
             return Levels{Level(data[2]), Level(data[3])};
         }
         break;
@@ -183,8 +180,9 @@ std::optional<Levels> ParseChatMixReport(const DeviceModel& model, const uint8_t
         if (size >= needed && data[0] == 0xB0) {
             return Levels{Level(data[model.statusGameOffset]), Level(data[model.statusChatOffset])};
         }
-        if (size >= 3 && data[0] == 0x45) {
-            pushedEvent = true;
+        // The dial event is known from the Nova 7 only. A model whose status holds chat first may send it in that order
+        // too, so there the dial comes from the status alone.
+        if (size >= 3 && data[0] == 0x45 && model.statusGameOffset < model.statusChatOffset) {
             return Levels{Level(data[1]), Level(data[2])};
         }
         break;

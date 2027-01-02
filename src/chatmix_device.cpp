@@ -225,7 +225,6 @@ bool ChatMixDevice::Open(HWND notifyWindow, bool chargingCase) {
     reportId_ = layout.reportId;
     lastDeviceLevels_ = kNoLevels;
     levelsPending_ = false;
-    pushEventsSeen_ = false;
     pollFailing_ = false;
     lastQuery_ = 0;
     dialMode_ = DialMode::Unknown;
@@ -585,11 +584,7 @@ void ChatMixDevice::HandleReport(Channel& channel, DWORD size) {
         SendQuery(query);
     }
 
-    bool pushed = false;
-    if (const auto levels = ParseChatMixReport(*model_, data, size, pushed)) {
-        if (pushed && !pushEventsSeen_.exchange(true) && PollsStatus(*model_)) {
-            Log("device pushes ChatMix events, status polling stopped");
-        }
+    if (const auto levels = ParseChatMixReport(*model_, data, size)) {
         PublishLevels(*levels);
     }
 }
@@ -635,7 +630,9 @@ void ChatMixDevice::ReadLoop() {
         const bool legacy = model_->protocol == DeviceProtocol::ArctisLegacy ||
                             model_->protocol == DeviceProtocol::Arctis9Legacy;
         const DWORD pollMs = legacy ? kLegacyPollMs : kStatusPollMs;
-        DWORD timeout = polled && !pushEventsSeen_ ? pollMs : INFINITE;
+        // Polling goes on beside the dial events of the Nova 7 Gen 2 firmware: a Nova 7X (22A5) sends one now and then
+        // and turns its dial without any after that (issue #31).
+        DWORD timeout = polled ? pollMs : INFINITE;
         if (batteryQuery) {
             const ULONGLONG now = GetTickCount64();
             timeout = std::min<DWORD>(timeout, nextBatteryPoll > now ? static_cast<DWORD>(nextBatteryPoll - now) : 0);
@@ -650,7 +647,7 @@ void ChatMixDevice::ReadLoop() {
                 }
                 nextBatteryPoll = GetTickCount64() + batteryPollMs;
             }
-            if (polled && !pushEventsSeen_) {
+            if (polled) {
                 Send({PollRequest(*model_)});
             }
             continue;

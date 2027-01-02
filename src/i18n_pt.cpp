@@ -682,6 +682,6 @@ constexpr TextTable kPortuguese = {
     L"Padrão",  // OptDefault
     L"Sala pequena",  // OptSmallRoom
     L"Sala grande",  // OptLargeRoom
-    L"Experimental, ainda não testado em um headset. O perfil surround vale para som 5.1 e 7.1; o perfil estéreo, para dois canais. Onde nada está selecionado, vale a escolha feita no GG: o OpenChatMix não consegue lê-la.",  // DtsHint
+    L"O perfil surround vale para som 5.1 e 7.1; o perfil estéreo, para dois canais. Onde nada está selecionado, vale a escolha feita no GG: o OpenChatMix não consegue lê-la.",  // DtsHint
 };
 static_assert(IsComplete(kPortuguese), "every Text needs a translation");

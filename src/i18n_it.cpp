@@ -682,6 +682,6 @@ constexpr TextTable kItalian = {
     L"Predefinito",  // OptDefault
     L"Stanza piccola",  // OptSmallRoom
     L"Stanza grande",  // OptLargeRoom
-    L"Sperimentale, non ancora provato su un paio di cuffie. Il profilo surround vale per l'audio 5.1 e 7.1, il profilo stereo per quello a due canali. Dove non è selezionato nulla, resta la scelta fatta in GG: OpenChatMix non può leggerla.",  // DtsHint
+    L"Il profilo surround vale per l'audio 5.1 e 7.1, il profilo stereo per quello a due canali. Dove non è selezionato nulla, resta la scelta fatta in GG: OpenChatMix non può leggerla.",  // DtsHint
 };
 static_assert(IsComplete(kItalian), "every Text needs a translation");

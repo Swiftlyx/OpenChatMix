@@ -18,6 +18,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <tuple>
 
 #include "app.h"
 #include "app_info.h"
@@ -5491,7 +5492,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         }
         if (g_app.features) {
             const bool wasOff = g_app.headset.headsetOff;
+            auto batteryState = [] {
+                const HeadsetState& state = g_app.headset;
+                return std::tuple(state.battery, state.spareBattery, state.charging, state.headsetOff);
+            };
+            const auto before = batteryState();
+            bool news = false;
             for (const auto& update : g_app.device.TakeHeadsetUpdates()) {
+                news |= update.kind != HeadsetUpdate::Kind::Battery;
                 if (update.kind == HeadsetUpdate::Kind::ChatMix) {
                     VerifyDeviceLevels(update.value, update.chat);
                 } else {
@@ -5524,9 +5532,13 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     }
                 }
             }
-            PushHeadset();
-            UpdateStatus();
-            ScheduleHeadsetSave();
+            // A polled status repeats the battery several times a second. Without a change it must not restart the
+            // save timer, which would then never run out.
+            if (news || batteryState() != before) {
+                PushHeadset();
+                UpdateStatus();
+                ScheduleHeadsetSave();
+            }
             CheckBattery();
             if (g_app.headset.headsetOff != wasOff) {
                 Log("headset switched %s", g_app.headset.headsetOff ? "off" : "on");

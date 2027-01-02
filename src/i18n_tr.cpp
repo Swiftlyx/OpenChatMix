@@ -682,6 +682,6 @@ constexpr TextTable kTurkish = {
     L"Varsayılan",
     L"Küçük oda",
     L"Büyük oda",
-    L"Deneysel, henüz bir kulaklıkta denenmedi. Surround profili 5.1 ve 7.1 ses, stereo profili iki kanallı ses içindir. Hiçbir şeyin seçili olmadığı yerde GG'de yapılan seçim geçerli kalır: OpenChatMix onu okuyamaz.",
+    L"Surround profili 5.1 ve 7.1 ses, stereo profili iki kanallı ses içindir. Hiçbir şeyin seçili olmadığı yerde GG'de yapılan seçim geçerli kalır: OpenChatMix onu okuyamaz.",
 };
 static_assert(IsComplete(kTurkish), "every Text needs a translation");

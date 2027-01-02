@@ -682,6 +682,6 @@ constexpr TextTable kKorean = {
     L"기본값",  // OptDefault
     L"작은 방",  // OptSmallRoom
     L"큰 방",  // OptLargeRoom
-    L"실험적 기능이며 아직 헤드셋에서 시험해 보지 않았습니다. 서라운드 프로필은 5.1 및 7.1 사운드에, 스테레오 프로필은 2채널 사운드에 적용됩니다. 아무것도 선택하지 않은 항목은 GG에서 선택한 값이 유지됩니다. OpenChatMix는 그 값을 읽을 수 없습니다.",  // DtsHint
+    L"서라운드 프로필은 5.1 및 7.1 사운드에, 스테레오 프로필은 2채널 사운드에 적용됩니다. 아무것도 선택하지 않은 항목은 GG에서 선택한 값이 유지됩니다. OpenChatMix는 그 값을 읽을 수 없습니다.",  // DtsHint
 };
 static_assert(IsComplete(kKorean), "every Text needs a translation");

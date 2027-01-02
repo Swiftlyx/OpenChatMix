@@ -682,6 +682,6 @@ constexpr TextTable kGerman = {
     L"Standard",
     L"Kleiner Raum",
     L"Großer Raum",
-    L"Experimentell und noch auf keinem Headset ausprobiert. Das Surround-Profil gilt für 5.1- und 7.1-Ton, das Stereo-Profil für zwei Kanäle. Wo nichts ausgewählt ist, bleibt deine Auswahl in GG bestehen: OpenChatMix kann sie nicht auslesen.",
+    L"Das Surround-Profil gilt für 5.1- und 7.1-Ton, das Stereo-Profil für zwei Kanäle. Wo nichts ausgewählt ist, bleibt deine Auswahl in GG bestehen: OpenChatMix kann sie nicht auslesen.",
 };
 static_assert(IsComplete(kGerman), "every Text needs a translation");

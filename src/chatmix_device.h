@@ -127,7 +127,6 @@ private:
     std::atomic<uint32_t> lastDeviceLevels_{kNoLevels};  // (game << 8) | chat as last seen from the device
     std::atomic<uint32_t> pendingLevels_{0};
     std::atomic<bool> levelsPending_{false};
-    std::atomic<bool> pushEventsSeen_{false};
     std::atomic<bool> pollFailing_{false};
     std::atomic<DialMode> dialMode_{DialMode::Unknown};
     std::atomic<int> volume_{-1};

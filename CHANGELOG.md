@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Arctis Nova 7X (`22A5`) and the other headsets with the Nova 7 Gen 2 firmware: the ChatMix dial no longer stops working
+  after a while. One dial event from the headset ended the polling of its status for good, but the Nova 7X sends these
+  events only now and then, so the dial was read once in 30 seconds from then on. The polling now goes on. Found and
+  explained by [@SickleSako](https://github.com/SickleSako) in [#31](https://github.com/Swiftlyx/OpenChatMix/issues/31).
+- Arctis Nova 7, Arctis 7+ and the other headsets whose status is polled: a change in the *Headset* tab is saved to the
+  settings file a second later again, not only when OpenChatMix closes or the headset is unplugged. Each answer with the
+  same battery level put the saving off; now it also leaves the panel and the tray icon alone.
+- Arctis Nova 5 and 5X: the dial is read from the status only, as the order of game and chat in the dial event is not
+  known there.
+- Arctis Pro Wireless: the settings of DTS below *Surround sound* are no longer experimental:
+  [@Lasfecas](https://github.com/Lasfecas) confirmed in [#30](https://github.com/Swiftlyx/OpenChatMix/issues/30) that
+  they change the sound. Only between the three surround profiles, which are for 5.1 and 7.1 sound, no difference has
+  been heard yet.
+
 ## 4.2.5 — 2026-12-30
 
 - Arctis Pro Wireless: the settings of DTS below *Surround sound*: the surround profile (Studio, Game, Cinema), the

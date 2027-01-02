@@ -682,6 +682,6 @@ constexpr TextTable kPolish = {
     L"Domyślny",  // OptDefault
     L"Mały pokój",  // OptSmallRoom
     L"Duży pokój",  // OptLargeRoom
-    L"Eksperymentalne, jeszcze niewypróbowane na słuchawkach. Profil przestrzenny dotyczy dźwięku 5.1 i 7.1, a profil stereo – dwukanałowego. Tam, gdzie nic nie jest zaznaczone, pozostaje wybór z GG: OpenChatMix nie może go odczytać.",  // DtsHint
+    L"Profil przestrzenny dotyczy dźwięku 5.1 i 7.1, a profil stereo – dwukanałowego. Tam, gdzie nic nie jest zaznaczone, pozostaje wybór z GG: OpenChatMix nie może go odczytać.",  // DtsHint
 };
 static_assert(IsComplete(kPolish), "every Text needs a translation");

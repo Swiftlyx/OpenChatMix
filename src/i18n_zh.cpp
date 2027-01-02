@@ -682,6 +682,6 @@ constexpr TextTable kChinese = {
     L"默认",  // OptDefault
     L"小房间",  // OptSmallRoom
     L"大房间",  // OptLargeRoom
-    L"实验性功能，尚未在耳机上试用。环绕声配置用于 5.1 和 7.1 声音，立体声配置用于双声道声音。未选择的项目会保留在 GG 中的选择：OpenChatMix 无法读取它。",  // DtsHint
+    L"环绕声配置用于 5.1 和 7.1 声音，立体声配置用于双声道声音。未选择的项目会保留在 GG 中的选择：OpenChatMix 无法读取它。",  // DtsHint
 };
 static_assert(IsComplete(kChinese), "every Text needs a translation");
