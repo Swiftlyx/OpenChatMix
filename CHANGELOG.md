@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.2.6 — 2027-01-02
 
 - Arctis Nova 7X (`22A5`) and the other headsets with the Nova 7 Gen 2 firmware: the ChatMix dial no longer stops working
   after a while. One dial event from the headset ended the polling of its status for good, but the Nova 7X sends these
